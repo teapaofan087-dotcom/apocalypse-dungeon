@@ -4983,10 +4983,15 @@ body.layout-editing .layout-selected {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
+    scrollbar-width: none;
     gap: 3px;
-    max-height: 22px;
+    max-height: 24px;
     align-items: center;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .worldmap-keys-summary::-webkit-scrollbar {
+    display: none;
   }
 
   .worldmap-top-actions {
@@ -5015,28 +5020,33 @@ body.layout-editing .layout-selected {
   }
 
   .chapter-act-tabs {
-    display: flex !important;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    gap: 5px;
+    display: grid !important;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
     flex-shrink: 0;
     margin-bottom: 0;
-    padding-bottom: 2px;
-    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0;
+    overflow: visible;
   }
 
   .act-tab {
-    flex: 0 0 auto;
-    min-width: 86px;
-    flex-direction: row !important;
+    min-width: 0;
+    flex-direction: column !important;
     align-items: center !important;
-    justify-content: space-between;
-    gap: 5px;
-    padding: 6px 9px;
+    justify-content: center;
+    gap: 2px;
+    padding: 5px 2px;
+    text-align: center;
   }
 
   .act-tab-title {
-    font-size: 12px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .act-tab-prog {
+    font-size: 9.5px;
+    padding: 0 5px;
   }
 
   .act-tab-sub {
@@ -5198,6 +5208,25 @@ body.layout-editing .layout-selected {
     padding: 10px 12px;
     gap: 8px;
     bottom: max(8px, env(safe-area-inset-bottom));
+  }
+
+  /* Route Map mobile spacing — prevent multi-node column vertical overlap */
+  .route-map-stage {
+    height: 360px !important;
+  }
+
+  .route-node {
+    width: 90px;
+    padding: 5px 4px;
+    gap: 2px;
+  }
+
+  .rn-icon {
+    font-size: 15px;
+  }
+
+  .rn-label {
+    font-size: 10px;
   }
 }
 

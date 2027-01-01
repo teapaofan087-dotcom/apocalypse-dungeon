@@ -831,17 +831,21 @@
         row.type = 'button';
         row.className = `chapter-row${isSelected ? ' selected' : ''}${st.unlocked ? '' : ' locked'}`;
         row.style.setProperty('--row-accent', (b.palette && b.palette.wallTrim) || '#d98a2b');
-        const starText = !st.unlocked ? '🔒' : (clears > 0 ? `★${clears}` : (isQuest ? '✦' : '●'));
+        const starText = !st.unlocked ? '🔒' : (isSelected ? '进入 ▶' : (clears > 0 ? `★${clears}` : (isQuest ? '✦' : '●')));
         row.innerHTML = `
           <div class="chapter-row-idx">${b.isSide ? b.index : `#${b.index}`}</div>
           <div class="chapter-row-info">
             <div class="chapter-row-name">${b.name}</div>
             <div class="chapter-row-sub">${b.chapterLabel} · ${boss ? boss.name : '未知领主'}</div>
           </div>
-          <div class="chapter-row-star${clears > 0 ? '' : ' dim'}">${starText}</div>
+          <div class="chapter-row-star${clears > 0 || isSelected ? '' : ' dim'}">${starText}</div>
         `;
         row.addEventListener('click', () => {
           XLY.Audio.playUiClick();
+          if (selectedChapterId === id && st.unlocked) {
+            onSelectChapter(id);
+            return;
+          }
           selectedChapterId = id;
           renderChapters(onSelectChapter);
         });
