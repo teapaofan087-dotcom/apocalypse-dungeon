@@ -32,6 +32,8 @@
     beams: [],
     slashes: [],
     rings: [],
+    fx: [],
+    defeatFx: null,
     bombs: [],
     hazards: [],
     telegraphs: [],
@@ -41,7 +43,7 @@
     mouse: { x: C.CENTER_X, y: C.CENTER_Y },
     input: { left: false, right: false, up: false, down: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false, moveX: 0, moveY: 0, firing: false, touchFiring: false, manualAim: false },
     onBanner: (rLabel, title, sub, rarity) => XLY.UI.showPickupBanner(rLabel, title, sub, rarity),
-    onGameOver: () => finishRun(false),
+    onGameOver: () => startDefeatSequence(),
     onEnterPortal: (portal) => handleEnterPortal(portal),
     onAutoSave: () => {
       if (state.mode === 'playing' || state.mode === 'route') XLY.Save.saveActiveRun(state);
@@ -364,6 +366,8 @@
     state.beams = [];
     state.slashes = [];
     state.rings = [];
+    state.fx = [];
+    state.defeatFx = null;
     state.bombs = [];
     state.hazards = [];
     state.telegraphs = [];
@@ -733,6 +737,18 @@
     }
     openRouteSelect(false);
     XLY.Save.saveActiveRun(state);
+  }
+
+  function startDefeatSequence() {
+    if (state.mode === 'defeating' || state.mode === 'end') return;
+    state.mode = 'defeating';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    if (XLY.Combat && XLY.Combat.triggerCharacterDefeatFx) {
+      XLY.Combat.triggerCharacterDefeatFx(state);
+    } else {
+      finishRun(false);
+    }
   }
 
   function finishRun(victory) {
@@ -1590,6 +1606,32 @@
         XLY.Renderer.renderGame(gameCtx, state, state.time);
       } else {
         XLY.Renderer.drawTitleBackdrop(gameCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
+      }
+    } else if (state.mode === 'defeating' && gameCtx) {
+      const dfx = state.defeatFx;
+      state.time += rawDt * 0.25;
+      state.shake = Math.max(0, (state.shake || 0) - rawDt * 24);
+      state.rings = state.rings.filter((r) => { r.life -= rawDt; r.r += (r.maxR - r.r) * Math.min(1, rawDt * 8); return r.life > 0; });
+      state.beams = state.beams.filter((bm) => { bm.life -= rawDt; return bm.life > 0; });
+      state.slashes = state.slashes.filter((s) => { s.life -= rawDt; return s.life > 0; });
+      if (state.fx) state.fx = state.fx.filter((fx) => { fx.life -= rawDt; return fx.life > 0; });
+      if (dfx) {
+        dfx.timer -= rawDt;
+        for (const sh of (dfx.shards || [])) {
+          sh.x += sh.vx * rawDt * 0.72;
+          sh.y += sh.vy * rawDt * 0.72;
+          sh.vx *= Math.pow(0.28, rawDt);
+          sh.vy = sh.vy * Math.pow(0.28, rawDt) + 42 * rawDt;
+          sh.rot += sh.vrot * rawDt;
+          sh.life -= rawDt;
+        }
+        XLY.Renderer.renderGame(gameCtx, state, state.time);
+        if (dfx.timer <= 0) {
+          state.defeatFx = null;
+          finishRun(false);
+        }
+      } else {
+        finishRun(false);
       }
     } else if (state.mode === 'playing' || state.mode === 'hub') {
       if (!dlgOpen) {

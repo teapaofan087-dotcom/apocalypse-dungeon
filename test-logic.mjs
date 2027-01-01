@@ -1797,4 +1797,77 @@ check('Endless Mode floor rotation, boss cadence, scaling, portal transition, sa
   XLY.Save.reset();
 });
 
+// 24. Character Switcher DOM smoke test, Monster/Boss Attack VFX, and 5 Character-Signature Defeat VFX
+check('Character switcher UI renders & switches cleanly, monster/boss attack VFX & 5 character defeat VFX render cleanly', () => {
+  // 1) Verify ui.js renderCharacterModal runs with zero ReferenceError and fires onSelect
+  const uiCode = fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8');
+  const elMap = {};
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {},
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  const makeEl = (id) => {
+    const el = {
+      id, textContent: '', value: '', innerHTML: '', className: '', width: 112, height: 112,
+      style: { setProperty() {} },
+      children: [],
+      listeners: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      appendChild(ch) { this.children.push(ch); return ch; },
+      querySelector() { return makeEl('sub'); },
+      addEventListener(ev, fn) { this.listeners[ev] = fn; },
+      getContext() { return mockCtx; }
+    };
+    if (id) elMap[id] = el;
+    return el;
+  };
+  makeEl('character-grid');
+  makeEl('char-active-badge');
+  ctxObj.document = {
+    title: '',
+    activeElement: null,
+    getElementById: (id) => elMap[id] || null,
+    querySelectorAll: () => [],
+    createElement: () => makeEl('')
+  };
+  vm.runInContext(uiCode, ctxObj, { filename: 'js/ui.js' });
+  let pickedChar = null;
+  XLY.Save.reset();
+  XLY.UI.renderCharacterModal((cid) => { pickedChar = cid; });
+  assert.equal(elMap['character-grid'].children.length, 5, 'Character modal must render all 5 character cards');
+  assert.ok(elMap['char-active-badge'].textContent.includes('荒原游侠'), 'Active character badge should update cleanly');
+  const secondCard = elMap['character-grid'].children[1];
+  assert.ok(typeof secondCard.listeners.click === 'function', 'Non-active character card should be clickable');
+  secondCard.listeners.click({ target: {} });
+  assert.equal(pickedChar, 'blade_saint', 'Clicking second character card should trigger selection of blade_saint');
+
+  // 2) Verify Boss/Monster attack VFX populate state.fx and render cleanly + all 5 Character Defeat VFX
+  const floor = XLY.Dungeon.generateStageFloor('side_eclipse_spire', 'combat', 0, {});
+  const room = floor.rooms['0,0'];
+  for (const cid of XLY.CHARACTER_ORDER) {
+    XLY.Save.setCharacter(cid);
+    const p = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+    const st = {
+      mode: 'defeating', difficulty: 'normal', time: 1.5, shake: 10, floor, currentRoom: room, player: p,
+      kills: 5, floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+      fx: [], defeatFx: null, hazards: [{ x: 500, y: 350, r: 54, timer: 0.3, maxTimer: 0.9, color: '#f59e0b', meteorBurst: true }],
+      telegraphs: [{ x: 400, y: 300, angle: 0.5, timer: 0.4, color: '#ef4444', bossLaser: true }],
+      bombs: [], turrets: [], wells: [], input: {}
+    };
+    const e = { id: 'm1', biome: 'side_eclipse_spire', x: 600, y: 350, vx: 0, vy: 0, radius: 18, hp: 100, maxHp: 100 };
+    XLY.Combat.castBiomeSkill(st, e);
+    assert.ok(st.fx.some((f) => f.kind === 'cast_sigil'), 'Monster biome skill should spawn cast_sigil VFX');
+    const dfx = XLY.Combat.triggerCharacterDefeatFx(st);
+    assert.ok(dfx && dfx.characterId === cid && dfx.shards.length === 36, `Defeat VFX for ${cid} must spawn 36 themed shards`);
+    assert.ok(st.fx.some((f) => f.kind === 'defeat_ground' && f.characterId === cid), `Defeat ground fx missing for ${cid}`);
+    XLY.Renderer.renderGame(mockCtx, st, 2.0);
+  }
+  XLY.Save.reset();
+});
+
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

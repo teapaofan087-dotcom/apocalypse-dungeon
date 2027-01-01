@@ -140,7 +140,8 @@
     if (!grid || !XLY.CHARACTERS || !XLY.CHARACTER_ORDER) return;
     const activeId = XLY.Save && XLY.Save.getCharacterId ? XLY.Save.getCharacterId() : 'vanguard';
     const activeChar = XLY.CHARACTERS[activeId] || XLY.CHARACTERS.vanguard;
-    setText('char-active-badge', `当前：${activeChar.icon} ${activeChar.name}`);
+    const badgeEl = $('char-active-badge');
+    if (badgeEl) badgeEl.textContent = `当前：${activeChar.icon} ${activeChar.name}`;
     grid.innerHTML = '';
 
     XLY.CHARACTER_ORDER.forEach((cid) => {
@@ -153,6 +154,7 @@
       const card = document.createElement('div');
       card.className = `char-card${isCur ? ' active' : ''}`;
       card.style.setProperty('--char-accent', c.color);
+      card.style.cursor = isCur ? 'default' : 'pointer';
       card.innerHTML = `
         <div class="char-card-top">
           <canvas class="char-portrait" width="96" height="96"></canvas>
@@ -179,11 +181,14 @@
       if (cvs && XLY.Sprites && XLY.Sprites.drawCharacterPortrait) {
         XLY.Sprites.drawCharacterPortrait(cvs, cid, 0.9);
       }
-      const btn = card.querySelector('.char-select-btn');
-      if (btn && !isCur) {
-        btn.addEventListener('click', () => {
-          if (onSelect) onSelect(cid);
+      if (!isCur) {
+        const triggerPick = () => { if (onSelect) onSelect(cid); };
+        card.addEventListener('click', (e) => {
+          if (e.target && e.target.closest && e.target.closest('.char-select-btn')) return;
+          triggerPick();
         });
+        const btn = card.querySelector('.char-select-btn');
+        if (btn) btn.addEventListener('click', triggerPick);
       }
       grid.appendChild(card);
     });

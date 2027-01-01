@@ -40,6 +40,105 @@
     state.shake = Math.min(18, Math.max(state.shake || 0, amount));
   }
 
+  function spawnFx(state, fxObj) {
+    if (!state) return;
+    if (!state.fx) state.fx = [];
+    state.fx.push(fxObj);
+    if (state.fx.length > 60) state.fx.shift();
+  }
+
+  const CHARACTER_DEFEAT_THEMES = {
+    vanguard: {
+      quote: '防线失守……余烬未熄',
+      primary: '#e11d48',
+      secondary: '#38bdf8',
+      shardShape: 'ribbon',
+      ringColors: ['#e11d48', '#38bdf8', '#fbbf24']
+    },
+    blade_saint: {
+      quote: '双刃断星……剑意归尘',
+      primary: '#22d3ee',
+      secondary: '#fbbf24',
+      shardShape: 'blade_petal',
+      ringColors: ['#22d3ee', '#fbbf24', '#ffffff']
+    },
+    technomancer: {
+      quote: '回路过载……矩阵坍缩',
+      primary: '#e879f9',
+      secondary: '#818cf8',
+      shardShape: 'glitch',
+      ringColors: ['#e879f9', '#a855f7', '#38bdf8']
+    },
+    juggernaut: {
+      quote: '核心熔毁……铁壁倾覆',
+      primary: '#f97316',
+      secondary: '#ef4444',
+      shardShape: 'plate',
+      ringColors: ['#f97316', '#ef4444', '#fde047']
+    },
+    phantom: {
+      quote: '影归永夜……血月残痕',
+      primary: '#f43f5e',
+      secondary: '#c084fc',
+      shardShape: 'feather',
+      ringColors: ['#f43f5e', '#c084fc', '#1e1b4b']
+    }
+  };
+
+  function triggerCharacterDefeatFx(state) {
+    const p = state && state.player;
+    if (!p) return null;
+    const cid = p.characterId || (XLY.Save && XLY.Save.getCharacterId ? XLY.Save.getCharacterId() : 'vanguard');
+    const theme = CHARACTER_DEFEAT_THEMES[cid] || CHARACTER_DEFEAT_THEMES.vanguard;
+    const shards = [];
+    for (let i = 0; i < 36; i++) {
+      const a = (Math.PI * 2 / 36) * i + (Math.random() - 0.5) * 0.25;
+      const spd = 70 + Math.random() * 210;
+      shards.push({
+        x: p.x,
+        y: p.y - 6,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - (cid === 'phantom' ? 35 : 15),
+        rot: Math.random() * Math.PI * 2,
+        vrot: (Math.random() - 0.5) * 11,
+        size: 5 + Math.random() * 7,
+        color: i % 3 === 0 ? '#ffffff' : (i % 2 === 0 ? theme.primary : theme.secondary),
+        shape: theme.shardShape,
+        life: 1.05 + Math.random() * 0.35,
+        maxLife: 1.4
+      });
+    }
+    theme.ringColors.forEach((col, idx) => {
+      if (state.rings) {
+        state.rings.push({ x: p.x, y: p.y, r: 10 + idx * 14, maxR: 155 + idx * 75, color: col, life: 0.5 + idx * 0.14 });
+      }
+    });
+    if (cid === 'blade_saint' && state.slashes) {
+      state.slashes.push({ x: p.x, y: p.y, angle: -0.75, arc: 2.8, radius: 130, color: '#22d3ee', life: 0.45, maxLife: 0.45 });
+      state.slashes.push({ x: p.x, y: p.y, angle: 2.4, arc: 2.8, radius: 110, color: '#fbbf24', life: 0.45, maxLife: 0.45 });
+    } else if (cid === 'juggernaut' && state.beams) {
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i + 0.2;
+        state.beams.push({ x1: p.x, y1: p.y, x2: p.x + Math.cos(a) * 160, y2: p.y + Math.sin(a) * 160, color: '#f97316', width: 6, life: 0.42 });
+      }
+    }
+    spawnFx(state, { kind: 'defeat_ground', characterId: cid, x: p.x, y: p.y, r: 78, color: theme.primary, secondary: theme.secondary, life: 1.45, maxLife: 1.45 });
+    state.defeatFx = {
+      characterId: cid,
+      x: p.x,
+      y: p.y,
+      quote: theme.quote,
+      primary: theme.primary,
+      secondary: theme.secondary,
+      shards,
+      timer: 1.35,
+      maxTimer: 1.35
+    };
+    addShake(state, 16);
+    if (XLY.Audio && XLY.Audio.playBossRoar) XLY.Audio.playBossRoar();
+    return state.defeatFx;
+  }
+
   function createPlayer(saveData, difficulty) {
     const up = (saveData && saveData.upgrades) || {};
     const blessing = (saveData && saveData.activeBlessing) || null;
@@ -2619,24 +2718,29 @@
       b.patternIdx++;
       b.castGlow = 0.65;
       b.patternTimer = (b.phase === 2 ? 1.55 : 2.1) / (diffCfg.bossAggro || 1);
+      spawnFx(state, { kind: 'boss_sigil', x: b.x, y: b.y, r: b.radius * 1.9, color: b.phase === 2 ? '#ef4444' : (b.accent || '#fbbf24'), life: 0.55, maxLife: 0.55 });
 
       if (pat === 'charge') {
-        state.beams.push({ x1: b.x, y1: b.y, x2: p.x, y2: p.y, color: '#ef4444', width: 2, life: 0.35 });
+        state.beams.push({ x1: b.x, y1: b.y, x2: p.x, y2: p.y, color: '#ef4444', width: 3.5, life: 0.35 });
+        state.slashes.push({ x: b.x, y: b.y, angle: ang, arc: 1.5, radius: b.radius * 2.1, color: b.accent || '#ef4444', life: 0.32, maxLife: 0.32 });
+        spawnFx(state, { kind: 'dash_cone', x: b.x, y: b.y, angle: ang, r: b.radius * 2.2, color: b.accent || '#ef4444', life: 0.38, maxLife: 0.38 });
         b.vx += Math.cos(ang) * (b.phase === 2 ? 480 : 380);
         b.vy += Math.sin(ang) * (b.phase === 2 ? 480 : 380);
       } else if (pat === 'spread') {
         const cnt = b.phase === 2 ? 7 : 5;
+        state.slashes.push({ x: b.x, y: b.y, angle: ang, arc: 1.2, radius: b.radius * 1.5, color: b.accent, life: 0.25, maxLife: 0.25 });
         for (let i = 0; i < cnt; i++) {
           const a = ang + (i - (cnt - 1) / 2) * 0.22;
-          room.bullets.push({ fromPlayer: false, x: b.x, y: b.y, vx: Math.cos(a) * 260 * bSpd, vy: Math.sin(a) * 260 * bSpd, radius: 8, color: b.accent, life: 3 });
+          room.bullets.push({ fromPlayer: false, vfx: 'boss_orb', x: b.x, y: b.y, vx: Math.cos(a) * 260 * bSpd, vy: Math.sin(a) * 260 * bSpd, radius: 8, color: b.accent, life: 3 });
         }
       } else if (pat === 'radial') {
+        state.rings.push({ x: b.x, y: b.y, r: b.radius * 0.6, maxR: b.radius * 2.5, color: b.accent, life: 0.3 });
         fireRadial(room, b.x, b.y, b.phase === 2 ? 16 : 12, 220 * bSpd, b.accent, 8, Math.random());
       } else if (pat === 'spiral') {
         const waves = b.phase === 2 ? 18 : 12;
         for (let i = 0; i < waves; i++) {
           const a = i * 0.55 + state.time;
-          room.bullets.push({ fromPlayer: false, x: b.x, y: b.y, vx: Math.cos(a) * (170 + i * 6) * bSpd, vy: Math.sin(a) * (170 + i * 6) * bSpd, radius: 7, color: b.accent, life: 3.4 });
+          room.bullets.push({ fromPlayer: false, vfx: 'petal', x: b.x, y: b.y, vx: Math.cos(a) * (170 + i * 6) * bSpd, vy: Math.sin(a) * (170 + i * 6) * bSpd, radius: 7.5, color: b.accent, life: 3.4 });
         }
       } else if (pat === 'mortar') {
         const cnt = b.phase === 2 ? 4 : 2;
@@ -2705,6 +2809,7 @@
         const pullA = Math.atan2(b.y - p.y, b.x - p.x);
         p.vx += Math.cos(pullA) * (b.phase === 2 ? 260 : 200);
         p.vy += Math.sin(pullA) * (b.phase === 2 ? 260 : 200);
+        spawnFx(state, { kind: 'vortex', x: b.x, y: b.y, r: b.radius * 3.1, color: b.accent || '#a855f7', life: 1.35, maxLife: 1.35 });
         state.rings.push({ x: b.x, y: b.y, r: 220, maxR: 28, color: b.accent || '#a855f7', life: 0.42 });
         fireRadial(room, b.x, b.y, b.phase === 2 ? 14 : 10, 185 * bSpd, b.accent || '#c084fc', 7.5, ang);
         addFloat(state, b.x, b.y - b.radius - 18, '【引力黑洞】', '#c084fc', 15);
@@ -2714,10 +2819,11 @@
           const ca = ang + Math.PI * 0.55 + (Math.PI * 2 / clones) * i;
           const cx = clamp(p.x + Math.cos(ca) * 210, C.ROOM_MIN_X + 60, C.ROOM_MAX_X - 60);
           const cy = clamp(p.y + Math.sin(ca) * 165, C.ROOM_MIN_Y + 60, C.ROOM_MAX_Y - 60);
+          spawnFx(state, { kind: 'boss_phantom', x: cx, y: cy, r: b.radius * 0.85, color: b.accent || '#e879f9', life: 0.72, maxLife: 0.72 });
           state.rings.push({ x: cx, y: cy, r: 10, maxR: 48, color: b.accent || '#e879f9', life: 0.36 });
           const aimP = Math.atan2(p.y - cy, p.x - cx);
           [-0.22, 0, 0.22].forEach((off) => {
-            room.bullets.push({ fromPlayer: false, x: cx, y: cy, vx: Math.cos(aimP + off) * 245 * bSpd, vy: Math.sin(aimP + off) * 245 * bSpd, radius: 7, color: b.accent || '#e879f9', life: 2.8 });
+            room.bullets.push({ fromPlayer: false, vfx: 'prism', x: cx, y: cy, vx: Math.cos(aimP + off) * 245 * bSpd, vy: Math.sin(aimP + off) * 245 * bSpd, radius: 7.5, color: b.accent || '#e879f9', life: 2.8 });
           });
         }
         addFloat(state, b.x, b.y - b.radius - 18, '【幻影齐射】', '#e879f9', 15);
@@ -2726,8 +2832,8 @@
         for (let i = 0; i < petals; i++) {
           const a1 = (Math.PI * 2 / petals) * i + state.time * 0.7;
           const a2 = (Math.PI * 2 / petals) * i - state.time * 0.7 + 0.16;
-          room.bullets.push({ fromPlayer: false, x: b.x, y: b.y, vx: Math.cos(a1) * 210 * bSpd, vy: Math.sin(a1) * 210 * bSpd, radius: 7, color: b.accent, life: 3.1 });
-          room.bullets.push({ fromPlayer: false, x: b.x, y: b.y, vx: Math.cos(a2) * 155 * bSpd, vy: Math.sin(a2) * 155 * bSpd, radius: 6, color: '#fde047', life: 3.2 });
+          room.bullets.push({ fromPlayer: false, vfx: 'petal', x: b.x, y: b.y, vx: Math.cos(a1) * 210 * bSpd, vy: Math.sin(a1) * 210 * bSpd, radius: 7.5, color: b.accent, life: 3.1 });
+          room.bullets.push({ fromPlayer: false, vfx: 'petal', x: b.x, y: b.y, vx: Math.cos(a2) * 155 * bSpd, vy: Math.sin(a2) * 155 * bSpd, radius: 6.5, color: '#fde047', life: 3.2 });
         }
         addFloat(state, b.x, b.y - b.radius - 18, '【双旋弹幕花】', '#fde047', 15);
       } else if (pat === 'ring_prison') {
@@ -2780,6 +2886,7 @@
     const ang = Math.atan2(p.y - e.y, p.x - e.x);
     e.skillCastFlash = 0.45;
     state.rings.push({ x: e.x, y: e.y, r: e.radius * 0.8, maxR: e.radius + 26, color: sk.color, life: 0.25 });
+    spawnFx(state, { kind: 'cast_sigil', x: e.x, y: e.y, r: e.radius + 18, color: sk.color, life: 0.42, maxLife: 0.42 });
 
     const shoot = (a, speed, r, col, extra) => {
       room.bullets.push({
@@ -2796,18 +2903,19 @@
     };
 
     if (sk.id === 'rust_shrapnel') {
-      [-0.28, 0, 0.28].forEach((off) => shoot(ang + off, 235, 6, '#fb923c'));
+      state.slashes.push({ x: e.x, y: e.y, angle: ang, arc: 1.1, radius: 42, color: '#fb923c', life: 0.2, maxLife: 0.2 });
+      [-0.28, 0, 0.28].forEach((off) => shoot(ang + off, 235, 6.5, '#fb923c', { vfx: 'blade' }));
     } else if (sk.id === 'spore_cloud') {
       state.hazards.push({ x: p.x, y: p.y, r: 54, timer: 1.05, maxTimer: 1.05, color: '#5eead4' });
     } else if (sk.id === 'magma_eruption') {
-      state.hazards.push({ x: p.x, y: p.y, r: 58, timer: 0.95, maxTimer: 0.95, color: '#f97316' });
+      state.hazards.push({ x: p.x, y: p.y, r: 58, timer: 0.95, maxTimer: 0.95, color: '#f97316', meteorBurst: true });
     } else if (sk.id === 'void_blink_ring') {
       const side = ang + (Math.random() < 0.5 ? 1 : -1) * 1.3;
       e.x = clamp(e.x + Math.cos(side) * 95, C.ROOM_MIN_X + 36, C.ROOM_MAX_X - 36);
       e.y = clamp(e.y + Math.sin(side) * 95, C.ROOM_MIN_Y + 36, C.ROOM_MAX_Y - 36);
-      fireRadial(room, e.x, e.y, 6, 195 * spdMult, '#c4b5fd', 6, ang);
+      fireRadial(room, e.x, e.y, 6, 195 * spdMult, '#c4b5fd', 6.5, ang);
     } else if (sk.id === 'frost_lance') {
-      shoot(ang, 315, 7, '#7dd3fc', { chill: true });
+      shoot(ang, 315, 7.5, '#7dd3fc', { chill: true, vfx: 'ice_shard' });
     } else if (sk.id === 'cyber_lock_laser') {
       state.telegraphs.push({ x: e.x, y: e.y, angle: ang, timer: 0.78, color: '#22d3ee' });
     } else if (sk.id === 'blood_frenzy_leap') {
@@ -2815,12 +2923,13 @@
       e.dashTimer = 0.26;
       e.dashVx = Math.cos(ang) * 340;
       e.dashVy = Math.sin(ang) * 340;
+      state.slashes.push({ x: e.x, y: e.y, angle: ang, arc: 1.5, radius: 56, color: '#fb7185', life: 0.25, maxLife: 0.25 });
       fireRadial(room, e.x, e.y, 4, 210 * spdMult, '#fb7185', 6, ang);
     } else if (sk.id === 'gear_boomerang') {
-      [-0.22, 0.22].forEach((off) => shoot(ang + off, 250, 8, '#fbbf24'));
+      [-0.22, 0.22].forEach((off) => shoot(ang + off, 250, 8.5, '#fbbf24', { vfx: 'gear' }));
     } else if (sk.id === 'abyss_shockwave') {
       state.rings.push({ x: e.x, y: e.y, r: 10, maxR: 96, color: '#22d3ee', life: 0.3 });
-      for (let i = -2; i <= 2; i++) shoot(ang + i * 0.2, 225, 6, '#67e8f9');
+      for (let i = -2; i <= 2; i++) shoot(ang + i * 0.2, 225, 6.5, '#67e8f9', { vfx: 'ice_shard' });
     } else if (sk.id === 'rad_fallout_cross') {
       for (let i = 0; i < 4; i++) {
         state.telegraphs.push({ x: e.x, y: e.y, angle: Math.PI / 4 + (Math.PI / 2) * i, timer: 0.85, color: '#a3e635' });
@@ -2829,6 +2938,7 @@
       const pullA = Math.atan2(e.y - p.y, e.x - p.x);
       p.vx += Math.cos(pullA) * 190;
       p.vy += Math.sin(pullA) * 190;
+      spawnFx(state, { kind: 'vortex', x: e.x, y: e.y, r: 85, color: '#f59e0b', life: 0.7, maxLife: 0.7 });
       fireRadial(room, e.x, e.y, 8, 195 * spdMult, '#f59e0b', 6.5, ang);
     } else if (sk.id === 'plague_bell_curse') {
       state.rings.push({ x: e.x, y: e.y, r: 14, maxR: 170, color: '#a3e635', life: 0.35 });
@@ -2841,25 +2951,26 @@
     } else if (sk.id === 'plasma_overload') {
       fireRadial(room, e.x, e.y, 10, 215 * spdMult, '#facc15', 7, ang);
     } else if (sk.id === 'meteor_call') {
-      state.hazards.push({ x: p.x, y: p.y, r: 52, timer: 0.9, maxTimer: 0.9, color: '#818cf8' });
-      state.hazards.push({ x: clamp(p.x + p.vx * 0.35, C.ROOM_MIN_X + 60, C.ROOM_MAX_X - 60), y: clamp(p.y + p.vy * 0.35, C.ROOM_MIN_Y + 60, C.ROOM_MAX_Y - 60), r: 52, timer: 1.15, maxTimer: 1.15, color: '#c4b5fd' });
+      state.hazards.push({ x: p.x, y: p.y, r: 52, timer: 0.9, maxTimer: 0.9, color: '#818cf8', meteorBurst: true });
+      state.hazards.push({ x: clamp(p.x + p.vx * 0.35, C.ROOM_MIN_X + 60, C.ROOM_MAX_X - 60), y: clamp(p.y + p.vy * 0.35, C.ROOM_MIN_Y + 60, C.ROOM_MAX_Y - 60), r: 52, timer: 1.15, maxTimer: 1.15, color: '#c4b5fd', meteorBurst: true });
     } else if (sk.id === 'prism_split_shot') {
-      [-0.18, 0.18].forEach((off) => shoot(ang + off, 250, 7, '#e879f9', { bounces: 2, mirrorSplit: true }));
+      [-0.18, 0.18].forEach((off) => shoot(ang + off, 250, 7.5, '#e879f9', { bounces: 2, mirrorSplit: true, vfx: 'prism' }));
     } else if (sk.id === 'entropy_rift') {
       state.telegraphs.push({ x: e.x, y: e.y, angle: ang, timer: 0.82, color: '#fde047' });
       fireRadial(room, e.x, e.y, 6, 190 * spdMult, '#fde047', 6, state.time);
       fireRadial(room, e.x, e.y, 6, 145 * spdMult, '#c084fc', 6, -state.time + 0.4);
     } else if (sk.id === 'bazaar_coin_barrage') {
-      for (let i = -2; i <= 2; i++) shoot(ang + i * 0.18, 240, 6.5, '#fbbf24', { bounces: 1 });
+      for (let i = -2; i <= 2; i++) shoot(ang + i * 0.18, 240, 7, '#fbbf24', { bounces: 1, vfx: 'coin' });
     } else if (sk.id === 'vault_prism_cage') {
       state.telegraphs.push({ x: e.x, y: e.y, angle: ang - 0.16, timer: 0.8, color: '#2dd4bf' });
       state.telegraphs.push({ x: e.x, y: e.y, angle: ang + 0.16, timer: 0.8, color: '#2dd4bf' });
     } else if (sk.id === 'arena_blade_storm') {
       e.dashTimer = 0.25; e.dashVx = Math.cos(ang) * 320; e.dashVy = Math.sin(ang) * 320;
-      fireRadial(room, e.x, e.y, 8, 215 * spdMult, '#f43f5e', 6.5, ang);
+      state.slashes.push({ x: e.x, y: e.y, angle: ang, arc: 2.2, radius: 64, color: '#f43f5e', life: 0.26, maxLife: 0.26 });
+      for (let i = 0; i < 8; i++) shoot(ang + (Math.PI * 2 / 8) * i, 215, 7, '#f43f5e', { vfx: 'blade' });
     } else if (sk.id === 'eclipse_corona') {
-      state.hazards.push({ x: p.x, y: p.y, r: 54, timer: 0.92, maxTimer: 0.92, color: '#f59e0b' });
-      fireRadial(room, e.x, e.y, 8, 195 * spdMult, '#f59e0b', 6.5, state.time);
+      state.hazards.push({ x: p.x, y: p.y, r: 54, timer: 0.92, maxTimer: 0.92, color: '#f59e0b', meteorBurst: true });
+      for (let i = 0; i < 8; i++) shoot(state.time + (Math.PI * 2 / 8) * i, 195, 7, '#f59e0b', { vfx: 'petal' });
     }
     return true;
   }
@@ -3592,6 +3703,9 @@
     state.beams = state.beams.filter((b) => { b.life -= rawDt; return b.life > 0; });
     state.slashes = state.slashes.filter((s) => { s.life -= rawDt; return s.life > 0; });
     state.rings = state.rings.filter((r) => { r.life -= rawDt; r.r += (r.maxR - r.r) * Math.min(1, rawDt * 12); return r.life > 0; });
+    if (state.fx) {
+      state.fx = state.fx.filter((fx) => { fx.life -= rawDt; return fx.life > 0; });
+    }
     state.floatingTexts = state.floatingTexts.filter((f) => { f.y += f.vy * rawDt; f.life -= rawDt; return f.life > 0; });
 
     // Room clear check (supports multi-wave reinforcements, horde & generous relic rewards)
@@ -3672,6 +3786,8 @@
     grantWeapon,
     spawnEnemiesForRoom,
     castBiomeSkill,
+    triggerCharacterDefeatFx,
+    CHARACTER_DEFEAT_THEMES,
     damagePlayer,
     damageEnemy,
     triggerExplosion,
