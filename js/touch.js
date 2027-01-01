@@ -64,15 +64,15 @@
     },
     portrait: {
       default: {
-        move: { x: 22, y: 82, s: 0.95 },
-        aim: { x: 82, y: 84, s: 0.95 },
-        slash: { x: 58, y: 89, s: 0.95 },
-        dodge: { x: 57, y: 77, s: 0.95 },
-        overdrive: { x: 70, y: 69, s: 0.92 },
-        bomb: { x: 87, y: 67, s: 0.9 },
-        swap: { x: 44, y: 88, s: 0.88 },
-        secret: { x: 44, y: 76, s: 0.9 },
-        interact: { x: 53, y: 66, s: 1 }
+        move: { x: 20, y: 84, s: 0.92 },
+        aim: { x: 82, y: 84, s: 0.92 },
+        slash: { x: 54, y: 90, s: 0.94 },
+        dodge: { x: 60, y: 77, s: 0.92 },
+        secret: { x: 46, y: 78, s: 0.88 },
+        swap: { x: 16, y: 67, s: 0.88 },
+        interact: { x: 39, y: 67, s: 0.94 },
+        overdrive: { x: 62, y: 67, s: 0.92 },
+        bomb: { x: 85, y: 67, s: 0.9 }
       },
       symmetric: {
         move: { x: 22, y: 84, s: 0.95 },

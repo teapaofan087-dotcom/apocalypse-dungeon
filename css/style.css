@@ -4767,3 +4767,766 @@ body.layout-editing .layout-selected {
     display: none;
   }
 }
+
+/* ==================== Mobile UI Responsive Overhaul (Highest Precedence) ==================== */
+@media (max-width: 900px), (max-height: 560px), (pointer: coarse) {
+  .screen {
+    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+
+  /* Title Screen: scrollable, spacious, zero horizontal squish */
+  #screen-title {
+    align-items: safe center;
+    justify-content: safe center;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .title-overlay {
+    width: 100%;
+    max-width: 420px;
+    padding: 14px 14px 18px;
+    margin: auto;
+  }
+
+  .title-emblem {
+    font-size: 9.5px;
+    letter-spacing: 3px;
+    margin-bottom: 4px;
+  }
+
+  .title-main {
+    font-size: clamp(28px, 8.5vw, 40px);
+    letter-spacing: 4px;
+    margin-bottom: 4px;
+  }
+
+  .title-feature-pills {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 4px;
+    margin-bottom: 12px;
+  }
+
+  .tf-pill {
+    font-size: 10.5px;
+    padding: 0 7px;
+  }
+
+  .hero-name-bar {
+    width: min(350px, 94vw);
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+
+  #input-hero-name {
+    flex: 1 1 110px;
+    min-width: 95px;
+    width: auto;
+    font-size: 13px;
+    padding: 4px 6px;
+    background: rgba(255, 255, 255, 0.04);
+    border-radius: 4px;
+  }
+
+  #btn-title-character,
+  #btn-title-profile {
+    flex: 1 1 44%;
+    text-align: center;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+
+  .diff-selector {
+    width: min(350px, 94vw);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+    padding: 3px;
+  }
+
+  .diff-btn {
+    padding: 6px 2px;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .title-actions {
+    width: min(350px, 94vw);
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .title-actions .btn-primary,
+  .title-actions .btn-resume {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 14px;
+  }
+
+  .title-mode-row {
+    gap: 8px;
+  }
+
+  .title-mode-row .btn-accent,
+  .title-mode-row .btn-endless {
+    padding: 10px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .title-sub-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    width: 100%;
+  }
+
+  .title-sub-actions button {
+    width: 100%;
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+
+  .title-footer {
+    margin-top: 10px;
+    font-size: 10.5px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  /* Touch-mode HUD declutter */
+  body.touch-mode .hud-br {
+    display: none !important;
+  }
+
+  body.touch-mode .slot-key {
+    display: none !important;
+  }
+
+  .boss-subtitle {
+    display: none;
+  }
+
+  /* Unified clean scrollable modal sheets on mobile */
+  .panel-shell {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    padding: 12px 12px 14px;
+    gap: 10px;
+    border-radius: 8px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .panel-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-bottom: 8px;
+    flex-shrink: 0;
+  }
+
+  .panel-header h2 {
+    font-size: 15.5px;
+    line-height: 1.25;
+  }
+
+  .panel-desc {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  .panel-footer {
+    flex-shrink: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 8px;
+  }
+
+  .panel-footer > button {
+    flex: 1 1 120px;
+    text-align: center;
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
+
+  /* Chapter Select Mobile Overhaul */
+  .chapters-shell {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .worldmap-keys-summary {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .worldmap-top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .worldmap-top-actions .diff-selector {
+    width: 100%;
+  }
+
+  .worldmap-top-actions .heat-stepper,
+  .worldmap-top-actions .mini-toggle-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    font-size: 11px;
+    padding: 5px 8px;
+    white-space: nowrap;
+  }
+
+  .chapter-quest-banner {
+    font-size: 11px;
+    padding: 6px 8px;
+    flex-shrink: 0;
+  }
+
+  .chapter-act-tabs {
+    display: flex !important;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    flex-shrink: 0;
+    padding-bottom: 3px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .act-tab {
+    flex: 0 0 auto;
+    min-width: 96px;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 10px;
+  }
+
+  .act-tab-sub {
+    display: none;
+  }
+
+  .chapter-browser {
+    display: flex !important;
+    flex-direction: column;
+    gap: 10px;
+    flex: none;
+    overflow: visible;
+  }
+
+  .chapter-list {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    max-height: none !important;
+    overflow: visible !important;
+    padding-right: 0;
+  }
+
+  .chapter-row {
+    padding: 8px 9px;
+    gap: 7px;
+  }
+
+  .chapter-row-idx {
+    width: 26px;
+    height: 26px;
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+
+  .chapter-row-name {
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chapter-row-sub {
+    display: none;
+  }
+
+  .chapter-spotlight {
+    overflow: visible !important;
+    flex: none;
+  }
+
+  .spotlight-banner {
+    min-height: 74px;
+    padding: 10px 12px;
+  }
+
+  .spotlight-banner-title {
+    font-size: 18px;
+  }
+
+  .spotlight-body {
+    padding: 10px 12px 6px;
+    gap: 8px;
+  }
+
+  .spotlight-cards {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+
+  .spotlight-actions {
+    padding: 8px 12px 10px;
+  }
+
+  .spotlight-actions .btn-enter-chapter {
+    width: 100%;
+    padding: 11px 14px;
+    font-size: 13.5px;
+  }
+
+  /* Character Switcher, Profile, Sanctuary, Codex, Pause & End Modals */
+  .character-grid {
+    grid-template-columns: 1fr;
+    overflow: visible;
+    gap: 9px;
+  }
+
+  .char-portrait {
+    width: 54px;
+    height: 54px;
+  }
+
+  .save-slots-grid {
+    grid-template-columns: 1fr !important;
+    gap: 8px;
+  }
+
+  .redeem-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .upgrade-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    max-height: none !important;
+    overflow: visible;
+  }
+
+  .codex-grid,
+  .pause-grid,
+  .keybind-grid,
+  .skills-grid,
+  .stash-grid,
+  .ach-grid {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .pause-grid,
+  .help-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .end-summary {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+
+  .dialogue-box {
+    width: calc(100% - 14px);
+    padding: 10px 12px;
+    gap: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Mobile Portrait Dedicated Play Layout (320px–760px portrait) */
+@media (max-width: 760px) and (orientation: portrait) {
+  #stage-wrap {
+    margin-top: calc(96px + env(safe-area-inset-top));
+    max-height: 52dvh;
+  }
+
+  .hud {
+    padding: max(4px, env(safe-area-inset-top)) 6px max(4px, env(safe-area-inset-bottom)) 6px;
+  }
+
+  .hud-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hud-tl {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: calc(100% - 104px);
+  }
+
+  .hero-card {
+    min-width: 0 !important;
+    width: 100%;
+    padding: 4px 6px;
+    gap: 3px;
+  }
+
+  .hero-avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+    flex-shrink: 0;
+  }
+
+  .hero-meta {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .hero-name {
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hearts-row {
+    max-width: none;
+    gap: 2px;
+    flex-wrap: wrap;
+  }
+
+  .heart {
+    width: 11px;
+    height: 10px;
+  }
+
+  .entropy-bar {
+    height: 5px;
+  }
+
+  .entropy-text {
+    font-size: 9px;
+    min-width: 44px;
+  }
+
+  .resources-row {
+    gap: 6px;
+    font-size: 9.5px;
+    flex-wrap: nowrap;
+  }
+
+  .hud-tr {
+    flex-shrink: 0;
+  }
+
+  .minimap-box {
+    padding: 3px;
+    gap: 2px;
+  }
+
+  #minimap-canvas {
+    width: 82px !important;
+    height: 58px !important;
+  }
+
+  .hud-quick-btns {
+    gap: 2px;
+  }
+
+  .icon-btn {
+    font-size: 10.5px;
+    padding: 2px 1px;
+  }
+
+  /* Center stage label & boss bar cleanly over top of canvas */
+  .hud-tc {
+    position: absolute;
+    top: calc(96px + env(safe-area-inset-top) + 4px);
+    left: 6px;
+    right: 6px;
+    gap: 3px;
+    z-index: 12;
+  }
+
+  .stage-label {
+    font-size: 10px;
+    padding: 2px 8px;
+    max-width: 94%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mutator-badge {
+    font-size: 9px;
+    padding: 1px 7px;
+    max-width: 90%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .boss-bar-wrap {
+    width: min(300px, 92%);
+    padding: 3px 6px;
+  }
+
+  .boss-name {
+    font-size: 11px;
+  }
+
+  /* Slim weapon + relic bar directly below the portrait canvas, well above touch pad */
+  .hud-bottom {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    top: calc(96px + env(safe-area-inset-top) + min(100vw * 704 / 1088, 52dvh) + 5px);
+    bottom: auto;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .hud-bl {
+    gap: 5px;
+    flex-shrink: 0;
+    margin-bottom: 0 !important;
+  }
+
+  .weapon-slot {
+    min-width: 0 !important;
+    max-width: 112px;
+    padding: 4px 6px;
+    gap: 4px;
+  }
+
+  .slot-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+
+  .slot-name {
+    font-size: 10px;
+    max-width: 72px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .hud-bc {
+    flex: 1;
+    min-width: 0;
+    max-width: none !important;
+    overflow-x: auto;
+    justify-content: flex-end;
+  }
+
+  .relics-strip {
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+
+  .relic-chip {
+    width: 22px;
+    height: 22px;
+    font-size: 10.5px;
+    flex-shrink: 0;
+  }
+
+  /* Portrait Hub Dock cleanly below weapon strip */
+  .hub-bar {
+    position: absolute;
+    top: calc(96px + env(safe-area-inset-top) + min(100vw * 704 / 1088, 52dvh) + 42px);
+    left: 6px;
+    right: 6px;
+    bottom: auto;
+    transform: none;
+    width: auto;
+    max-width: none;
+    padding: 5px 7px;
+    gap: 5px;
+  }
+
+  .hub-bar-top {
+    justify-content: space-between;
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .hub-quest-pill {
+    font-size: 9.5px;
+    padding: 2px 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 34vw;
+  }
+
+  .hub-bar-btns:not(.collapsed) {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    width: 100%;
+  }
+
+  .hub-bar-btns:not(.collapsed) .mini-toggle-btn {
+    padding: 5px 2px;
+    font-size: 10.5px;
+    text-align: center;
+  }
+
+  .touch-move-zone { width: 118px; height: 118px; }
+  .joy-base { width: 84px; height: 84px; }
+  .joy-knob { width: 32px; height: 32px; }
+  .touch-aim-zone { width: 92px; height: 92px; }
+  .tbtn { width: 42px; height: 42px; }
+  .tbtn-overdrive { width: 40px; height: 40px; }
+  .tbtn-bomb { width: 38px; height: 38px; }
+  .tbtn-swap { width: 38px; height: 38px; }
+  .tbtn-secret { width: 40px; height: 40px; }
+  .tbtn-interact { width: 44px; height: 44px; }
+}
+
+/* Mobile Landscape Tight Height Layout */
+@media (max-height: 540px) and (orientation: landscape) {
+  .title-overlay {
+    max-width: 560px;
+    padding: 8px 16px 10px;
+  }
+
+  .title-main {
+    font-size: 26px;
+    margin-bottom: 2px;
+  }
+
+  .title-feature-pills {
+    margin-bottom: 6px;
+  }
+
+  .hero-name-bar {
+    width: min(480px, 92vw);
+    flex-wrap: nowrap;
+    padding: 4px 8px;
+    margin-bottom: 6px;
+  }
+
+  #btn-title-character,
+  #btn-title-profile {
+    flex: 0 0 auto;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .diff-selector {
+    width: min(420px, 86vw);
+  }
+
+  .title-actions {
+    width: min(420px, 86vw);
+    gap: 5px;
+    margin-top: 6px;
+  }
+
+  .title-actions .btn-primary,
+  .title-actions .btn-resume {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+
+  .title-sub-actions {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+  }
+
+  .title-sub-actions button {
+    padding: 6px 4px;
+    font-size: 11px;
+  }
+
+  .title-footer {
+    margin-top: 6px;
+  }
+
+  .hero-card {
+    min-width: 134px !important;
+    max-width: 184px;
+    padding: 3px 6px;
+    gap: 2px;
+  }
+
+  .hero-avatar {
+    display: none;
+  }
+
+  #minimap-canvas {
+    width: 78px !important;
+    height: 56px !important;
+  }
+
+  body.touch-mode .hud-bl {
+    position: absolute;
+    left: 50%;
+    bottom: 6px;
+    transform: translateX(-50%);
+    margin-bottom: 0 !important;
+  }
+
+  .weapon-slot {
+    min-width: 0 !important;
+    max-width: 108px;
+    padding: 3px 6px;
+  }
+
+  .character-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 390px) and (orientation: portrait) {
+  .upgrade-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chapter-list {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-height: 640px) and (orientation: portrait) {
+  #stage-wrap {
+    margin-top: calc(86px + env(safe-area-inset-top));
+    max-height: 44dvh;
+  }
+
+  .hud-tc {
+    top: calc(86px + env(safe-area-inset-top) + 3px);
+  }
+
+  .hud-bottom {
+    top: calc(86px + env(safe-area-inset-top) + min(100vw * 704 / 1088, 44dvh) + 4px);
+  }
+
+  .hub-bar {
+    top: calc(86px + env(safe-area-inset-top) + min(100vw * 704 / 1088, 44dvh) + 38px);
+  }
+}
