@@ -1790,6 +1790,183 @@
     }
   }
 
+  let activeLeisureTab = 'fish';
+
+  function setLeisureTab(tab) {
+    if (tab === 'fish' || tab === 'cook' || tab === 'evo') activeLeisureTab = tab;
+  }
+
+  function renderLeisureModal(opts) {
+    if (!XLY.Indie) return;
+    const cb = opts || {};
+    const save = XLY.Save.data;
+    const ind = XLY.Indie.ensureIndie(save);
+    const ingEl = $('leisure-ing-badge');
+    if (ingEl) ingEl.textContent = `🍖 鲜鱼食材：${ind.ingredients} · 已钓 ${ind.totalFish} 条`;
+
+    ['fish', 'cook', 'evo'].forEach((t) => {
+      const tb = $(`leisure-tab-${t}`);
+      if (tb) tb.classList.toggle('active', activeLeisureTab === t);
+    });
+
+    const body = $('leisure-body');
+    if (!body) return;
+    body.innerHTML = '';
+
+    const setMsg = (txt, ok) => {
+      const m = $('leisure-msg');
+      if (!m) return;
+      m.style.color = ok ? '#6ee7b7' : '#fb7185';
+      m.textContent = txt;
+    };
+
+    if (activeLeisureTab === 'fish') {
+      const stage = document.createElement('div');
+      stage.className = 'fish-stage';
+      stage.innerHTML = `
+        <div class="fish-banner">瞄准中间<b>金色完美区</b>或<b>青色上钩区</b>，点击提竿（或按 Space）即可钓起稀有渔获与建材宝箱！</div>
+        <div class="fish-bar-track">
+          <div class="fish-zone-good"></div>
+          <div class="fish-zone-perfect"></div>
+          <div id="fish-cursor" class="fish-cursor" style="left:50%"></div>
+        </div>
+        <div class="fish-actions">
+          <button id="btn-fish-reel" class="btn-primary fish-reel-btn" type="button">🎣 立刻提竿！</button>
+        </div>
+      `;
+      stage.querySelector('#btn-fish-reel').addEventListener('click', () => {
+        if (cb.onReel) cb.onReel();
+      });
+      body.appendChild(stage);
+
+      const catTitle = document.createElement('div');
+      catTitle.className = 'city-sub-head';
+      catTitle.textContent = `暗河渔获图鉴（已收录 ${Object.keys(ind.fishCaught || {}).length}/${XLY.Indie.FISH_CATALOG.length}）`;
+      body.appendChild(catTitle);
+
+      const fGrid = document.createElement('div');
+      fGrid.className = 'fish-catalog-grid';
+      for (const f of XLY.Indie.FISH_CATALOG) {
+        const cnt = (ind.fishCaught && ind.fishCaught[f.id]) || 0;
+        const card = document.createElement('div');
+        card.className = `fish-card${cnt > 0 ? ' caught' : ''}`;
+        card.style.borderColor = cnt > 0 ? `${f.color}88` : 'rgba(148,163,184,0.2)';
+        card.innerHTML = `
+          <div class="fc-head"><span>${f.icon}</span><b>${f.name}</b><small>×${cnt}</small></div>
+          <div class="fc-desc">${f.desc}</div>
+          <div class="fc-meta">食材 +${f.ingredients}</div>
+        `;
+        fGrid.appendChild(card);
+      }
+      body.appendChild(fGrid);
+    } else if (activeLeisureTab === 'cook') {
+      if (ind.activeMeal) {
+        const act = document.createElement('div');
+        act.className = 'city-buff-strip';
+        act.innerHTML = `<b>当前已备好出征料理：</b><span class="cbuff-pill">${ind.activeMeal.icon} ${ind.activeMeal.name} — ${ind.activeMeal.desc}</span>`;
+        body.appendChild(act);
+      }
+      const mGrid = document.createElement('div');
+      mGrid.className = 'ritual-grid';
+      for (const m of XLY.Indie.MEALS) {
+        const isAct = ind.activeMeal && ind.activeMeal.id === m.id;
+        const canCook = (ind.ingredients || 0) >= m.costIngredients;
+        const card = document.createElement('div');
+        card.className = `ritual-card${isAct ? ' active' : ''}`;
+        card.style.borderColor = isAct ? '#fde047' : `${m.color}77`;
+        card.innerHTML = `
+          <div class="rc-head"><span class="rc-ico">${m.icon}</span><b>${m.name}</b><span class="rc-cost">🍖 ${m.costIngredients}</span></div>
+          <div class="rc-desc">${m.desc}</div>
+          <button type="button" class="${isAct ? 'btn-secondary' : 'btn-primary'} meal-cook-btn"${canCook ? '' : ' disabled'}>${isAct ? '✦ 已备餐（下局生效）' : '🔥 立即烹饪'}</button>
+        `;
+        card.querySelector('.meal-cook-btn').addEventListener('click', () => {
+          const r = XLY.Indie.cookMeal(save, m.id);
+          if (r.ok) {
+            if (XLY.Audio) XLY.Audio.playPowerAscend(2);
+            setMsg(m.instant ? `烹制了「${m.name}」！全城幸存者士气回满 100%，信念 +25！` : `烹制成功！「${m.name}」将在下次出征立即生效！`, true);
+            if (cb.onChanged) cb.onChanged();
+            renderLeisureModal(opts);
+          } else setMsg(r.error, false);
+        });
+        mGrid.appendChild(card);
+      }
+      body.appendChild(mGrid);
+    } else {
+      // Mythic Evolution Recipes + Indie Career Summary
+      const cSum = XLY.City ? XLY.City.getCitadelSummary(save) : { level: 1, title: '荒原营地', builtCount: 0, survivorCount: 0 };
+      const career = document.createElement('div');
+      career.className = 'career-grid';
+      const stats = [
+        ['总击败敌人', `${save.totalKills || 0}`],
+        ['累计远征次数', `${save.totalRuns || 0}`],
+        ['末世之城等级', `Lv.${cSum.level} · ${cSum.title}`],
+        ['无尽最高层数', `第 ${(save.endlessBest && save.endlessBest.floor) || 0} 层`],
+        ['武器神话进化', `${ind.weaponsEvolved || 0} 次`],
+        ['暗河累计渔获', `${ind.totalFish || 0} 条`],
+        ['烹制出征料理', `${ind.mealsCooked || 0} 份`],
+        ['奇遇抉择完成', `${ind.eventsResolved || 0} 次`]
+      ];
+      career.innerHTML = stats.map(([k, v]) => `<div class="career-stat"><span>${k}</span><b>${v}</b></div>`).join('');
+      body.appendChild(career);
+
+      const eHead = document.createElement('div');
+      eHead.className = 'city-sub-head';
+      eHead.textContent = '🌟 武器神话进化合成公式（局内同时持有基础武器 + 任一触媒遗物即自动进化！其余武器可在奇遇神龛超频进化）';
+      body.appendChild(eHead);
+
+      const eGrid = document.createElement('div');
+      eGrid.className = 'ritual-grid';
+      for (const rec of XLY.Indie.EVOLUTION_RECIPES) {
+        const bw = (XLY.WEAPONS && XLY.WEAPONS[rec.baseWeapon]) || { name: rec.baseWeapon, icon: '🔫' };
+        const ew = XLY.Indie.EVOLVED_WEAPONS[rec.resultId];
+        const catNames = rec.catalysts.map((cid) => (XLY.RELICS && XLY.RELICS[cid] ? XLY.RELICS[cid].name : cid)).join(' / ');
+        const card = document.createElement('div');
+        card.className = 'ritual-card';
+        card.style.borderColor = '#fde04777';
+        card.innerHTML = `
+          <div class="rc-head"><span class="rc-ico">${ew.icon}</span><b>${ew.name}</b></div>
+          <div class="rc-desc"><b>公式：</b>${bw.icon} ${bw.name} + 【${catNames}】<br/>${ew.desc}</div>
+        `;
+        eGrid.appendChild(card);
+      }
+      body.appendChild(eGrid);
+    }
+  }
+
+  function renderEventModal(ev, onChoice) {
+    if (!ev) return;
+    const iconEl = $('event-icon');
+    const titleEl = $('event-title');
+    const descEl = $('event-desc');
+    const chEl = $('event-choices');
+    const resEl = $('event-result');
+    const leaveBtn = $('btn-event-leave');
+    if (iconEl) iconEl.textContent = ev.icon || '🎴';
+    if (titleEl) titleEl.textContent = ev.title || '随机奇遇';
+    if (descEl) descEl.textContent = ev.desc || '';
+    if (resEl) { resEl.textContent = ''; resEl.classList.add('hidden'); }
+    if (leaveBtn) leaveBtn.classList.add('hidden');
+    if (!chEl) return;
+    chEl.innerHTML = '';
+    for (const ch of (ev.choices || [])) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'event-choice-btn';
+      btn.style.borderColor = ch.accent || '#fbbf24';
+      btn.textContent = ch.label;
+      btn.addEventListener('click', () => {
+        const resultText = onChoice ? onChoice(ch) : '';
+        chEl.innerHTML = '';
+        if (resEl) {
+          resEl.textContent = resultText || '抉择已生效！';
+          resEl.classList.remove('hidden');
+        }
+        if (leaveBtn) leaveBtn.classList.remove('hidden');
+      });
+      chEl.appendChild(btn);
+    }
+  }
+
   XLY.UI = {
     $,
     showScreen,
@@ -1799,6 +1976,9 @@
     renderCityModal,
     setCityTab,
     renderBoonModal,
+    renderLeisureModal,
+    setLeisureTab,
+    renderEventModal,
     syncQuestBanner,
     syncKeybindLabels,
     renderControlsModal,

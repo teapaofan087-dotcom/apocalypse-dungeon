@@ -77,7 +77,11 @@
     floorBounty: null,
     runCityLoot: { wood: 0, alloy: 0, crystal: 0 },
     boonChoices: [],
-    boonRerollsLeft: 1
+    boonRerollsLeft: 1,
+    bossKillCam: null,
+    fishCursorPos: 50,
+    fishCursorDir: 1,
+    seenRunEvents: []
   };
 
   const RANDOM_NAMES = ['星火', '夜枭', '赤鸦', '霜刃', '灰狼', '铁心', '零号', '逆光', '烬影', '孤辰'];
@@ -89,6 +93,72 @@
   let layoutReturnMode = 'title';
   let profileReturnTarget = 'hub';
   let cityReturnTarget = 'hub';
+
+  function openLeisureModal() {
+    state.mode = 'leisure';
+    state.fishCursorPos = 20;
+    state.fishCursorDir = 1;
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    XLY.UI.renderLeisureModal({
+      onReel: () => reelFishNow(),
+      onChanged: () => {
+        if (state.player && XLY.Combat) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+      }
+    });
+    XLY.UI.showScreen('screen-leisure');
+  }
+
+  function reelFishNow() {
+    if (!XLY.Indie) return;
+    const pos = state.fishCursorPos || 50;
+    const quality = (pos >= 44 && pos <= 56) ? 'perfect' : ((pos >= 30 && pos <= 70) ? 'good' : 'miss');
+    const r = XLY.Indie.resolveFishCatch(XLY.Save.data, quality);
+    const m = XLY.UI.$('leisure-msg');
+    if (r.ok) {
+      if (XLY.Audio) {
+        if (quality === 'perfect') XLY.Audio.playPowerAscend(3);
+        else XLY.Audio.playRelic();
+      }
+      const qTag = quality === 'perfect' ? '🌟 完美提竿！' : '✨ 成功上钩！';
+      if (m) {
+        m.style.color = quality === 'perfect' ? '#fde047' : '#6ee7b7';
+        m.textContent = `${qTag} 钓起【${r.fish.icon} ${r.fish.name}】，鲜鱼食材 +${r.ingredientsGain}！`;
+      }
+    } else {
+      if (XLY.Audio) XLY.Audio.playUiClick();
+      if (m) {
+        m.style.color = '#fb7185';
+        m.textContent = r.message;
+      }
+    }
+    XLY.UI.renderLeisureModal({
+      onReel: () => reelFishNow(),
+      onChanged: () => {
+        if (state.player && XLY.Combat) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+      }
+    });
+  }
+
+  function openNarrativeEvent() {
+    if (!XLY.Indie || !state.player) return;
+    const ev = XLY.Indie.pickRandomEvent(state.seenRunEvents);
+    if (!ev) return;
+    state.seenRunEvents.push(ev.id);
+    state.mode = 'event';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    XLY.UI.renderEventModal(ev, (choice) => {
+      if (XLY.Audio) XLY.Audio.playRelic();
+      const txt = choice.run(state);
+      const ind = XLY.Indie.ensureIndie(XLY.Save.data);
+      ind.eventsResolved = (ind.eventsResolved || 0) + 1;
+      XLY.Save.persist(XLY.Save.data);
+      XLY.UI.updateHud(state);
+      return txt;
+    });
+    XLY.UI.showScreen('screen-event');
+  }
 
   function openCityModal(returnTarget) {
     cityReturnTarget = returnTarget || 'hub';
@@ -118,6 +188,18 @@
         XLY.Save.persist(save);
         if (XLY.UI && XLY.UI.showPickupBanner) {
           XLY.UI.showPickupBanner('CITADEL RITUAL', `仪式生效：${rName}`, '聚落信念化为本局强力赐福！', 'legendary');
+        }
+      }
+    }
+    state.seenRunEvents = [];
+    if (XLY.Indie) {
+      const ind = XLY.Indie.ensureIndie(save);
+      if (ind.activeMeal) {
+        const mName = ind.activeMeal.name;
+        ind.activeMeal = null;
+        XLY.Save.persist(save);
+        if (XLY.UI && XLY.UI.showPickupBanner) {
+          XLY.UI.showPickupBanner('FEAST BUFF', `料理生效：${mName}`, '美味料理转化为强力出征增益！', 'epic');
         }
       }
     }
@@ -752,6 +834,8 @@
       XLY.UI.showScreen('screen-chapters');
     } else if (ped.id === 'hub_city') {
       openCityModal('hub');
+    } else if (ped.id === 'hub_leisure') {
+      openLeisureModal();
     } else if (ped.id === 'hub_continue') {
       resumeSavedRun();
     } else if (ped.id === 'hub_armory') {
@@ -1090,6 +1174,11 @@
     state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
     state.transitionCooldown = 0.35;
 
+    if (room.type === 'mystery' && !room._eventTriggered && XLY.Indie) {
+      room._eventTriggered = true;
+      openNarrativeEvent();
+    }
+
     if (!room.cleared && (room.type === 'combat' || room.type === 'elite' || room.type === 'gauntlet' || room.type === 'horde' || room.type === 'boss')) {
       XLY.Combat.spawnEnemiesForRoom(state, room);
       if (room.type === 'boss') {
@@ -1388,6 +1477,32 @@
     $('btn-hub-city').addEventListener('click', () => {
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
       openCityModal('hub');
+    });
+    $('btn-hub-leisure').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openLeisureModal();
+    });
+    $('btn-leisure-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      enterHub();
+    });
+    ['fish', 'cook', 'evo'].forEach((tab) => {
+      $(`leisure-tab-${tab}`).addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        XLY.UI.setLeisureTab(tab);
+        XLY.UI.renderLeisureModal({
+          onReel: () => reelFishNow(),
+          onChanged: () => {
+            if (state.player && XLY.Combat) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+          }
+        });
+      });
+    });
+    $('btn-event-leave').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      state.mode = 'playing';
+      XLY.UI.showScreen(null);
+      XLY.Save.saveActiveRun(state);
     });
     $('btn-city-close').addEventListener('click', () => {
       XLY.Audio.playUiClick();
@@ -1991,6 +2106,11 @@
         return;
       }
       const k = e.key.toLowerCase();
+      if (state.mode === 'leisure' && k === ' ') {
+        e.preventDefault();
+        reelFishNow();
+        return;
+      }
       if (state.mode === 'layout_edit') {
         if (k === 'escape' && XLY.Touch) {
           e.preventDefault();
@@ -2144,6 +2264,13 @@
       if (state.introTime >= (XLY.Renderer.INTRO_DURATION || 4.25)) {
         finishIntro(false);
       }
+    } else if (state.mode === 'leisure') {
+      // Smooth timing cursor bounce for the Fishing Minigame
+      state.fishCursorPos = (state.fishCursorPos || 50) + (state.fishCursorDir || 1) * rawDt * 128;
+      if (state.fishCursorPos >= 96) { state.fishCursorPos = 96; state.fishCursorDir = -1; }
+      else if (state.fishCursorPos <= 4) { state.fishCursorPos = 4; state.fishCursorDir = 1; }
+      const curEl = typeof document !== 'undefined' ? document.querySelector('#fish-cursor') : null;
+      if (curEl) curEl.style.left = `${state.fishCursorPos}%`;
     } else if (state.mode === 'title' && titleCtx) {
       XLY.Renderer.drawTitleBackdrop(titleCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
     } else if (state.mode === 'layout_edit' && gameCtx) {
@@ -2297,5 +2424,5 @@
     document.addEventListener('DOMContentLoaded', init);
   }
 
-  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, handleRoomCleared, handleBountyEvent, init };
+  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openLeisureModal, reelFishNow, openNarrativeEvent, handleRoomCleared, handleBountyEvent, init };
 })(globalThis);

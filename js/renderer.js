@@ -1277,6 +1277,46 @@
       ctx.strokeRect(5, 5, C.CANVAS_W - 10, C.CANVAS_H - 10);
     }
 
+    // Boss Final-Blow Indie Kill-Cam (dramatic letterbox, radial speed-lines & EXECUTION slash banner)
+    if (state.bossKillCam && state.bossKillCam.timer > 0) {
+      const kc = state.bossKillCam;
+      const frac = Math.max(0, Math.min(1, kc.timer / (kc.maxTimer || 1.45)));
+      const fade = frac < 0.28 ? frac / 0.28 : (frac > 0.85 ? (1 - frac) / 0.15 : 1);
+      ctx.save();
+      // Cinematic top/bottom letterbox bars
+      const barH = Math.round(44 * Math.min(1, fade * 1.4));
+      ctx.fillStyle = `rgba(4, 5, 10, ${0.82 * fade})`;
+      ctx.fillRect(0, 0, C.CANVAS_W, barH);
+      ctx.fillRect(0, C.CANVAS_H - barH, C.CANVAS_W, barH);
+      // Radial golden impact speed-lines centered on boss corpse
+      ctx.globalAlpha = 0.42 * fade;
+      ctx.strokeStyle = kc.color || '#fde047';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 18; i++) {
+        const a = (Math.PI * 2 / 18) * i + time * 0.4;
+        ctx.beginPath();
+        ctx.moveTo(kc.x + Math.cos(a) * 110, kc.y + Math.sin(a) * 110);
+        ctx.lineTo(kc.x + Math.cos(a) * 620, kc.y + Math.sin(a) * 620);
+        ctx.stroke();
+      }
+      // Stylized Execution Banner
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = 'rgba(10, 8, 16, 0.78)';
+      ctx.fillRect(0, C.CENTER_Y - 38, C.CANVAS_W, 76);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(0, C.CENTER_Y - 38, C.CANVAS_W, 3);
+      ctx.fillRect(0, C.CENTER_Y + 35, C.CANVAS_W, 3);
+      ctx.textAlign = 'center';
+      ctx.font = '900 32px "Microsoft YaHei", sans-serif';
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = 6;
+      const kcTxt = `⚔ 领主讨伐 · ${kc.name} 陨落！`;
+      ctx.strokeText(kcTxt, C.CENTER_X, C.CENTER_Y + 8);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(kcTxt, C.CENTER_X, C.CENTER_Y + 8);
+      ctx.restore();
+    }
+
     // Slow-mo / Overdrive edge tint
     if (state.slowMoTimer > 0) {
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';

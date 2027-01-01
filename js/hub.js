@@ -44,6 +44,18 @@
         taken: false
       },
       {
+        id: 'hub_leisure',
+        isHubStation: true,
+        npcType: 'angler',
+        x: C.CENTER_X - 188,
+        y: 162,
+        label: '暗河钓台 · 末世灶台',
+        desc: '暗河垂钓收集稀有渔获与宝箱，烹饪强力出征料理或聚落盛宴！',
+        speech: '打累了就来钓条发光大鱼，煮一锅出征料理再下地牢！',
+        color: '#38bdf8',
+        taken: false
+      },
+      {
         id: 'hub_upgrade',
         isHubStation: true,
         npcType: 'blacksmith',

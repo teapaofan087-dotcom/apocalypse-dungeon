@@ -176,11 +176,12 @@
     const charDef = (XLY.CHARACTERS && XLY.CHARACTERS[charId]) || null;
     const cMods = (charDef && charDef.mods) || {};
     const cityBon = (XLY.City && XLY.City.getCitadelBonuses) ? XLY.City.getCitadelBonuses(saveData) : {};
+    const mealBon = (XLY.Indie && XLY.Indie.getMealBonuses) ? XLY.Indie.getMealBonuses(saveData) : {};
     const vitRank = up.vitality || 0;
     const vitHp = vitRank <= 0 ? 0 : Math.round(vitRank * 2 + Math.max(0, vitRank - 2) * 1.35);
-    const maxHp = Math.max(4, 4 + vitHp + (cMods.maxHpBonus || 0) + (cityBon.maxHpBonus || 0));
-    const shield = (up.fortune || 0) * 2 + (blessing === 'blessing_aegis' ? 4 : 0) + (cMods.shieldBonus || 0) + (cityBon.shieldBonus || 0);
-    const coins = 8 + (up.scavenger || 0) * 12 + (blessing === 'blessing_greed' ? 30 : 0) + (cityBon.startCoins || 0);
+    const maxHp = Math.max(4, 4 + vitHp + (cMods.maxHpBonus || 0) + (cityBon.maxHpBonus || 0) + (mealBon.maxHpBonus || 0));
+    const shield = (up.fortune || 0) * 2 + (blessing === 'blessing_aegis' ? 4 : 0) + (cMods.shieldBonus || 0) + (cityBon.shieldBonus || 0) + (mealBon.shieldBonus || 0);
+    const coins = 8 + (up.scavenger || 0) * 12 + (blessing === 'blessing_greed' ? 30 : 0) + (cityBon.startCoins || 0) + (mealBon.startCoins || 0);
     const bombs = 2 + (up.demolition || 0) + (blessing === 'blessing_stash' ? 2 : 0) + (cityBon.startBombs || 0);
     const keys = 1 + (up.key_mastery || 0) + (blessing === 'blessing_stash' ? 2 : 0);
 
@@ -312,12 +313,13 @@
     const charDef = (XLY.CHARACTERS && XLY.CHARACTERS[player.characterId || 'vanguard']) || null;
     const cMods = (charDef && charDef.mods) || {};
     const cityBon = (XLY.City && XLY.City.getCitadelBonuses) ? XLY.City.getCitadelBonuses(saveData || (XLY.Save && XLY.Save.data)) : {};
+    const mealBon = (XLY.Indie && XLY.Indie.getMealBonuses) ? XLY.Indie.getMealBonuses(saveData || (XLY.Save && XLY.Save.data)) : {};
     // Zero-to-god power curve: humble vulnerable start, explosive convex late-game scaling
-    let dmgMult = 0.68 + convexRank(up.arsenal) * 0.09 + (player.runDamageBonus || 0) + (bl === 'blessing_fury' ? 0.22 : 0) + (cMods.dmgMult || 0) + (cityBon.dmgMult || 0);
-    let fireRateMult = 0.8 + convexRank(up.fire_rate) * 0.065 + (bl === 'blessing_haste' ? 0.16 : 0) + (cMods.fireRateMult || 0);
-    let moveSpeedPct = convexRank(up.agility) * 0.055 + (bl === 'blessing_haste' ? 0.15 : 0) + (cMods.moveSpeedPct || 0) + (cityBon.moveSpeedPct || 0);
-    let critChance = 0.04 + convexRank(up.precision) * 0.04 + (bl === 'blessing_crit' ? 0.14 : 0) + (cMods.critChance || 0) + (cityBon.critChance || 0);
-    let critMult = 1.65 + convexRank(up.crit_power) * 0.16 + (cMods.critMult || 0) + (cityBon.critMult || 0);
+    let dmgMult = 0.68 + convexRank(up.arsenal) * 0.09 + (player.runDamageBonus || 0) + (bl === 'blessing_fury' ? 0.22 : 0) + (cMods.dmgMult || 0) + (cityBon.dmgMult || 0) + (mealBon.dmgMult || 0);
+    let fireRateMult = 0.8 + convexRank(up.fire_rate) * 0.065 + (bl === 'blessing_haste' ? 0.16 : 0) + (cMods.fireRateMult || 0) + (mealBon.fireRateMult || 0);
+    let moveSpeedPct = convexRank(up.agility) * 0.055 + (bl === 'blessing_haste' ? 0.15 : 0) + (cMods.moveSpeedPct || 0) + (cityBon.moveSpeedPct || 0) + (mealBon.moveSpeedPct || 0);
+    let critChance = 0.04 + convexRank(up.precision) * 0.04 + (bl === 'blessing_crit' ? 0.14 : 0) + (cMods.critChance || 0) + (cityBon.critChance || 0) + (mealBon.critChance || 0);
+    let critMult = 1.65 + convexRank(up.crit_power) * 0.16 + (cMods.critMult || 0) + (cityBon.critMult || 0) + (mealBon.critMult || 0);
     let extraProjectiles = 0;
     let homing = 0;
     let homingBoost = 0;
@@ -334,7 +336,7 @@
     let dodgeCdPct = -(up.agility || 0) * 0.08 + (cMods.dodgeCdPct || 0);
     let phantomMine = 0;
     let dragonHeart = 0;
-    let entropyMult = 1 + (up.entropy_core || 0) * 0.15 + (cMods.entropyMult || 0) + (cityBon.entropyMult || 0);
+    let entropyMult = 1 + (up.entropy_core || 0) * 0.15 + (cMods.entropyMult || 0) + (cityBon.entropyMult || 0) + (mealBon.entropyMult || 0);
     let overdriveBonus = 0;
     let parryReflect = 0;
     let parryEntropy = 0;
@@ -633,6 +635,9 @@
       addFloat(state, p.x, p.y - 44, `共鸣激活：${latest.name}!`, '#c084fc', 18);
     }
     notifyPowerAscension(state, prevTier);
+    if (!isBonus && XLY.Indie && XLY.Indie.checkAndApplyEvolution) {
+      XLY.Indie.checkAndApplyEvolution(state);
+    }
     // Pandora mystery box spawns 2 bonus unowned relics
     if (!isBonus && r.mods && r.mods.pandoraBonus) {
       for (let i = 0; i < r.mods.pandoraBonus; i++) {
@@ -676,6 +681,9 @@
     XLY.Audio.playRelic();
     if (state.onBanner) {
       state.onBanner(XLY.CONST.RARITY_LABEL[w.rarity] || 'WEAPON', `获得武器：${w.name}`, w.desc, w.rarity);
+    }
+    if (XLY.Indie && XLY.Indie.checkAndApplyEvolution) {
+      XLY.Indie.checkAndApplyEvolution(state);
     }
   }
 
@@ -1196,7 +1204,13 @@
       life: e.isBoss ? 0.34 : 0.2,
       maxLife: e.isBoss ? 0.34 : 0.2
     });
-    if (!e.isBoss && e.isElite) {
+    if (e.isBoss) {
+      state.slowMoTimer = Math.max(state.slowMoTimer || 0, 0.72);
+      addShake(state, 16);
+      state.bossKillCam = { timer: 1.45, maxTimer: 1.45, name: e.name || '领主', x: e.x, y: e.y, color: e.accent || '#fde047' };
+      state.rings.push({ x: e.x, y: e.y, r: 16, maxR: 260, color: '#fde047', life: 0.45 });
+      state.rings.push({ x: e.x, y: e.y, r: 8, maxR: 170, color: '#fb7185', life: 0.36 });
+    } else if (e.isElite) {
       triggerHitstop(state, 0.042, true);
       addShake(state, 7);
     }
@@ -3390,6 +3404,9 @@
     const dt = rawDt * timeScale;
     state.time += dt;
     state.shake = Math.max(0, (state.shake || 0) - rawDt * 28);
+    if (state.bossKillCam && state.bossKillCam.timer > 0) {
+      state.bossKillCam.timer = Math.max(0, state.bossKillCam.timer - rawDt);
+    }
     state.hitstopCd = Math.max(0, (state.hitstopCd || 0) - rawDt);
     const kickDecay = Math.exp(-24 * rawDt);
     state.camKickX = (state.camKickX || 0) * kickDecay;

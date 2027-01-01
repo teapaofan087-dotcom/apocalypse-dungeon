@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270101h" />
+  <link rel="stylesheet" href="css/style.css?v=20270101i" />
 </head>
 <body>
   <div id="game-shell">
@@ -79,6 +79,7 @@
           <span class="hub-bar-title">✦ <b id="hub-shards-val">0</b></span>
           <span id="hub-quest-pill" class="hub-quest-pill">主线 0/16</span>
           <button id="btn-hub-city" class="mini-toggle-btn hub-city-btn" type="button">🏰 建城</button>
+          <button id="btn-hub-leisure" class="mini-toggle-btn hub-leisure-btn" type="button">🎣 钓鱼/烹饪</button>
           <button id="btn-hub-chapters" class="mini-toggle-btn hub-go" type="button">世界地图</button>
           <button id="btn-hub-menu-toggle" class="mini-toggle-btn" type="button">快捷 ▾</button>
           <button id="btn-hub-title" class="mini-toggle-btn" type="button">标题</button>
@@ -745,6 +746,48 @@
       </div>
     </div>
 
+    <!-- Cozy Indie Leisure Modal: Apocalypse Fishing, Feast Cooking & Mythic Evolution Codex -->
+    <div id="screen-leisure" class="screen">
+      <div class="panel-shell leisure-shell">
+        <div class="panel-header city-header">
+          <div>
+            <h2>🎣 暗河钓台 · 末世灶台与兵装进化</h2>
+            <p class="panel-desc">暗河垂钓收集稀有渔获与建材宝箱，烹饪强力出征料理，查阅武器神话进化配方与旅者生涯！</p>
+          </div>
+          <div id="leisure-ing-badge" class="rank-badge">🍖 鲜鱼食材：8</div>
+        </div>
+        <div class="city-tabs">
+          <button id="leisure-tab-fish" class="city-tab-btn active" type="button">🎣 暗河垂钓</button>
+          <button id="leisure-tab-cook" class="city-tab-btn" type="button">🍲 末世灶台</button>
+          <button id="leisure-tab-evo" class="city-tab-btn" type="button">🌟 神话进化 & 生涯</button>
+        </div>
+        <div id="leisure-body" class="city-main-body"></div>
+        <div id="leisure-msg" class="profile-msg"></div>
+        <div class="panel-footer">
+          <button id="btn-leisure-close" class="btn-primary" type="button">返回避难所</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Slay-the-Spire Style Narrative Choice Event Modal -->
+    <div id="screen-event" class="screen">
+      <div class="panel-shell event-shell">
+        <div class="event-hero">
+          <div id="event-icon" class="event-icon">🎴</div>
+          <div>
+            <div class="event-kicker">APOCALYPSE ENCOUNTER · 随机奇遇</div>
+            <h2 id="event-title">奇遇事件</h2>
+          </div>
+        </div>
+        <p id="event-desc" class="event-desc"></p>
+        <div id="event-choices" class="event-choices"></div>
+        <div id="event-result" class="event-result hidden"></div>
+        <div class="panel-footer">
+          <button id="btn-event-leave" class="btn-primary hidden" type="button">继续探索</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Help Modal -->
     <div id="screen-help" class="screen">
       <div class="panel-shell help-shell">
@@ -787,23 +830,24 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270101h"></script>
-  <script src="js/audio.js?v=20270101h"></script>
-  <script src="js/data-biomes.js?v=20270101h"></script>
-  <script src="js/data-items.js?v=20270101h"></script>
-  <script src="js/data-enemies.js?v=20270101h"></script>
-  <script src="js/data-progression.js?v=20270101h"></script>
-  <script src="js/city.js?v=20270101h"></script>
-  <script src="js/story-data.js?v=20270101h"></script>
-  <script src="js/dialogue.js?v=20270101h"></script>
-  <script src="js/dungeon.js?v=20270101h"></script>
-  <script src="js/hub.js?v=20270101h"></script>
-  <script src="js/sprites.js?v=20270101h"></script>
-  <script src="js/combat.js?v=20270101h"></script>
-  <script src="js/renderer.js?v=20270101h"></script>
-  <script src="js/ui.js?v=20270101h"></script>
-  <script src="js/codex.js?v=20270101h"></script>
-  <script src="js/touch.js?v=20270101h"></script>
-  <script src="js/game.js?v=20270101h"></script>
+  <script src="js/constants.js?v=20270101i"></script>
+  <script src="js/audio.js?v=20270101i"></script>
+  <script src="js/data-biomes.js?v=20270101i"></script>
+  <script src="js/data-items.js?v=20270101i"></script>
+  <script src="js/data-enemies.js?v=20270101i"></script>
+  <script src="js/data-progression.js?v=20270101i"></script>
+  <script src="js/city.js?v=20270101i"></script>
+  <script src="js/indie.js?v=20270101i"></script>
+  <script src="js/story-data.js?v=20270101i"></script>
+  <script src="js/dialogue.js?v=20270101i"></script>
+  <script src="js/dungeon.js?v=20270101i"></script>
+  <script src="js/hub.js?v=20270101i"></script>
+  <script src="js/sprites.js?v=20270101i"></script>
+  <script src="js/combat.js?v=20270101i"></script>
+  <script src="js/renderer.js?v=20270101i"></script>
+  <script src="js/ui.js?v=20270101i"></script>
+  <script src="js/codex.js?v=20270101i"></script>
+  <script src="js/touch.js?v=20270101i"></script>
+  <script src="js/game.js?v=20270101i"></script>
 </body>
 </html>

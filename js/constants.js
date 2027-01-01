@@ -268,6 +268,7 @@
       story: { seen: {} },
       tutorialDone: false,
       city: null,
+      indie: null,
       lastSavedAt: null,
       totalKills: 0,
       totalRuns: 0,
@@ -400,6 +401,7 @@
       story: { seen: { ...((parsed.story && parsed.story.seen) || {}) } },
       tutorialDone: Boolean(parsed.tutorialDone),
       city: parsed.city ? (XLY.City && XLY.City.hydrateCityData ? XLY.City.hydrateCityData(parsed.city) : JSON.parse(JSON.stringify(parsed.city))) : null,
+      indie: parsed.indie ? (XLY.Indie && XLY.Indie.hydrateIndieData ? XLY.Indie.hydrateIndieData(parsed.indie) : JSON.parse(JSON.stringify(parsed.indie))) : null,
       settings: {
         ...base.settings,
         ...(parsed.settings || {}),

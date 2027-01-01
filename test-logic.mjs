@@ -13,6 +13,7 @@ const JS_FILES = [
   'js/data-enemies.js',
   'js/data-progression.js',
   'js/city.js',
+  'js/indie.js',
   'js/story-data.js',
   'js/dialogue.js',
   'js/dungeon.js',
@@ -33,8 +34,8 @@ function check(name, fn) {
   console.log(`PASS: ${name}`);
 }
 
-// 1. Syntax check across all 18 JS files
-check('All 18 JS files compile cleanly with zero syntax errors', () => {
+// 1. Syntax check across all 19 JS files
+check('All 19 JS files compile cleanly with zero syntax errors', () => {
   for (const rel of JS_FILES) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     new vm.Script(code, { filename: rel });
@@ -63,7 +64,7 @@ const ctxObj = { console, Math, Date, Set, Map, Array, Object, Number, Boolean, 
 ctxObj.globalThis = ctxObj;
 vm.createContext(ctxObj);
 
-for (const rel of ['js/constants.js', 'js/audio.js', 'js/data-biomes.js', 'js/data-items.js', 'js/data-enemies.js', 'js/data-progression.js', 'js/city.js', 'js/story-data.js', 'js/dialogue.js', 'js/dungeon.js', 'js/hub.js', 'js/combat.js']) {
+for (const rel of ['js/constants.js', 'js/audio.js', 'js/data-biomes.js', 'js/data-items.js', 'js/data-enemies.js', 'js/data-progression.js', 'js/city.js', 'js/indie.js', 'js/story-data.js', 'js/dialogue.js', 'js/dungeon.js', 'js/hub.js', 'js/combat.js']) {
   const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   vm.runInContext(code, ctxObj, { filename: rel });
 }
@@ -2143,6 +2144,104 @@ check('Citadel city builder (12 buildings, 18 plots, survivors, expeditions, rit
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   for (const m of ['.city-plot-grid', '.boon-cards', '.bounty-badge']) {
+    assert.ok(css.includes(m), `Missing CSS rule ${m}`);
+  }
+
+  XLY.Save.reset();
+});
+
+// 28. Indie Masterpiece Systems: Mythic Weapon Evolutions, Fishing Minigame, Feast Cooking, Narrative Events & Boss Kill-Cam
+check('Mythic weapon evolutions, fishing minigame, feast cooking buffs, 6 narrative events & Boss final-blow Kill-Cam', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+  const ind = XLY.Indie.ensureIndie(save);
+  assert.equal(Object.keys(XLY.Indie.EVOLVED_WEAPONS).length, 5);
+  assert.equal(XLY.Indie.FISH_CATALOG.length, 7);
+  assert.equal(XLY.Indie.MEALS.length, 5);
+  assert.equal(XLY.Indie.NARRATIVE_EVENTS.length, 6);
+
+  // 1) Automatic Mythic Weapon Evolution on catalyst relic pickup + universal overclock
+  const floor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const room = floor.rooms['0,0'];
+  const p = XLY.Combat.createPlayer(save, 'normal');
+  p.weapons = [{ ...XLY.WEAPONS.pulse_pistol }, { ...XLY.WEAPONS.frost_mortar }];
+  p.activeWeaponIdx = 0;
+  const st = {
+    mode: 'playing', difficulty: 'normal', time: 1.0, shake: 0, hitstop: 0, hitstopCd: 0,
+    camKickX: 0, camKickY: 0, slowMoTimer: 0, bossKillCam: null, runCityLoot: { wood: 0, alloy: 0, crystal: 0 },
+    floor, currentRoom: room, player: p, kills: 0,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  XLY.Combat.grantRelic(st, 'double_barrel', false);
+  assert.equal(p.weapons[0].id, 'starlight_twin_pistol', 'pulse_pistol + double_barrel must auto-evolve to starlight_twin_pistol');
+  assert.equal(p.weapons[0].isEvolved, true);
+  p.activeWeaponIdx = 1;
+  const oc = XLY.Indie.overclockActiveWeapon(st);
+  assert.ok(oc && oc.isEvolved && oc.name.includes('✦神话·'), 'Universal overclock must upgrade arbitrary weapon to Mythic tier');
+
+  // 2) Fishing minigame & Feast Cooking buffs
+  assert.equal(XLY.Indie.resolveFishCatch(save, 'miss').ok, false);
+  const f1 = XLY.Indie.resolveFishCatch(save, 'perfect');
+  const f2 = XLY.Indie.resolveFishCatch(save, 'good');
+  assert.equal(f1.ok, true);
+  assert.equal(f2.ok, true);
+  assert.ok(ind.totalFish >= 2 && ind.ingredients >= 10);
+
+  const preMealDmg = XLY.Combat.createPlayer(save, 'normal').stats.damageMult;
+  const cookRes = XLY.Indie.cookMeal(save, 'meal_crimson_pot');
+  assert.equal(cookRes.ok, true, 'Cooking meal_crimson_pot should succeed');
+  const postMealDmg = XLY.Combat.createPlayer(save, 'normal').stats.damageMult;
+  assert.ok(postMealDmg >= preMealDmg + 0.25, 'meal_crimson_pot must boost next-run damage by +28%');
+
+  ind.ingredients += 10;
+  const banqRes = XLY.Indie.cookMeal(save, 'meal_citadel_banquet');
+  assert.equal(banqRes.ok, true);
+  assert.equal(XLY.City.ensureCity(save).survivors[0].mood, 100, 'Citadel banquet must restore survivor mood to 100');
+
+  // 3) Narrative Choice Events execute cleanly across all 6 events
+  for (const ev of XLY.Indie.NARRATIVE_EVENTS) {
+    const out = ev.choices[0].run(st);
+    assert.ok(typeof out === 'string' && out.length > 0, `Event ${ev.id} choice should return feedback text`);
+  }
+
+  // 4) Boss Final-Blow Kill-Cam triggers on boss death and renders cleanly
+  const boss = {
+    id: 'kc_boss', isBoss: true, name: '测试领主', x: 540, y: 320, vx: 0, vy: 0,
+    radius: 30, hp: 10, maxHp: 500, phase: 2, color: '#ef4444', accent: '#fde047', hitFlash: 0
+  };
+  room.enemies = [boss];
+  XLY.Combat.damageEnemy(st, boss, 999, { fromX: p.x, fromY: p.y, ignoreShield: true });
+  assert.ok(st.bossKillCam && st.bossKillCam.timer > 1.0, 'Killing a boss must trigger Boss Kill-Cam');
+  assert.ok(st.slowMoTimer >= 0.7, 'Killing a boss must trigger dramatic slow-motion');
+
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {},
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  XLY.Renderer.renderGame(mockCtx, st, 2.0);
+
+  // 5) Hub fishing dock & Save export/import round-trip
+  const hubRoom = XLY.Hub.createHubRoom(false);
+  assert.ok(hubRoom.pedestals.some((pd) => pd.id === 'hub_leisure'), 'Hub must include hub_leisure dock');
+  const code = XLY.Save.exportCode();
+  XLY.Save.reset();
+  assert.equal(XLY.Save.importCode(code).ok, true);
+  const restoredInd = XLY.Indie.ensureIndie(XLY.Save.data);
+  assert.ok(restoredInd.totalFish >= 2 && restoredInd.weaponsEvolved >= 2, 'Indie stats must survive export/import');
+
+  // 6) HTML & CSS markers
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['js/indie.js', 'id="screen-leisure"', 'id="screen-event"', 'id="btn-hub-leisure"', 'id="leisure-tab-fish"']) {
+    assert.ok(html.includes(m), `Missing HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['.fish-bar-track', '.career-grid', '.event-choice-btn']) {
     assert.ok(css.includes(m), `Missing CSS rule ${m}`);
   }
 
