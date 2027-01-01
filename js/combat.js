@@ -175,7 +175,9 @@
       : 'vanguard';
     const charDef = (XLY.CHARACTERS && XLY.CHARACTERS[charId]) || null;
     const cMods = (charDef && charDef.mods) || {};
-    const maxHp = Math.max(4, 6 + (up.vitality || 0) * 2 + (cMods.maxHpBonus || 0));
+    const vitRank = up.vitality || 0;
+    const vitHp = vitRank <= 0 ? 0 : Math.round(vitRank * 2 + Math.max(0, vitRank - 2) * 1.35);
+    const maxHp = Math.max(4, 4 + vitHp + (cMods.maxHpBonus || 0));
     const shield = (up.fortune || 0) * 2 + (blessing === 'blessing_aegis' ? 4 : 0) + (cMods.shieldBonus || 0);
     const coins = 8 + (up.scavenger || 0) * 12 + (blessing === 'blessing_greed' ? 30 : 0);
     const bombs = 2 + (up.demolition || 0) + (blessing === 'blessing_stash' ? 2 : 0);
@@ -219,6 +221,9 @@
       bombs,
       keys,
       runShards: 0,
+      runKills: 0,
+      powerTier: 0,
+      powerScore: 0,
       entropy: 0,
       overdriveTimer: 0,
       weapons: startWeapons,
@@ -273,6 +278,26 @@
     return p;
   }
 
+  function convexRank(lv) {
+    const n = Math.max(0, Number(lv) || 0);
+    return n <= 0 ? 0 : n * (1 + (n - 1) * 0.28);
+  }
+
+  function computePowerTierInfo(player, up) {
+    const tiers = (C && C.POWER_TIERS) || [];
+    const totalUp = Object.values(up || {}).reduce((acc, v) => acc + (Number(v) || 0), 0);
+    const relicsN = Array.isArray(player.relics) ? player.relics.length : 0;
+    const synN = Array.isArray(player.synergies) ? player.synergies.length : 0;
+    const killBonus = Math.floor((player.runKills || 0) / 14);
+    const upBonus = Math.floor(totalUp / 5);
+    const score = relicsN + synN * 2.5 + killBonus + upBonus;
+    let picked = tiers[0] || { tier: 0, name: '残火 · 凡躯', short: '凡躯', color: '#94a3b8', dmgMult: 1, fireRateMult: 1, extraProj: 0, pierce: 0, bounces: 0, critChance: 0, critMult: 0, bulletSize: 0, moveSpeed: 0 };
+    for (let i = 0; i < tiers.length; i++) {
+      if (score >= tiers[i].minScore) picked = tiers[i];
+    }
+    return { score, info: picked };
+  }
+
   function recomputeStats(player, saveData) {
     const up = (saveData && saveData.upgrades) || (XLY.Save && XLY.Save.data.upgrades) || {};
     const counts = {};
@@ -281,11 +306,12 @@
     const bl = player.activeBlessing;
     const charDef = (XLY.CHARACTERS && XLY.CHARACTERS[player.characterId || 'vanguard']) || null;
     const cMods = (charDef && charDef.mods) || {};
-    let dmgMult = 1 + (up.arsenal || 0) * 0.08 + (player.runDamageBonus || 0) + (bl === 'blessing_fury' ? 0.2 : 0) + (cMods.dmgMult || 0);
-    let fireRateMult = 1 + (up.fire_rate || 0) * 0.06 + (bl === 'blessing_haste' ? 0.15 : 0) + (cMods.fireRateMult || 0);
-    let moveSpeedPct = (up.agility || 0) * 0.06 + (bl === 'blessing_haste' ? 0.15 : 0) + (cMods.moveSpeedPct || 0);
-    let critChance = 0.06 + (up.precision || 0) * 0.05 + (bl === 'blessing_crit' ? 0.14 : 0) + (cMods.critChance || 0);
-    let critMult = 1.75 + (up.crit_power || 0) * 0.15 + (cMods.critMult || 0);
+    // Zero-to-god power curve: humble vulnerable start, explosive convex late-game scaling
+    let dmgMult = 0.68 + convexRank(up.arsenal) * 0.09 + (player.runDamageBonus || 0) + (bl === 'blessing_fury' ? 0.22 : 0) + (cMods.dmgMult || 0);
+    let fireRateMult = 0.8 + convexRank(up.fire_rate) * 0.065 + (bl === 'blessing_haste' ? 0.16 : 0) + (cMods.fireRateMult || 0);
+    let moveSpeedPct = convexRank(up.agility) * 0.055 + (bl === 'blessing_haste' ? 0.15 : 0) + (cMods.moveSpeedPct || 0);
+    let critChance = 0.04 + convexRank(up.precision) * 0.04 + (bl === 'blessing_crit' ? 0.14 : 0) + (cMods.critChance || 0);
+    let critMult = 1.65 + convexRank(up.crit_power) * 0.16 + (cMods.critMult || 0);
     let extraProjectiles = 0;
     let homing = 0;
     let homingBoost = 0;
@@ -426,6 +452,33 @@
     }
     player.synergies = activeSyns;
 
+    // Late-game exponential compounding: Ascension Tiers + Relic Resonance + Synergy Amplification
+    const pTierData = computePowerTierInfo(player, up);
+    const ptInfo = pTierData.info;
+    player.powerScore = pTierData.score;
+    player.powerTier = ptInfo.tier;
+    player.powerTierInfo = ptInfo;
+
+    dmgMult *= ptInfo.dmgMult;
+    fireRateMult *= ptInfo.fireRateMult;
+    extraProjectiles += ptInfo.extraProj;
+    pierce += ptInfo.pierce;
+    bounces += ptInfo.bounces;
+    critChance += ptInfo.critChance;
+    critMult += ptInfo.critMult;
+    bulletSizeMult += ptInfo.bulletSize;
+    moveSpeedPct += ptInfo.moveSpeed;
+
+    const relicOverflow = Math.max(0, player.relics.length - 2);
+    if (relicOverflow > 0) {
+      dmgMult *= Math.pow(1.06, Math.min(18, relicOverflow));
+      fireRateMult *= Math.pow(1.025, Math.min(16, relicOverflow));
+    }
+    if (activeSyns.length > 0) {
+      dmgMult *= Math.pow(1.18, activeSyns.length);
+      fireRateMult *= Math.pow(1.08, activeSyns.length);
+    }
+
     if (goldenGreed > 0) {
       dmgMult += Math.min(0.6 * goldenGreed, Math.floor(player.coins / 10) * 0.06 * goldenGreed);
     }
@@ -464,9 +517,11 @@
     player.stats = {
       damageMult: Math.max(0.4, dmgMult),
       fireRateMult: Math.max(0.5, fireRateMult),
-      moveSpeed: Math.min(430, 255 * (1 + moveSpeedPct)) * chillMult,
+      moveSpeed: Math.min(450, 228 * (1 + moveSpeedPct)) * chillMult,
       critChance: Math.min(0.95, critChance),
       critMult,
+      powerTier: ptInfo.tier,
+      powerScore: pTierData.score,
       extraProjectiles,
       homing: homing > 0,
       homingBoost: homingBoost > 0,
@@ -528,11 +583,27 @@
     return player.stats;
   }
 
+  function notifyPowerAscension(state, prevTier) {
+    const p = state && state.player;
+    if (!p || (p.powerTier || 0) <= prevTier) return;
+    const info = p.powerTierInfo;
+    if (!info) return;
+    if (XLY.Audio && XLY.Audio.playPowerAscend) XLY.Audio.playPowerAscend(info.tier);
+    addShake(state, 7 + info.tier * 2);
+    state.rings.push({ x: p.x, y: p.y, r: 12, maxR: 130 + info.tier * 26, color: info.color, life: 0.36 });
+    spawnBurst(state, p.x, p.y, info.color, 22 + info.tier * 6, 220);
+    addFloat(state, p.x, p.y - 54, `⚡ 战力跃迁：${info.name}!`, info.color, 21);
+    if (state.onBanner) {
+      state.onBanner(`POWER TIER ${info.tier}`, `战力跃迁 · ${info.name}`, `攻击×${info.dmgMult.toFixed(2)} · 射速×${info.fireRateMult.toFixed(2)}${info.extraProj > 0 ? ` · 额外弹道+${info.extraProj}` : ''}`, info.tier >= 3 ? 'legendary' : 'epic');
+    }
+  }
+
   function grantRelic(state, relicId, isBonus) {
     const r = XLY.RELICS[relicId];
     if (!r) return;
     const p = state.player;
     const prevSynCount = p.synergies.length;
+    const prevTier = p.powerTier || 0;
     p.relics.push(relicId);
     if (XLY.Save && XLY.Save.recordCodex) XLY.Save.recordCodex('relics', relicId);
     if (r.mods && r.mods.maxHpBonus) {
@@ -554,6 +625,7 @@
       if (XLY.Save && XLY.Save.recordCodex) XLY.Save.recordCodex('synergies', latest.id);
       addFloat(state, p.x, p.y - 44, `共鸣激活：${latest.name}!`, '#c084fc', 18);
     }
+    notifyPowerAscension(state, prevTier);
     // Pandora mystery box spawns 2 bonus unowned relics
     if (!isBonus && r.mods && r.mods.pandoraBonus) {
       for (let i = 0; i < r.mods.pandoraBonus; i++) {
@@ -1098,6 +1170,12 @@
     const p = state.player;
     const room = state.currentRoom;
     state.kills++;
+    p.runKills = (p.runKills || 0) + 1;
+    if (p.runKills % 14 === 0) {
+      const prevTier = p.powerTier || 0;
+      recomputeStats(p, XLY.Save.data);
+      notifyPowerAscension(state, prevTier);
+    }
     XLY.Save.data.totalKills = (XLY.Save.data.totalKills || 0) + 1;
     XLY.Audio.playEnemyDie();
     spawnBurst(state, e.x, e.y, e.accent || '#fb923c', e.isBoss ? 40 : 16, e.isBoss ? 280 : 175);
@@ -1425,6 +1503,37 @@
       spawnShell(state, p.x + Math.cos(baseAngle) * 8, p.y + Math.sin(baseAngle) * 8, baseAngle, '#38bdf8');
     }
 
+    // Spectacular muzzle shock-ring & directional flare FX
+    const pTier = p.powerTier || 0;
+    if (w.behavior !== 'melee_wave' && w.behavior !== 'gravity_slam') {
+      const mDist = w.behavior === 'rail' ? 24 : 21;
+      const mx = p.x + Math.cos(baseAngle) * mDist;
+      const my = p.y + Math.sin(baseAngle) * mDist;
+      const heavyWep = w.behavior === 'rail' || w.behavior === 'shotgun' || w.behavior === 'solar_meteor' || w.behavior === 'frost_mortar';
+      spawnFx(state, {
+        kind: 'muzzle_flare',
+        x: mx, y: my,
+        angle: baseAngle,
+        r: (heavyWep ? 24 : 15) + pTier * 3.5 + (isSuper ? 8 : 0),
+        color: isSuper ? '#fde047' : (w.color || '#fde047'),
+        glow: isSuper ? '#f59e0b' : (w.glow || w.color || '#f59e0b'),
+        life: heavyWep ? 0.11 : 0.075,
+        maxLife: heavyWep ? 0.11 : 0.075
+      });
+      if (heavyWep || isSuper || pTier >= 2) {
+        spawnFx(state, {
+          kind: 'muzzle_ring',
+          x: mx + Math.cos(baseAngle) * 4,
+          y: my + Math.sin(baseAngle) * 4,
+          angle: baseAngle,
+          r: (heavyWep ? 24 : 16) + pTier * 3 + (isSuper ? 6 : 0),
+          color: isSuper ? '#fde047' : (w.color || '#38bdf8'),
+          life: 0.14,
+          maxLife: 0.14
+        });
+      }
+    }
+
     if (w.behavior === 'rail') {
       const maxLen = w.range;
       let ex = p.x + Math.cos(baseAngle) * maxLen;
@@ -1436,7 +1545,9 @@
           ex = tx; ey = ty; break;
         }
       }
-      state.beams.push({ x1: p.x + Math.cos(baseAngle) * 18, y1: p.y + Math.sin(baseAngle) * 18, x2: ex, y2: ey, color: w.color, width: 10, life: 0.22 });
+      state.beams.push({ x1: p.x + Math.cos(baseAngle) * 18, y1: p.y + Math.sin(baseAngle) * 18, x2: ex, y2: ey, color: isSuper ? '#fde047' : w.color, width: 10 + pTier * 1.5 + (isSuper ? 4 : 0), life: 0.25, maxLife: 0.25, isRail: true });
+      spawnFx(state, { kind: 'impact_star', x: ex, y: ey, r: 22 + pTier * 3, angle: baseAngle, color: w.color, life: 0.16, maxLife: 0.16 });
+      state.rings.push({ x: ex, y: ey, r: 6, maxR: 38 + pTier * 5, color: w.color, life: 0.2 });
       // Hit every enemy along the rail segment
       const segX = ex - p.x;
       const segY = ey - p.y;
@@ -1532,6 +1643,8 @@
         room.bullets.push({
           fromPlayer: true,
           isSuperShot: isSuper,
+          powerTier: pTier,
+          wStyle: w.behavior,
           x: sx,
           y: sy,
           vx: Math.cos(a) * spd,
@@ -1560,6 +1673,8 @@
         room.bullets.push({
           fromPlayer: true,
           isSuperShot: isSuper,
+          powerTier: pTier,
+          wStyle: w.behavior,
           x: sx,
           y: sy,
           vx: Math.cos(a) * spd,
@@ -3476,7 +3591,8 @@
       if (b.fromPlayer) {
         if (!b.trail) b.trail = [];
         b.trail.push({ x: prevX, y: prevY });
-        if (b.trail.length > 5) b.trail.shift();
+        const maxTrail = (b.powerTier || 0) >= 2 || b.isSuperShot ? 8 : 6;
+        if (b.trail.length > maxTrail) b.trail.shift();
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;

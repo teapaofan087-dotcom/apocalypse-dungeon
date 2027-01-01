@@ -462,6 +462,17 @@
       }
     }
 
+    // Power Ascension Tier badge
+    const ptEl = $('hud-power-tier');
+    if (ptEl && p.stats) {
+      const info = p.powerTierInfo || (C.POWER_TIERS && C.POWER_TIERS[p.powerTier || 0]) || { tier: 0, name: '残火 · 凡躯', color: '#94a3b8' };
+      ptEl.textContent = `⚡ ${info.name} · 火力×${p.stats.damageMult.toFixed(1)}`;
+      ptEl.style.color = info.color;
+      ptEl.style.borderColor = `${info.color}77`;
+      ptEl.classList.toggle('tier-high', (info.tier || 0) >= 2);
+      ptEl.classList.toggle('tier-god', (info.tier || 0) >= 4);
+    }
+
     // Active synergies
     const sKey = p.synergies.map((s) => s.id).join(',');
     if (sKey !== lastSynKey) {

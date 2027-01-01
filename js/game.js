@@ -5,9 +5,27 @@
   const C = XLY.CONST;
 
   const state = {
-    mode: 'title', // title | sanctuary | chapters | route | playing | pause | end | help
+    mode: 'intro', // intro | title | sanctuary | chapters | route | playing | pause | end | help
     prevMode: 'title',
     isTouchMode: false,
+    introTime: 0,
+    introRumblePlayed: false,
+    introSlashPlayed: false,
+    tutorial: {
+      active: false,
+      step: 0,
+      movedDist: 0,
+      lastX: 0,
+      lastY: 0,
+      startShots: 0,
+      didDodge: false,
+      didSwap: false,
+      didSlash: false,
+      startWeaponIdx: 0,
+      volleyTimer: 0,
+      ascended: false,
+      ascendShots: 0
+    },
     biomeId: 'vault',
     difficulty: XLY.Save.data.settings.difficulty || 'normal',
     heatLevel: XLY.Save.data.heatLevel || 0,
@@ -263,7 +281,8 @@
     state.input.arrowRight = false;
   }
 
-  function enterHub() {
+  function enterHub(opts) {
+    const o = opts || {};
     clearTempEffects();
     setHubMode(true);
     state.mode = 'hub';
@@ -282,10 +301,274 @@
     XLY.UI.syncQuestBanner();
     XLY.UI.showScreen(null);
     XLY.UI.updateHud(state);
-    XLY.UI.showPickupBanner('SANCTUARY HUB', `末世避难所 · ${XLY.Save.getHeroName()}`, '走近 NPC 按 [E] 对话互动，也可随时对着右侧木桩试枪', 'rare');
-    if (XLY.Dialogue && !XLY.Save.hasSeenStory('prologue')) {
-      clearInputs();
-      XLY.Dialogue.startOnce('prologue');
+    if (o.startTutorial || !XLY.Save.data.tutorialDone) {
+      startTutorial();
+    } else {
+      hideTutorialBox();
+      XLY.UI.showPickupBanner('SANCTUARY HUB', `末世避难所 · ${XLY.Save.getHeroName()}`, '走近 NPC 按 [E] 对话互动，也可随时对着右侧木桩试枪', 'rare');
+      if (XLY.Dialogue && !XLY.Save.hasSeenStory('prologue')) {
+        clearInputs();
+        XLY.Dialogue.startOnce('prologue');
+      }
+    }
+  }
+
+  function hideTutorialBox() {
+    state.tutorial.active = false;
+    const box = XLY.UI && XLY.UI.$ ? XLY.UI.$('tutorial-box') : null;
+    if (box) box.classList.add('hidden');
+  }
+
+  function startTutorial() {
+    const p = state.player;
+    if (!p) return;
+    const tut = state.tutorial;
+    tut.active = true;
+    tut.step = 0;
+    tut.movedDist = 0;
+    tut.lastX = p.x;
+    tut.lastY = p.y;
+    tut.startShots = p.shotCount || 0;
+    tut.didDodge = false;
+    tut.didSwap = false;
+    tut.didSlash = false;
+    tut.startWeaponIdx = p.activeWeaponIdx || 0;
+    tut.volleyTimer = 0.5;
+    tut.ascended = false;
+    tut.ascendShots = 0;
+    renderTutorialHud();
+    if (XLY.UI && XLY.UI.showPickupBanner) {
+      XLY.UI.showPickupBanner('TUTORIAL', '新手战备特训启动', '5 步掌握走位、闪避、切枪与「前期弱 → 后期神格」成长蜕变！', 'rare');
+    }
+  }
+
+  function grantTutorialAscension() {
+    const p = state.player;
+    const tut = state.tutorial;
+    if (!p || !tut.active || tut.ascended) return;
+    tut.ascended = true;
+    tut.ascendShots = p.shotCount || 0;
+    p.runKills = Math.max(p.runKills || 0, 42);
+    ['double_barrel', 'homing_chip', 'tesla_coil', 'piercing_needle'].forEach((rid) => {
+      if (XLY.RELICS && XLY.RELICS[rid] && !p.relics.includes(rid)) {
+        XLY.Combat.grantRelic(state, rid, true);
+      }
+    });
+    XLY.Combat.recomputeStats(p, XLY.Save.data);
+    if (XLY.Combat.addFloat) {
+      XLY.Combat.addFloat(state, p.x, p.y - 60, '⚡ 后期战力体验已激活！试射木桩！', '#fde047', 18);
+    }
+    renderTutorialHud();
+  }
+
+  function stopTutorial(completed) {
+    const wasDone = Boolean(XLY.Save.data.tutorialDone);
+    state.tutorial.active = false;
+    hideTutorialBox();
+    if (state.currentRoom && state.currentRoom.bullets) {
+      state.currentRoom.bullets = state.currentRoom.bullets.filter((b) => !b.tutorialPractice);
+    }
+    XLY.Save.data.tutorialDone = true;
+    if (completed && !wasDone) {
+      XLY.Save.data.shards = (XLY.Save.data.shards || 0) + 60;
+      if (XLY.Audio && XLY.Audio.playVictoryFanfare) XLY.Audio.playVictoryFanfare();
+      if (XLY.UI && XLY.UI.showPickupBanner) {
+        XLY.UI.showPickupBanner('REWARD', '新手特训完成！获赠 ✦ 60 灵魂碎片', '可找强化导师升级属性，或点「世界地图」开启第一章征途！', 'legendary');
+      }
+    } else if (completed) {
+      if (XLY.Audio && XLY.Audio.playTutorialStep) XLY.Audio.playTutorialStep();
+      if (XLY.UI && XLY.UI.showPickupBanner) {
+        XLY.UI.showPickupBanner('TUTORIAL CLEAR', '特训复习完成！', '点击「世界地图」即可出征地下城！', 'epic');
+      }
+    }
+    XLY.Save.persist(XLY.Save.data);
+    if (state.mode === 'hub' && XLY.UI && XLY.UI.syncQuestBanner) {
+      XLY.UI.syncQuestBanner();
+    }
+  }
+
+  function renderTutorialHud() {
+    const $ = XLY.UI && XLY.UI.$;
+    if (!$) return;
+    const box = $('tutorial-box');
+    if (!box) return;
+    const tut = state.tutorial;
+    if (!tut.active || state.mode !== 'hub') {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    const isTouch = Boolean(state.isTouchMode);
+    const stepBadge = $('tut-step-badge');
+    const titleEl = $('tut-title');
+    const descEl = $('tut-desc');
+    const fillEl = $('tut-progress-fill');
+    const txtEl = $('tut-progress-text');
+    const actBtn = $('btn-tut-action');
+    const p = state.player;
+    let pct = 0;
+    let title = '';
+    let desc = '';
+    let actLabel = '';
+
+    if (tut.step === 0) {
+      title = '步骤 1：移动走位';
+      desc = isTouch ? '拖动左侧「移动摇杆」走动，熟悉战场手感' : '按 [W/A/S/D] 自由走位，避开危险弹道';
+      pct = Math.min(100, Math.round((tut.movedDist / 135) * 100));
+    } else if (tut.step === 1) {
+      const done = Math.min(4, Math.max(0, ((p && p.shotCount) || 0) - tut.startShots));
+      title = '步骤 2：瞄准与火力测试';
+      desc = isTouch ? '拖动右侧「瞄准/开火」摇杆向右侧木桩射击 4 次（开局凡躯较弱，积攒遗物后会质变！）' : '鼠标瞄准右侧木桩按 [左键] 开火 4 次（开局凡躯火力克制，叠满遗物后会爆炸质变！）';
+      pct = Math.round((done / 4) * 100);
+    } else if (tut.step === 2) {
+      title = '步骤 3：翻滚与极限闪避';
+      desc = isTouch ? '木桩正发射慢速演习弹！点击「闪避」躲避（贴近弹幕闪避触发必暴慢动作）' : '木桩正发射慢速演习弹！按 [Space] 翻滚闪避（擦弹触发极限慢动作 + 必暴反击）';
+      pct = tut.didDodge ? 100 : 0;
+    } else if (tut.step === 3) {
+      const c1 = tut.didSwap ? '✓' : '○';
+      const c2 = tut.didSlash ? '✓' : '○';
+      title = '步骤 4：速切武器与近战斩击';
+      desc = isTouch ? `切枪[${c1}] 点击「切枪」 · 斩击[${c2}] 点击「龙炎斩」劈碎敌弹` : `切枪[${c1}] 按 [1/2] 或滚轮速切 · 斩击[${c2}] 按 [右键] 施放近战斩击`;
+      pct = (tut.didSwap ? 50 : 0) + (tut.didSlash ? 50 : 0);
+    } else {
+      title = '步骤 5：体验「前期弱 → 后期神格」跃迁';
+      if (!tut.ascended) {
+        desc = '前期靠走位与补给求生，后期叠满遗物与觉醒阶位将化身弹幕神格！点击右侧按钮立刻体验后期火力：';
+        pct = 20;
+        actLabel = '⚡ 激活后期觉醒体验';
+      } else {
+        const shots = Math.min(3, Math.max(0, ((p && p.shotCount) || 0) - tut.ascendShots));
+        desc = '战力已跃迁！快朝右侧木桩开火 3 次感受多弹道贯穿与光环，或直接领取奖励结束特训！';
+        pct = Math.min(100, 35 + Math.round((shots / 3) * 65));
+        actLabel = '🎉 完成特训并领奖';
+      }
+    }
+
+    if (stepBadge) stepBadge.textContent = `新手特训 ${Math.min(5, tut.step + 1)}/5`;
+    if (titleEl) titleEl.textContent = title;
+    if (descEl) descEl.textContent = desc;
+    if (fillEl) fillEl.style.width = `${pct}%`;
+    if (txtEl) txtEl.textContent = `${pct}%`;
+    if (actBtn) {
+      if (actLabel) {
+        actBtn.textContent = actLabel;
+        actBtn.classList.remove('hidden');
+      } else {
+        actBtn.classList.add('hidden');
+      }
+    }
+  }
+
+  function advanceTutorialStep() {
+    const tut = state.tutorial;
+    const p = state.player;
+    tut.step++;
+    if (XLY.Audio && XLY.Audio.playTutorialStep) XLY.Audio.playTutorialStep();
+    if (p && XLY.Combat && XLY.Combat.spawnBurst) {
+      XLY.Combat.spawnBurst(state, p.x, p.y, '#38bdf8', 14, 150);
+    }
+    if (tut.step === 1 && p) {
+      tut.startShots = p.shotCount || 0;
+    } else if (tut.step === 2) {
+      tut.volleyTimer = 0.25;
+      tut.didDodge = false;
+    } else if (tut.step === 3 && p) {
+      tut.didSwap = false;
+      tut.didSlash = false;
+      tut.startWeaponIdx = p.activeWeaponIdx || 0;
+      if (state.currentRoom && state.currentRoom.bullets) {
+        state.currentRoom.bullets = state.currentRoom.bullets.filter((b) => !b.tutorialPractice);
+      }
+    } else if (tut.step === 4) {
+      tut.ascended = false;
+      tut.ascendShots = (p && p.shotCount) || 0;
+    } else if (tut.step >= 5) {
+      stopTutorial(true);
+      return;
+    }
+    renderTutorialHud();
+  }
+
+  function updateTutorial(rawDt) {
+    const tut = state.tutorial;
+    if (!tut.active || state.mode !== 'hub' || !state.player || !state.currentRoom) return;
+    const p = state.player;
+    // Keep player safe from accidental death during live training
+    if (p.hp < p.maxHp) p.hp = p.maxHp;
+
+    if (tut.step === 0) {
+      const dx = p.x - tut.lastX;
+      const dy = p.y - tut.lastY;
+      tut.movedDist += Math.hypot(dx, dy);
+      tut.lastX = p.x;
+      tut.lastY = p.y;
+      if (tut.movedDist >= 135) {
+        advanceTutorialStep();
+        return;
+      }
+    } else if (tut.step === 1) {
+      if (((p.shotCount || 0) - tut.startShots) >= 4) {
+        advanceTutorialStep();
+        return;
+      }
+    } else if (tut.step === 2) {
+      tut.volleyTimer -= rawDt;
+      if (tut.volleyTimer <= 0) {
+        tut.volleyTimer = 1.35;
+        const dummy = state.currentRoom.enemies.find((e) => e.isDummy) || { x: C.CENTER_X + 260, y: C.CENTER_Y };
+        const ang = Math.atan2(p.y - dummy.y, p.x - dummy.x);
+        [-0.22, 0, 0.22].forEach((off) => {
+          state.currentRoom.bullets.push({
+            fromPlayer: false,
+            tutorialPractice: true,
+            vfx: 'prism',
+            x: dummy.x, y: dummy.y,
+            vx: Math.cos(ang + off) * 195,
+            vy: Math.sin(ang + off) * 195,
+            radius: 7, color: '#38bdf8', life: 3.2
+          });
+        });
+      }
+      if (p.dodgeTimer > 0) {
+        tut.didDodge = true;
+        advanceTutorialStep();
+        return;
+      }
+    } else if (tut.step === 3) {
+      if (p.activeWeaponIdx !== tut.startWeaponIdx) tut.didSwap = true;
+      if (p.slashCd > 0) tut.didSlash = true;
+      if (tut.didSwap && tut.didSlash) {
+        advanceTutorialStep();
+        return;
+      }
+    } else if (tut.step === 4) {
+      if (tut.ascended && ((p.shotCount || 0) - tut.ascendShots) >= 3) {
+        advanceTutorialStep();
+        return;
+      }
+    }
+    renderTutorialHud();
+  }
+
+  function startIntro() {
+    state.mode = 'intro';
+    state.introTime = 0;
+    state.introRumblePlayed = false;
+    state.introSlashPlayed = false;
+    clearInputs();
+    if (XLY.UI && XLY.UI.showScreen) XLY.UI.showScreen('screen-intro');
+  }
+
+  function finishIntro(skipped) {
+    if (state.mode !== 'intro') return;
+    if (skipped && XLY.Audio) {
+      XLY.Audio.unlock();
+      XLY.Audio.playUiClick();
+    }
+    state.mode = 'title';
+    if (XLY.UI) {
+      XLY.UI.renderTitleResume();
+      XLY.UI.showScreen('screen-title');
     }
   }
 
@@ -356,6 +639,8 @@
   let miniCtx = null;
   let titleCanvas = null;
   let titleCtx = null;
+  let introCanvas = null;
+  let introCtx = null;
   let lastFrame = 0;
 
   function clearTempEffects() {
@@ -950,6 +1235,41 @@
       }
     });
 
+    // Intro skip & replay, Tutorial triggers
+    const introEl = $('screen-intro');
+    if (introEl) {
+      introEl.addEventListener('pointerdown', () => {
+        if (state.mode !== 'intro') return;
+        XLY.Audio.unlock();
+        if (state.introTime >= 0.28) finishIntro(true);
+      });
+    }
+    $('btn-intro-skip').addEventListener('click', (e) => {
+      e.stopPropagation();
+      finishIntro(true);
+    });
+    $('btn-replay-intro').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startIntro();
+    });
+    $('btn-start-tutorial').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      enterHub({ startTutorial: true });
+    });
+    $('btn-hub-tutorial').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startTutorial();
+    });
+    $('btn-tut-skip').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      stopTutorial(false);
+    });
+    $('btn-tut-action').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!state.tutorial.ascended) grantTutorialAscension();
+      else stopTutorial(true);
+    });
+
     // Hub Quick Bar Buttons (instant shortcuts, bypass NPC banter)
     $('btn-hub-upgrade').addEventListener('click', () => handleHubInteract({ id: 'hub_upgrade' }, true));
     $('btn-hub-skills').addEventListener('click', () => openProgression('skills', 'hub'));
@@ -1452,6 +1772,13 @@
 
     // Keyboard controls
     global.addEventListener('keydown', (e) => {
+      if (state.mode === 'intro') {
+        if (state.introTime >= 0.28) {
+          e.preventDefault();
+          finishIntro(true);
+        }
+        return;
+      }
       const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
       if (tag === 'input' || tag === 'textarea') return;
       if (XLY.Dialogue && XLY.Dialogue.isOpen()) {
@@ -1598,7 +1925,21 @@
     const dlgOpen = Boolean(XLY.Dialogue && XLY.Dialogue.isOpen());
     if (dlgOpen) XLY.Dialogue.tick(rawDt);
 
-    if (state.mode === 'title' && titleCtx) {
+    if (state.mode === 'intro' && introCtx) {
+      state.introTime += rawDt;
+      if (!state.introRumblePlayed && state.introTime >= 0.12) {
+        state.introRumblePlayed = true;
+        if (XLY.Audio && XLY.Audio.playIntroRumble) XLY.Audio.playIntroRumble();
+      }
+      if (!state.introSlashPlayed && state.introTime >= 2.18) {
+        state.introSlashPlayed = true;
+        if (XLY.Audio && XLY.Audio.playIntroSlash) XLY.Audio.playIntroSlash();
+      }
+      XLY.Renderer.drawIntroSplash(introCtx, C.CANVAS_W, C.CANVAS_H, state.introTime);
+      if (state.introTime >= (XLY.Renderer.INTRO_DURATION || 4.25)) {
+        finishIntro(false);
+      }
+    } else if (state.mode === 'title' && titleCtx) {
       XLY.Renderer.drawTitleBackdrop(titleCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
     } else if (state.mode === 'layout_edit' && gameCtx) {
       if (state.currentRoom) {
@@ -1648,6 +1989,7 @@
           }
         }
         XLY.Combat.updateCombat(state, rawDt);
+        if (state.mode === 'hub' && state.tutorial.active) updateTutorial(rawDt);
         if (state.mode === 'playing') checkDoorTransitions();
       }
       XLY.Renderer.renderGame(gameCtx, state, state.time);
@@ -1676,6 +2018,10 @@
       titleCanvas.width = targetW;
       titleCanvas.height = targetH;
     }
+    if (introCanvas && (Math.abs(introCanvas.width - targetW) >= 2 || Math.abs(introCanvas.height - targetH) >= 2)) {
+      introCanvas.width = targetW;
+      introCanvas.height = targetH;
+    }
     if (miniCanvas) {
       const mw = C.MINIMAP_W || 168;
       const mh = C.MINIMAP_H || 126;
@@ -1702,6 +2048,8 @@
     miniCtx = miniCanvas.getContext('2d');
     titleCanvas = document.getElementById('title-canvas');
     titleCtx = titleCanvas.getContext('2d');
+    introCanvas = document.getElementById('intro-canvas');
+    introCtx = introCanvas ? introCanvas.getContext('2d') : null;
 
     syncCanvasResolutions();
     if (typeof global.addEventListener === 'function') {
@@ -1736,6 +2084,7 @@
       });
     }
     lastFrame = performance.now();
+    startIntro();
     global.requestAnimationFrame(loop);
   }
 
@@ -1743,5 +2092,5 @@
     document.addEventListener('DOMContentLoaded', init);
   }
 
-  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, init };
+  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, init };
 })(globalThis);

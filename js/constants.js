@@ -46,6 +46,13 @@
       legendary: '#fbbf24',
       cursed: '#fb7185'
     },
+    POWER_TIERS: [
+      { tier: 0, minScore: 0, name: '残火 · 凡躯', short: '凡躯', color: '#94a3b8', dmgMult: 1.0, fireRateMult: 1.0, extraProj: 0, pierce: 0, bounces: 0, critChance: 0, critMult: 0, bulletSize: 0, moveSpeed: 0 },
+      { tier: 1, minScore: 2, name: '燃魂 · 觉醒', short: '觉醒', color: '#38bdf8', dmgMult: 1.24, fireRateMult: 1.15, extraProj: 0, pierce: 0, bounces: 0, critChance: 0.08, critMult: 0.12, bulletSize: 0.1, moveSpeed: 0.04 },
+      { tier: 2, minScore: 5, name: '裂界 · 狂潮', short: '裂界', color: '#c084fc', dmgMult: 1.62, fireRateMult: 1.32, extraProj: 1, pierce: 1, bounces: 0, critChance: 0.16, critMult: 0.28, bulletSize: 0.22, moveSpeed: 0.08 },
+      { tier: 3, minScore: 9, name: '湮灭 · 霸主', short: '湮灭', color: '#fbbf24', dmgMult: 2.25, fireRateMult: 1.52, extraProj: 2, pierce: 2, bounces: 1, critChance: 0.26, critMult: 0.52, bulletSize: 0.36, moveSpeed: 0.12 },
+      { tier: 4, minScore: 14, name: '灾厄神格 · 终焉', short: '神格', color: '#fb7185', dmgMult: 3.25, fireRateMult: 1.76, extraProj: 3, pierce: 3, bounces: 2, critChance: 0.38, critMult: 0.95, bulletSize: 0.52, moveSpeed: 0.16 }
+    ],
     DISPLAY_DAMAGE_SCALE: 3680,
     DIFFICULTIES: {
       normal: { id: 'normal', label: '标准', hpMult: 1.1, dmgMult: 1.0, speedMult: 1.02, bulletSpdMult: 1.0, skillCdMult: 1.05, eliteChanceBonus: 0, extraEnemies: 0, bossAggro: 1.0, shardMult: 1.0 },
@@ -259,6 +266,7 @@
       bestRuns: {},
       codex: defaultCodex(),
       story: { seen: {} },
+      tutorialDone: false,
       lastSavedAt: null,
       totalKills: 0,
       totalRuns: 0,
@@ -389,6 +397,7 @@
       bestRuns: { ...(parsed.bestRuns || {}) },
       codex: mergeCodex(parsed.codex),
       story: { seen: { ...((parsed.story && parsed.story.seen) || {}) } },
+      tutorialDone: Boolean(parsed.tutorialDone),
       settings: {
         ...base.settings,
         ...(parsed.settings || {}),

@@ -200,6 +200,32 @@
       const pv = 0.9 + Math.random() * 0.24;
       tone(1320 * pv, 760 * pv, 0.075, 'sine', 0.075);
     },
+    playPowerAscend(tier) {
+      if (!ensureContext()) return;
+      const base = 360 + (tier || 1) * 90;
+      tone(base, base * 1.5, 0.16, 'triangle', 0.16);
+      tone(base * 1.5, base * 2.25, 0.22, 'sine', 0.16, 0.07);
+      tone(140, 60, 0.24, 'sine', 0.18);
+      noise(0.16, 2600, 0.11, 'bandpass', 0.04);
+    },
+    playIntroRumble() {
+      if (!ensureContext()) return;
+      tone(82, 34, 0.65, 'sawtooth', 0.18);
+      tone(110, 44, 0.55, 'sine', 0.2);
+      noise(0.45, 420, 0.12, 'lowpass');
+    },
+    playIntroSlash() {
+      if (!ensureContext()) return;
+      noise(0.22, 3400, 0.18, 'highpass');
+      tone(980, 180, 0.18, 'sawtooth', 0.18);
+      tone(1560, 2240, 0.24, 'triangle', 0.14, 0.05);
+      tone(110, 38, 0.3, 'sine', 0.22, 0.04);
+    },
+    playTutorialStep() {
+      if (!ensureContext()) return;
+      tone(587, 880, 0.09, 'triangle', 0.12);
+      tone(880, 1175, 0.14, 'sine', 0.13, 0.06);
+    },
     playSlash() {
       if (!ensureContext()) return;
       noise(0.13, 2400, 0.16, 'bandpass');

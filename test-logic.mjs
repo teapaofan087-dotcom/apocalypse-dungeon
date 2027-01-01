@@ -1945,4 +1945,100 @@ check('Hit feel & weapon handling mechanics (switchWeapon, hitSquash, camKick, i
   XLY.Save.reset();
 });
 
+// 26. Weak-Early to Strong-Late Power Curve, Shooting VFX, Epic Intro Splash & Interactive Beginner Tutorial
+check('Weak-early to god-late power curve, shooting VFX, epic intro splash, and interactive tutorial', () => {
+  XLY.Save.reset();
+  assert.equal(XLY.Save.data.tutorialDone, false, 'Fresh save should start with tutorialDone = false');
+
+  // 1) Weak early game baseline
+  const earlyP = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+  assert.equal(earlyP.powerTier, 0, 'Fresh player should begin at Power Tier 0');
+  assert.ok(earlyP.maxHp <= 5, `Fresh vanguard should be fragile early (got maxHp=${earlyP.maxHp})`);
+  assert.ok(earlyP.stats.damageMult < 0.8, `Early damageMult should feel weak (<0.8), got ${earlyP.stats.damageMult}`);
+  assert.ok(earlyP.stats.fireRateMult < 0.9, `Early fireRateMult should be modest (<0.9), got ${earlyP.stats.fireRateMult}`);
+
+  // 2) Godlike late game scaling (convex upgrades + 10 relics + synergies + kills)
+  XLY.Save.data.upgrades.vitality = 5;
+  XLY.Save.data.upgrades.arsenal = 5;
+  XLY.Save.data.upgrades.fire_rate = 5;
+  XLY.Save.data.upgrades.precision = 5;
+  XLY.Save.data.upgrades.crit_power = 5;
+  const lateP = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+  lateP.runKills = 56;
+  const lateFloor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const lateRoom = lateFloor.rooms['0,0'];
+  lateRoom.enemies = [];
+  lateRoom.bullets = [];
+  const st = {
+    mode: 'playing', difficulty: 'normal', time: 1.0, shake: 0, hitstop: 0, hitstopCd: 0,
+    camKickX: 0, camKickY: 0, floor: lateFloor, currentRoom: lateRoom, player: lateP,
+    kills: 56, floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  // Grant 10 real relics forming multiple synergies
+  const lateRelics = [
+    'double_barrel', 'homing_chip', 'tesla_coil', 'piercing_needle',
+    'split_prism', 'hyper_magazine', 'venom_gland', 'frost_prism',
+    'micro_missiles', 'kill_frenzy'
+  ];
+  for (const rid of lateRelics) {
+    assert.ok(XLY.RELICS[rid], `Relic ${rid} must exist`);
+    XLY.Combat.grantRelic(st, rid, true);
+  }
+  assert.equal(lateP.powerTier, 4, `Late-game build should reach Tier 4 (got ${lateP.powerTier})`);
+  assert.ok(lateP.maxHp >= 14, `Max vitality late-game HP should be >=14 (got ${lateP.maxHp})`);
+  assert.ok(lateP.stats.damageMult >= earlyP.stats.damageMult * 10, `Late damage (${lateP.stats.damageMult.toFixed(2)}) must be >=10x early (${earlyP.stats.damageMult.toFixed(2)})`);
+  assert.ok(lateP.stats.fireRateMult >= earlyP.stats.fireRateMult * 2.4, `Late fireRate (${lateP.stats.fireRateMult.toFixed(2)}) must be >=2.4x early (${earlyP.stats.fireRateMult.toFixed(2)})`);
+  assert.ok(lateP.stats.extraProjectiles >= 3 && lateP.stats.pierce >= 3 && lateP.stats.bounces >= 2, 'Tier 4 must unlock multi-shot, pierce, and bounces');
+
+  // 3) Upgraded shooting VFX: muzzle_flare, muzzle_ring, powerTier bullet tags, helical rail beam
+  lateP.weapons = [XLY.WEAPONS.starfall_rail, XLY.WEAPONS.scrap_shotgun];
+  lateP.activeWeaponIdx = 0;
+  lateP.fireCd = 0;
+  st.input.firing = true;
+  XLY.Combat.updateCombat(st, 0.016);
+  assert.ok(st.fx.some((f) => f.kind === 'muzzle_flare'), 'Firing must spawn muzzle_flare FX');
+  assert.ok(st.fx.some((f) => f.kind === 'muzzle_ring'), 'Heavy/high-tier shot must spawn muzzle_ring FX');
+  assert.ok(st.beams.some((bm) => bm.isRail === true), 'Railgun shot must tag beam with isRail');
+
+  lateP.activeWeaponIdx = 1;
+  lateP.fireCd = 0;
+  XLY.Combat.updateCombat(st, 0.016);
+  assert.ok(lateRoom.bullets.some((b) => b.fromPlayer && b.powerTier === 4 && b.wStyle === 'shotgun'), 'Shotgun bullets must carry powerTier & wStyle');
+
+  // 4) Render upgraded bullets, rail beam, power aura & all 4 intro splash phases cleanly
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {},
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  XLY.Renderer.renderGame(mockCtx, st, 2.5);
+  assert.equal(typeof XLY.Renderer.drawIntroSplash, 'function');
+  assert.ok(XLY.Renderer.INTRO_DURATION >= 4, 'Intro splash duration should be >= 4s');
+  [0.2, 1.35, 2.35, 3.8].forEach((t) => XLY.Renderer.drawIntroSplash(mockCtx, 1088, 704, t, 'blade_saint'));
+
+  // 5) tutorialDone round-trip & HTML/CSS markers
+  XLY.Save.data.tutorialDone = true;
+  const code = XLY.Save.exportCode();
+  XLY.Save.reset();
+  assert.equal(XLY.Save.data.tutorialDone, false);
+  assert.equal(XLY.Save.importCode(code).ok, true);
+  assert.equal(XLY.Save.data.tutorialDone, true, 'tutorialDone must survive export/import round-trip');
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="screen-intro"', 'id="intro-canvas"', 'id="btn-intro-skip"', 'id="btn-start-tutorial"', 'id="btn-replay-intro"', 'id="hud-power-tier"', 'id="tutorial-box"', 'id="btn-tut-action"', 'id="btn-tut-skip"']) {
+    assert.ok(html.includes(m), `Missing HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['.intro-screen', '.power-tier-badge', '.tutorial-box']) {
+    assert.ok(css.includes(m), `Missing CSS rule ${m}`);
+  }
+
+  XLY.Save.reset();
+});
+
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

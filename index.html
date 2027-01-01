@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270101f" />
+  <link rel="stylesheet" href="css/style.css?v=20270101g" />
 </head>
 <body>
   <div id="game-shell">
@@ -44,6 +44,7 @@
 
         <div class="hud-tc">
           <div id="hud-stage-label" class="stage-label">锈蚀避难所 · 起点</div>
+          <div id="hud-power-tier" class="power-tier-badge">残火 · 凡躯 · 战力×0.7</div>
           <div id="hud-mutator" class="mutator-badge hidden"></div>
           <div id="hud-synergies" class="synergy-strip"></div>
           <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
@@ -89,6 +90,24 @@
           <button id="btn-hub-codex" class="mini-toggle-btn" type="button">图鉴</button>
           <button id="btn-hub-profile" class="mini-toggle-btn" type="button">档案</button>
           <button id="btn-hub-controls" class="mini-toggle-btn" type="button">按键布局</button>
+          <button id="btn-hub-tutorial" class="mini-toggle-btn" type="button">新手教程</button>
+        </div>
+      </div>
+
+      <!-- Interactive Beginner Tutorial Overlay -->
+      <div id="tutorial-box" class="tutorial-box hidden">
+        <div class="tut-head">
+          <span id="tut-step-badge" class="tut-step-badge">新手特训 1/5</span>
+          <span id="tut-title" class="tut-title">移动走位</span>
+          <button id="btn-tut-skip" class="tut-skip-btn" type="button">跳过教程</button>
+        </div>
+        <div id="tut-desc" class="tut-desc">按 WASD 移动角色熟悉走位</div>
+        <div class="tut-foot">
+          <div class="tut-prog-wrap">
+            <div class="tut-prog-track"><div id="tut-progress-fill" class="tut-prog-fill"></div></div>
+            <span id="tut-progress-text" class="tut-prog-text">0%</span>
+          </div>
+          <button id="btn-tut-action" class="tut-action-btn hidden" type="button">⚡ 觉醒体验</button>
         </div>
       </div>
 
@@ -240,8 +259,14 @@
       </div>
     </div>
 
+    <!-- Epic Opening Intro Splash Screen -->
+    <div id="screen-intro" class="screen intro-screen active">
+      <canvas id="intro-canvas" class="intro-canvas" width="1088" height="704"></canvas>
+      <button id="btn-intro-skip" class="intro-skip-btn" type="button">跳过动画 ›</button>
+    </div>
+
     <!-- Title Screen -->
-    <div id="screen-title" class="screen active">
+    <div id="screen-title" class="screen">
       <canvas id="title-canvas" class="title-canvas" width="1088" height="704"></canvas>
       <div class="title-overlay">
         <div class="title-emblem">APOCALYPSE ROGUELIKE</div>
@@ -274,6 +299,7 @@
           </div>
           <div class="title-sub-actions">
             <button id="btn-open-sanctuary" class="btn-secondary">避难所</button>
+            <button id="btn-start-tutorial" class="btn-secondary" type="button">📖 新手教程</button>
             <button id="btn-open-codex" class="btn-secondary">图鉴</button>
             <button id="btn-open-controls" class="btn-secondary">按键布局</button>
             <button id="btn-open-help" class="btn-secondary">说明</button>
@@ -281,6 +307,8 @@
         </div>
         <div class="title-footer">
           <span>WASD / 鼠标 · 触控双摇杆 ·</span>
+          <button id="btn-replay-intro" class="title-text-link" type="button">🎬 重播开场</button>
+          <span>·</span>
           <button id="btn-open-lore" class="title-text-link" type="button">世界观档案</button>
         </div>
       </div>
@@ -711,22 +739,22 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270101f"></script>
-  <script src="js/audio.js?v=20270101f"></script>
-  <script src="js/data-biomes.js?v=20270101f"></script>
-  <script src="js/data-items.js?v=20270101f"></script>
-  <script src="js/data-enemies.js?v=20270101f"></script>
-  <script src="js/data-progression.js?v=20270101f"></script>
-  <script src="js/story-data.js?v=20270101f"></script>
-  <script src="js/dialogue.js?v=20270101f"></script>
-  <script src="js/dungeon.js?v=20270101f"></script>
-  <script src="js/hub.js?v=20270101f"></script>
-  <script src="js/sprites.js?v=20270101f"></script>
-  <script src="js/combat.js?v=20270101f"></script>
-  <script src="js/renderer.js?v=20270101f"></script>
-  <script src="js/ui.js?v=20270101f"></script>
-  <script src="js/codex.js?v=20270101f"></script>
-  <script src="js/touch.js?v=20270101f"></script>
-  <script src="js/game.js?v=20270101f"></script>
+  <script src="js/constants.js?v=20270101g"></script>
+  <script src="js/audio.js?v=20270101g"></script>
+  <script src="js/data-biomes.js?v=20270101g"></script>
+  <script src="js/data-items.js?v=20270101g"></script>
+  <script src="js/data-enemies.js?v=20270101g"></script>
+  <script src="js/data-progression.js?v=20270101g"></script>
+  <script src="js/story-data.js?v=20270101g"></script>
+  <script src="js/dialogue.js?v=20270101g"></script>
+  <script src="js/dungeon.js?v=20270101g"></script>
+  <script src="js/hub.js?v=20270101g"></script>
+  <script src="js/sprites.js?v=20270101g"></script>
+  <script src="js/combat.js?v=20270101g"></script>
+  <script src="js/renderer.js?v=20270101g"></script>
+  <script src="js/ui.js?v=20270101g"></script>
+  <script src="js/codex.js?v=20270101g"></script>
+  <script src="js/touch.js?v=20270101g"></script>
+  <script src="js/game.js?v=20270101g"></script>
 </body>
 </html>
