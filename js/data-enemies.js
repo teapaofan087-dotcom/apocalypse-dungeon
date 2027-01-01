@@ -665,7 +665,7 @@
       color: '#78350f',
       accent: '#fb923c',
       phase2Ratio: 0.5,
-      patterns: ['charge', 'spread', 'shockwave_slam', 'summon'],
+      patterns: ['charge', 'spread', 'shockwave_slam', 'meteor_rain', 'ring_prison', 'summon'],
       threat: '高危级',
       shardReward: 42
     },
@@ -681,7 +681,7 @@
       color: '#115e59',
       accent: '#a855f7',
       phase2Ratio: 0.5,
-      patterns: ['spiral', 'mortar', 'bullet_curtain', 'summon'],
+      patterns: ['spiral', 'mortar', 'petal_bloom', 'gravity_vortex', 'bullet_curtain', 'summon'],
       threat: '高危级',
       shardReward: 58
     },
@@ -697,7 +697,7 @@
       color: '#7f1d1d',
       accent: '#fbbf24',
       phase2Ratio: 0.5,
-      patterns: ['laser_cross', 'beam_sweep', 'charge', 'shockwave_slam'],
+      patterns: ['laser_cross', 'sweeping_laser', 'meteor_rain', 'charge', 'shockwave_slam', 'ring_prison'],
       threat: '极危级',
       shardReward: 78
     },
@@ -713,7 +713,7 @@
       color: '#2e1065',
       accent: '#38bdf8',
       phase2Ratio: 0.5,
-      patterns: ['bullet_curtain', 'beam_sweep', 'teleport_burst', 'radial'],
+      patterns: ['bullet_curtain', 'sweeping_laser', 'mirror_clones', 'gravity_vortex', 'teleport_burst', 'petal_bloom'],
       threat: '极危级',
       shardReward: 110
     },
@@ -729,7 +729,7 @@
       color: '#0c4a6e',
       accent: '#7dd3fc',
       phase2Ratio: 0.5,
-      patterns: ['radial', 'laser_cross', 'charge', 'summon'],
+      patterns: ['petal_bloom', 'laser_cross', 'ring_prison', 'meteor_rain', 'charge', 'summon'],
       shardReward: 125
     },
     omega_overmind: {
@@ -744,7 +744,7 @@
       color: '#312e81',
       accent: '#f43f5e',
       phase2Ratio: 0.5,
-      patterns: ['laser_cross', 'spiral', 'teleport_burst', 'mortar'],
+      patterns: ['sweeping_laser', 'mirror_clones', 'laser_cross', 'spiral', 'teleport_burst', 'meteor_rain'],
       shardReward: 145
     },
     scarlet_progenitor: {
@@ -759,7 +759,7 @@
       color: '#4c0519',
       accent: '#fb7185',
       phase2Ratio: 0.5,
-      patterns: ['spiral', 'summon', 'charge', 'radial'],
+      patterns: ['petal_bloom', 'gravity_vortex', 'summon', 'charge', 'meteor_rain', 'radial'],
       threat: '灾厄级',
       shardReward: 175
     },
@@ -775,7 +775,7 @@
       color: '#1e0a33',
       accent: '#f59e0b',
       phase2Ratio: 0.5,
-      patterns: ['beam_sweep', 'bullet_curtain', 'teleport_burst', 'shockwave_slam'],
+      patterns: ['sweeping_laser', 'gravity_vortex', 'mirror_clones', 'bullet_curtain', 'teleport_burst', 'shockwave_slam'],
       threat: '毁灭级',
       shardReward: 210
     },
@@ -791,7 +791,7 @@
       color: '#4a0d27',
       accent: '#a3e635',
       phase2Ratio: 0.5,
-      patterns: ['bullet_curtain', 'mortar', 'summon', 'shockwave_slam'],
+      patterns: ['ring_prison', 'meteor_rain', 'bullet_curtain', 'gravity_vortex', 'summon', 'shockwave_slam'],
       threat: '灾厄级',
       shardReward: 195
     },
@@ -807,7 +807,7 @@
       color: '#27272a',
       accent: '#facc15',
       phase2Ratio: 0.5,
-      patterns: ['beam_sweep', 'shockwave_slam', 'laser_cross', 'charge'],
+      patterns: ['sweeping_laser', 'meteor_rain', 'shockwave_slam', 'ring_prison', 'laser_cross', 'charge'],
       threat: '灭世级',
       shardReward: 240
     },
@@ -823,7 +823,7 @@
       color: '#451a03',
       accent: '#fbbf24',
       phase2Ratio: 0.5,
-      patterns: ['spiral', 'laser_cross', 'charge', 'summon'],
+      patterns: ['petal_bloom', 'sweeping_laser', 'ring_prison', 'laser_cross', 'charge', 'summon'],
       threat: '高危级',
       shardReward: 135
     },
@@ -839,7 +839,7 @@
       color: '#083344',
       accent: '#22d3ee',
       phase2Ratio: 0.5,
-      patterns: ['charge', 'shockwave_slam', 'mortar', 'bullet_curtain'],
+      patterns: ['charge', 'shockwave_slam', 'meteor_rain', 'gravity_vortex', 'bullet_curtain', 'ring_prison'],
       threat: '极危级',
       shardReward: 155
     },
@@ -855,7 +855,7 @@
       color: '#422006',
       accent: '#a3e635',
       phase2Ratio: 0.5,
-      patterns: ['beam_sweep', 'radial', 'mortar', 'laser_cross'],
+      patterns: ['sweeping_laser', 'meteor_rain', 'petal_bloom', 'laser_cross', 'ring_prison', 'radial'],
       threat: '极危级',
       shardReward: 175
     },
@@ -871,7 +871,7 @@
       color: '#1e1b4b',
       accent: '#818cf8',
       phase2Ratio: 0.5,
-      patterns: ['teleport_burst', 'beam_sweep', 'spiral', 'radial'],
+      patterns: ['mirror_clones', 'sweeping_laser', 'petal_bloom', 'meteor_rain', 'teleport_burst', 'gravity_vortex'],
       threat: '灭世级',
       shardReward: 260
     },
@@ -887,7 +887,7 @@
       color: '#4a044e',
       accent: '#e879f9',
       phase2Ratio: 0.5,
-      patterns: ['teleport_burst', 'laser_cross', 'bullet_curtain', 'charge'],
+      patterns: ['mirror_clones', 'teleport_burst', 'sweeping_laser', 'ring_prison', 'bullet_curtain', 'charge'],
       threat: '灭世级',
       shardReward: 300
     },
@@ -903,9 +903,73 @@
       color: '#18091c',
       accent: '#fde047',
       phase2Ratio: 0.5,
-      patterns: ['beam_sweep', 'bullet_curtain', 'teleport_burst', 'shockwave_slam', 'laser_cross'],
+      patterns: ['sweeping_laser', 'gravity_vortex', 'mirror_clones', 'meteor_rain', 'petal_bloom', 'ring_prison', 'shockwave_slam'],
       threat: '终焉级',
       shardReward: 380
+    },
+    gilded_broker: {
+      id: 'gilded_broker',
+      name: '黄金掮客',
+      subtitle: '灰烬黑市幕后主理人 · THE GILDED BROKER',
+      biome: 'side_ashen_market',
+      hp: 1680,
+      radius: 44,
+      speed: 114,
+      damage: 1,
+      color: '#451a03',
+      accent: '#fbbf24',
+      phase2Ratio: 0.5,
+      patterns: ['petal_bloom', 'mirror_clones', 'meteor_rain', 'charge', 'spread', 'ring_prison'],
+      threat: '支线首领',
+      shardReward: 95
+    },
+    aegis_warden: {
+      id: 'aegis_warden',
+      name: '金库终极守卫',
+      subtitle: '悖论金库秘室核心 · AEGIS WARDEN',
+      biome: 'side_clock_vault',
+      hp: 2650,
+      radius: 48,
+      speed: 100,
+      damage: 2,
+      color: '#064e3b',
+      accent: '#2dd4bf',
+      phase2Ratio: 0.5,
+      patterns: ['sweeping_laser', 'ring_prison', 'laser_cross', 'gravity_vortex', 'mirror_clones', 'shockwave_slam'],
+      threat: '支线首领',
+      shardReward: 160
+    },
+    crimson_emperor: {
+      id: 'crimson_emperor',
+      name: '猩红角斗皇',
+      subtitle: '猩红角斗血渊霸主 · CRIMSON EMPEROR',
+      biome: 'side_crimson_arena',
+      hp: 3450,
+      radius: 50,
+      speed: 124,
+      damage: 2,
+      color: '#4c0519',
+      accent: '#f43f5e',
+      phase2Ratio: 0.5,
+      patterns: ['charge', 'shockwave_slam', 'meteor_rain', 'petal_bloom', 'ring_prison', 'mirror_clones'],
+      threat: '支线首领',
+      shardReward: 225
+    },
+    eclipse_harbinger: {
+      id: 'eclipse_harbinger',
+      name: '日蚀先驱',
+      subtitle: '日蚀尖塔黑日主宰 · ECLIPSE HARBINGER',
+      biome: 'side_eclipse_spire',
+      hp: 4450,
+      radius: 52,
+      speed: 118,
+      damage: 2,
+      color: '#1e0b2e',
+      accent: '#f59e0b',
+      phase2Ratio: 0.5,
+      patterns: ['sweeping_laser', 'gravity_vortex', 'meteor_rain', 'mirror_clones', 'petal_bloom', 'ring_prison'],
+      threat: '支线巅峰',
+      shardReward: 340
     }
   };
 
@@ -925,7 +989,11 @@
     core: { id: 'plasma_overload', name: '堆芯超载爆', icon: '⚛', cd: 4.4, color: '#facc15', desc: '蓄能爆裂释放 10 向高能等离子光环。' },
     astral: { id: 'meteor_call', name: '星陨召唤', icon: '☄', cd: 4.5, color: '#818cf8', desc: '在目标前路连续呼唤 2 道错落星陨预警。' },
     mirror: { id: 'prism_split_shot', name: '镜面折返弹', icon: '◈', cd: 3.9, color: '#e879f9', desc: '射出撞墙弹射并分裂成双束的棱镜光弹。' },
-    singularity: { id: 'entropy_rift', name: '奇点裂隙斩', icon: '✴', cd: 4.4, color: '#fde047', desc: '预警释放现实射线并伴随双环反向星爆。' }
+    singularity: { id: 'entropy_rift', name: '奇点裂隙斩', icon: '✴', cd: 4.4, color: '#fde047', desc: '预警释放现实射线并伴随双环反向星爆。' },
+    side_ashen_market: { id: 'bazaar_coin_barrage', name: '黑市金弹雨', icon: '💰', cd: 3.7, color: '#fbbf24', desc: '扇形抛射 5 枚高速弹射金币破片。' },
+    side_clock_vault: { id: 'vault_prism_cage', name: '金库棱镜阵', icon: '💠', cd: 4.2, color: '#2dd4bf', desc: '预警发射双道交错翡翠射线并带折返光弹。' },
+    side_crimson_arena: { id: 'arena_blade_storm', name: '血渊刃风暴', icon: '⚔', cd: 3.9, color: '#f43f5e', desc: '突进并向四周挥洒 8 枚猩红剑气弹。' },
+    side_eclipse_spire: { id: 'eclipse_corona', name: '日蚀日冕环', icon: '🌘', cd: 4.3, color: '#f59e0b', desc: '在目标脚下召唤黑日预警区并释放双层日冕弹。' }
   };
 
   XLY.BIOME_MONSTER_SKILLS = BIOME_MONSTER_SKILLS;

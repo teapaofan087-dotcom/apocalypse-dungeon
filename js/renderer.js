@@ -41,44 +41,228 @@
 
   function drawTitleBackdrop(ctx, w, h, time) {
     applyBackingTransform(ctx, w, h);
-    const grad = ctx.createRadialGradient(w * 0.5, h * 0.44, 30, w * 0.5, h * 0.5, w * 0.65);
-    grad.addColorStop(0, '#2a1816');
-    grad.addColorStop(0.5, '#11101d');
-    grad.addColorStop(1, '#05060b');
-    ctx.fillStyle = grad;
+
+    // 1. Deep apocalyptic twilight & nebula sky gradient
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, '#090614');
+    sky.addColorStop(0.32, '#1d1026');
+    sky.addColorStop(0.64, '#36141d');
+    sky.addColorStop(0.86, '#1a0d14');
+    sky.addColorStop(1, '#07060a');
+    ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Perspective stone grid silhouettes
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.06)';
-    ctx.lineWidth = 1;
-    const step = 64;
-    const drift = (time * 12) % step;
-    for (let x = -step + drift; x < w + step; x += step) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-    }
-    for (let y = -step + drift * 0.5; y < h + step; y += step) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-    }
-
-    // Subtle ruined archway emblem behind title
+    // Shimmering dimensional aurora ribbons in upper sky
     ctx.save();
-    ctx.translate(w * 0.5, h * 0.48);
-    ctx.strokeStyle = 'rgba(245, 158, 11, 0.14)';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(0, 0, 210 + Math.sin(time * 0.9) * 8, 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(168, 85, 247, 0.12)';
-    ctx.beginPath(); ctx.arc(0, 0, 270, time * 0.08, time * 0.08 + Math.PI * 1.4); ctx.stroke();
+    for (let i = 0; i < 3; i++) {
+      const ay = h * (0.14 + i * 0.09);
+      const ag = ctx.createLinearGradient(0, ay - 35, w, ay + 35);
+      ag.addColorStop(0, 'rgba(168,85,247,0)');
+      ag.addColorStop(0.32, i === 1 ? 'rgba(244,63,94,0.14)' : 'rgba(139,92,246,0.13)');
+      ag.addColorStop(0.68, i === 0 ? 'rgba(251,191,36,0.12)' : 'rgba(56,189,248,0.10)');
+      ag.addColorStop(1, 'rgba(168,85,247,0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.moveTo(0, ay);
+      for (let x = 0; x <= w; x += 68) {
+        ctx.lineTo(x, ay + Math.sin(x * 0.008 + time * (0.5 + i * 0.2) + i) * 20);
+      }
+      ctx.lineTo(w, ay + 54);
+      ctx.lineTo(0, ay + 54);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
 
-    // Floating embers
+    // Subtle twinkling high-altitude stars
+    ctx.save();
+    for (let i = 0; i < 42; i++) {
+      const sx = ((i * 197.3) % w);
+      const sy = ((i * 89.7) % (h * 0.48));
+      const tw = 0.22 + 0.55 * Math.abs(Math.sin(time * (0.8 + (i % 5) * 0.3) + i));
+      ctx.fillStyle = i % 4 === 0 ? `rgba(253,224,71,${tw})` : `rgba(226,232,240,${tw})`;
+      ctx.fillRect(sx, sy, i % 3 === 0 ? 2 : 1.3, i % 3 === 0 ? 2 : 1.3);
+    }
+    ctx.restore();
+
+    // 2. Fractured Blood-Eclipse Moon & Rotating Corona
+    const moonX = w * 0.5;
+    const moonY = h * 0.31;
+    const moonR = Math.min(w, h) * 0.145;
+    const corona = ctx.createRadialGradient(moonX, moonY, moonR * 0.65, moonX, moonY, moonR * 2.8);
+    corona.addColorStop(0, 'rgba(251, 146, 60, 0.38)');
+    corona.addColorStop(0.35, 'rgba(225, 29, 72, 0.22)');
+    corona.addColorStop(0.7, 'rgba(126, 34, 206, 0.09)');
+    corona.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = corona;
+    ctx.beginPath(); ctx.arc(moonX, moonY, moonR * 2.8, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.translate(moonX, moonY);
+    // Rotating golden-crimson eclipse rings
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.36)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([18, 12]);
+    ctx.beginPath(); ctx.arc(0, 0, moonR * 1.32, time * 0.12, time * 0.12 + Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(244, 63, 94, 0.26)';
+    ctx.setLineDash([9, 14]);
+    ctx.beginPath(); ctx.arc(0, 0, moonR * 1.62, -time * 0.09, -time * 0.09 + Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+    // Eclipsed moon disc with bright fiery rim
+    const rimGrad = ctx.createRadialGradient(0, 0, moonR * 0.72, 0, 0, moonR * 1.06);
+    rimGrad.addColorStop(0, '#0c0612');
+    rimGrad.addColorStop(0.84, '#1a0a18');
+    rimGrad.addColorStop(0.95, '#fb923c');
+    rimGrad.addColorStop(1, '#fef08a');
+    ctx.fillStyle = rimGrad;
+    ctx.beginPath(); ctx.arc(0, 0, moonR, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // 3. Distant Ruined Citadel & Spire Silhouettes (Parallax Layer 1)
+    ctx.save();
+    ctx.fillStyle = '#120a18';
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    const farSpirePts = [
+      [0, 0.64], [0.07, 0.50], [0.11, 0.58], [0.16, 0.39], [0.19, 0.56],
+      [0.25, 0.48], [0.30, 0.60], [0.38, 0.55], [0.44, 0.63], [0.56, 0.63],
+      [0.62, 0.54], [0.70, 0.60], [0.75, 0.46], [0.81, 0.56], [0.84, 0.37],
+      [0.89, 0.57], [0.94, 0.48], [1.0, 0.62]
+    ];
+    for (const [fx, fy] of farSpirePts) ctx.lineTo(w * fx, h * fy);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Flickering amber/cyan windows on ruined towers
+    const towerWins = [[0.16, 0.45], [0.165, 0.49], [0.84, 0.43], [0.835, 0.48], [0.07, 0.55], [0.94, 0.53]];
+    for (let i = 0; i < towerWins.length; i++) {
+      const [wx, wy] = towerWins[i];
+      const glowA = 0.35 + 0.4 * Math.sin(time * 3 + i * 2.1);
+      ctx.fillStyle = i % 2 === 0 ? `rgba(251,191,36,${glowA})` : `rgba(56,189,248,${glowA})`;
+      ctx.fillRect(w * wx, h * wy, 3, 7);
+    }
+    ctx.restore();
+
+    // 4. Midground Ancient Dungeon Monolith Archway & Volumetric Rift Light
+    ctx.save();
+    const archX = w * 0.5;
+    const archY = h * 0.72;
+    const beam = ctx.createRadialGradient(archX, archY - 30, 12, archX, archY - 30, w * 0.34);
+    beam.addColorStop(0, 'rgba(251, 146, 60, 0.24)');
+    beam.addColorStop(0.5, 'rgba(168, 85, 247, 0.12)');
+    beam.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = beam;
+    ctx.beginPath(); ctx.arc(archX, archY - 30, w * 0.34, 0, Math.PI * 2); ctx.fill();
+
+    // Stone pillars framing left and right
+    ctx.fillStyle = '#0d0912';
+    ctx.strokeStyle = 'rgba(217, 138, 43, 0.24)';
+    ctx.lineWidth = 2;
+    [-1, 1].forEach((side) => {
+      const px = archX + side * w * 0.26;
+      ctx.beginPath();
+      ctx.moveTo(px - 34, h);
+      ctx.lineTo(px - 22, h * 0.36);
+      ctx.lineTo(px + 6 * side, h * 0.31);
+      ctx.lineTo(px + 26, h * 0.38);
+      ctx.lineTo(px + 38, h);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Glowing vertical pillar rune line
+      ctx.strokeStyle = side < 0 ? 'rgba(56,189,248,0.42)' : 'rgba(244,63,94,0.42)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(px, h * 0.42);
+      ctx.lineTo(px, h * 0.82);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(217, 138, 43, 0.24)';
+      ctx.lineWidth = 2;
+    });
+    ctx.restore();
+
+    // 5. Foreground Cracked Basalt Cliff + Bonfire + Selected Hero Preview
+    ctx.save();
+    ctx.fillStyle = '#07060b';
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    ctx.lineTo(0, h * 0.81);
+    ctx.lineTo(w * 0.14, h * 0.78);
+    ctx.lineTo(w * 0.28, h * 0.86);
+    ctx.lineTo(w * 0.42, h * 0.90);
+    ctx.lineTo(w * 0.58, h * 0.90);
+    ctx.lineTo(w * 0.74, h * 0.85);
+    ctx.lineTo(w * 0.88, h * 0.77);
+    ctx.lineTo(w, h * 0.80);
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+
+    // Left cliff flickering sanctuary bonfire
+    const fireX = w * 0.14;
+    const fireY = h * 0.78;
+    const fireG = ctx.createRadialGradient(fireX, fireY - 8, 3, fireX, fireY - 8, 95);
+    fireG.addColorStop(0, 'rgba(253, 224, 71, 0.45)');
+    fireG.addColorStop(0.4, 'rgba(249, 115, 22, 0.22)');
+    fireG.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fireG;
+    ctx.beginPath(); ctx.arc(fireX, fireY - 8, 95, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.moveTo(fireX - 9, fireY);
+    ctx.quadraticCurveTo(fireX - 4, fireY - 22 - Math.sin(time * 14) * 5, fireX, fireY - 26 - Math.cos(time * 11) * 4);
+    ctx.quadraticCurveTo(fireX + 5, fireY - 18, fireX + 9, fireY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(fireX, fireY - 7, 4.5 + Math.sin(time * 18) * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Live hero standing on right cliff overlooking the citadel (reflects active character!)
+    if (XLY.Sprites && XLY.Sprites.drawPlayer) {
+      const charId = (XLY.Save && XLY.Save.getCharacterId) ? XLY.Save.getCharacterId() : 'vanguard';
+      const cDef = (XLY.CHARACTERS && XLY.CHARACTERS[charId]) || null;
+      const startWep = cDef && cDef.startWeapons && XLY.WEAPONS[cDef.startWeapons[0]] ? XLY.WEAPONS[cDef.startWeapons[0]] : (XLY.WEAPONS && XLY.WEAPONS.pulse_pistol);
+      ctx.save();
+      ctx.translate(w * 0.86, h * 0.76);
+      ctx.scale(1.65, 1.65);
+      XLY.Sprites.drawPlayer(ctx, {
+        characterId: charId,
+        x: 0, y: 0, vx: 0, vy: 0,
+        aimAngle: Math.PI - 0.12 + Math.sin(time * 1.1) * 0.06,
+        recoil: 0, muzzleFlash: 0, overdriveTimer: 0, invulnTimer: 0, dodgeTimer: 0, hitFlash: 0,
+        weapons: startWep ? [startWep] : [],
+        activeWeaponIdx: 0,
+        scarf: [
+          { x: 0, y: 0 },
+          { x: 9, y: -2 + Math.sin(time * 5) * 1.8 },
+          { x: 18, y: -4 + Math.sin(time * 5 + 1) * 3.2 },
+          { x: 27, y: -2 + Math.sin(time * 5 + 2) * 4.5 }
+        ],
+        stats: { orbitalCount: 0 }
+      }, time);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // 6. Rising warm embers & drifting violet ash particles
     for (const pt of ambientParticles) {
-      const py = (pt.y - time * (18 + pt.r * 5)) % h;
+      const py = (pt.y - time * (22 + pt.r * 7)) % h;
       const y = py < 0 ? py + h : py;
-      const x = pt.x + Math.sin(time + pt.phase) * 20;
-      const a = 0.25 + 0.35 * Math.sin(time * 2.4 + pt.phase);
-      ctx.fillStyle = pt.r > 3 ? `rgba(251, 146, 60, ${a})` : `rgba(192, 132, 252, ${a * 0.85})`;
+      const x = (pt.x + Math.sin(time * 1.2 + pt.phase) * 26 + w) % w;
+      const a = 0.28 + 0.45 * Math.abs(Math.sin(time * 2.4 + pt.phase));
+      ctx.fillStyle = pt.r > 2.7 ? `rgba(251, 146, 60, ${a})` : `rgba(216, 180, 254, ${a * 0.85})`;
       ctx.beginPath(); ctx.arc(x, y, pt.r, 0, Math.PI * 2); ctx.fill();
     }
+
+    // Soft atmospheric vignette framing
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, w * 0.22, w * 0.5, h * 0.5, w * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(4,4,8,0.52)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, w, h);
   }
 
   function renderRoom(ctx, room, biomeId, state, time) {
@@ -562,19 +746,27 @@
       ctx.restore();
     }
 
-    // Floating texts
+    // Floating texts (enhanced styling for 5-6 digit damage & crits)
     for (const f of state.floatingTexts) {
       ctx.save();
-      ctx.globalAlpha = Math.max(0, Math.min(1, (f.life / f.maxLife) * 1.4));
+      const lifeRatio = Math.max(0, Math.min(1, f.life / (f.maxLife || 0.9)));
+      ctx.globalAlpha = Math.max(0, Math.min(1, lifeRatio * 1.45));
+      const popScale = lifeRatio > 0.82 ? 1 + (lifeRatio - 0.82) * 1.1 : 1;
+      ctx.translate(f.x, f.y);
+      ctx.scale(popScale, popScale);
       ctx.font = `900 ${f.size}px "Microsoft YaHei", sans-serif`;
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
       ctx.miterLimit = 2;
-      ctx.strokeStyle = 'rgba(0,0,0,0.88)';
-      ctx.lineWidth = 3.5;
-      ctx.strokeText(f.text, f.x, f.y);
+      if (f.color === '#fde047' && f.size >= 16) {
+        ctx.shadowColor = 'rgba(250, 204, 21, 0.72)';
+        ctx.shadowBlur = 8;
+      }
+      ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+      ctx.lineWidth = f.size >= 16 ? 4 : 3.5;
+      ctx.strokeText(f.text, 0, 0);
       ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
+      ctx.fillText(f.text, 0, 0);
       ctx.restore();
     }
 

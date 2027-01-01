@@ -297,6 +297,147 @@
       recoil: 6,
       soundType: 'solar',
       price: 56
+    },
+    // --- 20 Map-Exclusive Special Weapons (one per main/side biome) ---
+    rust_shredder: {
+      id: 'rust_shredder', name: '锈蚀裂刃枪', rarity: 'epic', icon: '⚙', typeLabel: '地图专属 · 弹射扇射',
+      biomeExclusive: 'vault', isMapSpecial: true,
+      desc: '【锈蚀避难所专属】齐射 4 枚高穿锯齿铁片，命中墙壁强力弹射 2 次。',
+      damage: 13, fireRate: 2.3, bulletSpeed: 640, spread: 0.28, count: 4, range: 520, bulletSize: 6.5,
+      color: '#fb923c', glow: '#ea580c', behavior: 'ricochet_fan', recoil: 6, soundType: 'shotgun', price: 46
+    },
+    spore_nova_staff: {
+      id: 'spore_nova_staff', name: '荧光孢子法杖', rarity: 'epic', icon: '🍄', typeLabel: '地图专属 · 追踪剧毒',
+      biomeExclusive: 'fungal', isMapSpecial: true,
+      desc: '【孢子菌林专属】发射 3 枚自动追踪剧毒荧光孢子，命中持续腐蚀敌群。',
+      damage: 14, fireRate: 2.4, bulletSpeed: 430, spread: 0.42, count: 3, range: 640, bulletSize: 8,
+      color: '#2dd4bf', glow: '#0f766e', behavior: 'homing', extraPoison: true, recoil: 3, soundType: 'void', price: 48
+    },
+    magma_mortar: {
+      id: 'magma_mortar', name: '熔核爆裂炮', rarity: 'epic', icon: '🌋', typeLabel: '地图专属 · 熔岩轰炸',
+      biomeExclusive: 'foundry', isMapSpecial: true,
+      desc: '【熔核废铁专属】发射超高温熔岩星核，落地引发双倍范围灼烧烈焰爆炸。',
+      damage: 36, fireRate: 1.55, bulletSpeed: 490, spread: 0.05, count: 1, range: 580, bulletSize: 12,
+      color: '#f97316', glow: '#dc2626', behavior: 'solar_meteor', recoil: 8, soundType: 'solar', price: 50
+    },
+    starfall_rail: {
+      id: 'starfall_rail', name: '星骸双轨炮', rarity: 'legendary', icon: '✦', typeLabel: '地图专属 · 双联轨炮',
+      biomeExclusive: 'sanctum', isMapSpecial: true,
+      desc: '【虚空星骸专属】瞬发穿透全房的星骸电磁光束并额外激射 2 枚追踪星弹。',
+      damage: 46, fireRate: 1.3, bulletSpeed: 1280, spread: 0.01, count: 1, range: 860, bulletSize: 11,
+      color: '#c4b5fd', glow: '#7c3aed', behavior: 'rail', bonusHoming: 2, recoil: 9, soundType: 'rail', price: 58
+    },
+    absolute_zero_lance: {
+      id: 'absolute_zero_lance', name: '绝对零度冰枪', rarity: 'legendary', icon: '❄', typeLabel: '地图专属 · 极寒贯穿',
+      biomeExclusive: 'cryo', isMapSpecial: true,
+      desc: '【永冻冰库专属】齐射 3 支贯穿极寒冰矛，命中触发寒霜冰冻与冰爆溅射。',
+      damage: 21, fireRate: 2.1, bulletSpeed: 790, spread: 0.2, count: 3, range: 680, bulletSize: 7.5,
+      color: '#7dd3fc', glow: '#0284c7', behavior: 'pierce_fan', extraFrost: true, recoil: 5, soundType: 'frost', price: 54
+    },
+    neon_prism_rifle: {
+      id: 'neon_prism_rifle', name: '霓虹棱镜步枪', rarity: 'epic', icon: '⚡', typeLabel: '地图专属 · 霓虹折光',
+      biomeExclusive: 'cyber', isMapSpecial: true,
+      desc: '【霓虹赛博专属】双管高速发射可弹射 3 次的霓虹激光弹，越窄的房间越毁灭。',
+      damage: 11, fireRate: 6.4, bulletSpeed: 740, spread: 0.09, count: 2, range: 620, bulletSize: 5.5,
+      color: '#22d3ee', glow: '#ec4899', behavior: 'ricochet_fan', recoil: 3.5, soundType: 'smg', price: 52
+    },
+    crimson_reaper_blade: {
+      id: 'crimson_reaper_blade', name: '猩红收割巨镰', rarity: 'legendary', icon: '🩸', typeLabel: '地图专属 · 双镰回旋',
+      biomeExclusive: 'crimson', isMapSpecial: true,
+      desc: '【猩红巢穴专属】同时掷出 2 柄旋转血镰，往返双段穿透切割并撕裂重甲。',
+      damage: 23, fireRate: 2.2, bulletSpeed: 580, spread: 0.26, count: 2, range: 410, bulletSize: 15,
+      color: '#fb7185', glow: '#be123c', behavior: 'boomerang', recoil: 5, soundType: 'scythe', price: 56
+    },
+    gear_storm_cannon: {
+      id: 'gear_storm_cannon', name: '发条锯轮炮', rarity: 'epic', icon: '⏱', typeLabel: '地图专属 · 锯轮风暴',
+      biomeExclusive: 'clockwork', isMapSpecial: true,
+      desc: '【发条墓穴专属】喷射 2 枚巨型黄铜回旋锯轮，穿透一切障碍并反复绞杀敌群。',
+      damage: 24, fireRate: 2.1, bulletSpeed: 560, spread: 0.2, count: 2, range: 430, bulletSize: 14,
+      color: '#fbbf24', glow: '#b45309', behavior: 'boomerang', recoil: 6, soundType: 'scythe', price: 54
+    },
+    abyssal_trident: {
+      id: 'abyssal_trident', name: '深海三叉戟', rarity: 'epic', icon: '🔱', typeLabel: '地图专属 · 电弧三叉',
+      biomeExclusive: 'sunken', isMapSpecial: true,
+      desc: '【沉没地铁专属】发射 2 颗并行高压深海雷球，沿途持续劈出跳跃电弧。',
+      damage: 17, fireRate: 1.9, bulletSpeed: 340, spread: 0.22, count: 2, range: 640, bulletSize: 13,
+      color: '#22d3ee', glow: '#0e7490', behavior: 'tesla_orb', recoil: 6, soundType: 'tesla', price: 54
+    },
+    isotope_sunburst: {
+      id: 'isotope_sunburst', name: '同位素烈日炮', rarity: 'legendary', icon: '☢', typeLabel: '地图专属 · 核能日冕',
+      biomeExclusive: 'radiant', isMapSpecial: true,
+      desc: '【辐射废都专属】发射 2 枚核能烈日星核，爆炸同时附加剧毒辐射伤害。',
+      damage: 28, fireRate: 1.55, bulletSpeed: 490, spread: 0.18, count: 2, range: 580, bulletSize: 11,
+      color: '#a3e635', glow: '#ca8a04', behavior: 'solar_meteor', extraPoison: true, recoil: 7, soundType: 'solar', price: 58
+    },
+    void_monarch_bow: {
+      id: 'void_monarch_bow', name: '深渊王权战弓', rarity: 'legendary', icon: '🏹', typeLabel: '地图专属 · 五矢齐射',
+      biomeExclusive: 'abyss', isMapSpecial: true,
+      desc: '【深渊王座专属】拉满暗金王权长弓齐射 5 支贯穿追踪箭矢，专克领主与精英。',
+      damage: 18, fireRate: 2.0, bulletSpeed: 800, spread: 0.34, count: 5, range: 700, bulletSize: 6.5,
+      color: '#f59e0b', glow: '#7e22ce', behavior: 'pierce_fan', extraHoming: true, recoil: 5, soundType: 'bow', price: 62
+    },
+    plague_censer_flail: {
+      id: 'plague_censer_flail', name: '灾厄香炉链锤', rarity: 'legendary', icon: '🔔', typeLabel: '地图专属 · 剧毒震波',
+      biomeExclusive: 'cathedral', isMapSpecial: true,
+      desc: '【灾厄圣堂专属】挥舞圣堂链锤轰出 215px 全向剧毒震荡波，瞬间清空周围敌弹。',
+      damage: 44, fireRate: 1.55, bulletSpeed: 420, spread: 0, count: 1, range: 215, bulletSize: 22,
+      color: '#a3e635', glow: '#4d7c0f', behavior: 'gravity_slam', extraPoison: true, recoil: 9, soundType: 'hammer', price: 60
+    },
+    fusion_gattling: {
+      id: 'fusion_gattling', name: '地核聚变机炮', rarity: 'legendary', icon: '⚛', typeLabel: '地图专属 · 等离子风暴',
+      biomeExclusive: 'core', isMapSpecial: true,
+      desc: '【灭世地核专属】双管超高速聚变旋转机炮，倾泻穿甲金色等离子风暴！',
+      damage: 9.5, fireRate: 11.5, bulletSpeed: 740, spread: 0.14, count: 2, range: 600, bulletSize: 5.5,
+      color: '#facc15', glow: '#ea580c', behavior: 'twin_smg', recoil: 3, soundType: 'minigun', price: 64
+    },
+    seraph_feather_harp: {
+      id: 'seraph_feather_harp', name: '炽天星羽琴', rarity: 'legendary', icon: '🪶', typeLabel: '地图专属 · 星羽追猎',
+      biomeExclusive: 'astral', isMapSpecial: true,
+      desc: '【碎星走廊专属】拨弦齐射 4 枚高速追踪炽天光羽，自动锁定并穿透敌阵。',
+      damage: 17, fireRate: 2.8, bulletSpeed: 520, spread: 0.45, count: 4, range: 740, bulletSize: 7.5,
+      color: '#818cf8', glow: '#4f46e5', behavior: 'homing', recoil: 2.5, soundType: 'void', price: 66
+    },
+    paradox_mirror_gun: {
+      id: 'paradox_mirror_gun', name: '悖论折镜枪', rarity: 'legendary', icon: '◈', typeLabel: '地图专属 · 镜面折射',
+      biomeExclusive: 'mirror', isMapSpecial: true,
+      desc: '【镜渊回廊专属】射出 3 枚可 3 次反弹的高能紫晶光弹，在密闭空间制造毁灭光网。',
+      damage: 19, fireRate: 2.6, bulletSpeed: 720, spread: 0.24, count: 3, range: 720, bulletSize: 7,
+      color: '#e879f9', glow: '#9333ea', behavior: 'ricochet_fan', recoil: 4.5, soundType: 'rail', price: 68
+    },
+    genesis_annihilator: {
+      id: 'genesis_annihilator', name: '创世奇点炮', rarity: 'legendary', icon: '✴', typeLabel: '地图专属 · 奇点终焉',
+      biomeExclusive: 'singularity', isMapSpecial: true,
+      desc: '【零点奇点专属】贯穿全房的金色创世射线，并同步释放 3 枚追踪奇点星核！',
+      damage: 58, fireRate: 1.45, bulletSpeed: 1320, spread: 0.01, count: 1, range: 920, bulletSize: 13,
+      color: '#fde047', glow: '#f43f5e', behavior: 'rail', bonusHoming: 3, recoil: 9, soundType: 'rail', price: 78
+    },
+    midas_revolver: {
+      id: 'midas_revolver', name: '鎏金左轮', rarity: 'legendary', icon: '🔫', typeLabel: '支线专属 · 黄金穿甲',
+      biomeExclusive: 'side_ashen_market', isMapSpecial: true,
+      desc: '【灰烬黑市专属】超高单发穿透黄金左轮，天生附带弹射与高额爆发伤害。',
+      damage: 34, fireRate: 3.1, bulletSpeed: 840, spread: 0.03, count: 2, range: 680, bulletSize: 7.5,
+      color: '#fbbf24', glow: '#d97706', behavior: 'ricochet_fan', recoil: 6, soundType: 'pistol', price: 58
+    },
+    chrono_lance: {
+      id: 'chrono_lance', name: '时序光矛', rarity: 'legendary', icon: '💠', typeLabel: '支线专属 · 时滞射线',
+      biomeExclusive: 'side_clock_vault', isMapSpecial: true,
+      desc: '【悖论金库专属】高速射出贯穿全房的翡翠时序光束，命中冰缓目标并触发双追踪刃。',
+      damage: 48, fireRate: 1.4, bulletSpeed: 1300, spread: 0.01, count: 1, range: 880, bulletSize: 11,
+      color: '#2dd4bf', glow: '#0d9488', behavior: 'rail', bonusHoming: 2, extraFrost: true, recoil: 7, soundType: 'rail', price: 62
+    },
+    bloodmoon_greatsword: {
+      id: 'bloodmoon_greatsword', name: '血月断刃', rarity: 'legendary', icon: '🗡', typeLabel: '支线专属 · 巨幅血斩',
+      biomeExclusive: 'side_crimson_arena', isMapSpecial: true,
+      desc: '【猩红角斗专属】劈出 210px 巨幅血月剑气，摧毁一切来袭弹幕并撕裂重甲。',
+      damage: 48, fireRate: 2.35, bulletSpeed: 500, spread: 0.05, count: 1, range: 210, bulletSize: 24,
+      color: '#f43f5e', glow: '#9f1239', behavior: 'melee_wave', recoil: 4, soundType: 'melee', price: 64
+    },
+    eclipse_annihilator: {
+      id: 'eclipse_annihilator', name: '日蚀湮灭炮', rarity: 'legendary', icon: '🌘', typeLabel: '支线专属 · 黑日陨星',
+      biomeExclusive: 'side_eclipse_spire', isMapSpecial: true,
+      desc: '【日蚀尖塔专属】齐射 2 枚黑日陨星炮弹，命中引发双重大范围日冕核爆！',
+      damage: 38, fireRate: 1.6, bulletSpeed: 520, spread: 0.16, count: 2, range: 640, bulletSize: 13,
+      color: '#f59e0b', glow: '#7c3aed', behavior: 'solar_meteor', recoil: 8, soundType: 'solar', price: 72
     }
   };
 

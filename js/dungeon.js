@@ -224,9 +224,18 @@
     return weightedPick(weighted);
   }
 
-  function pickWeaponId(ownedWeaponIds, allowLegendary) {
-    const all = Object.values(XLY.WEAPONS).filter((w) => allowLegendary || w.rarity !== 'legendary');
+  function pickWeaponId(ownedWeaponIds, allowLegendary, biomeId) {
+    const all = Object.values(XLY.WEAPONS).filter((w) => {
+      if (!allowLegendary && w.rarity === 'legendary' && !w.biomeExclusive) return false;
+      if (w.biomeExclusive && biomeId && w.biomeExclusive !== biomeId) return false;
+      if (w.biomeExclusive && !biomeId) return false;
+      return true;
+    });
     const ownedSet = new Set(ownedWeaponIds || []);
+    const biome = biomeId && XLY.BIOMES ? XLY.BIOMES[biomeId] : null;
+    if (biome && biome.specialWeapon && XLY.WEAPONS[biome.specialWeapon] && !ownedSet.has(biome.specialWeapon) && Math.random() < 0.45) {
+      return biome.specialWeapon;
+    }
     let candidates = all.filter((w) => !ownedSet.has(w.id));
     if (candidates.length === 0) candidates = all;
     return pick(candidates).id;
@@ -828,7 +837,10 @@
       tRoom.hasExit = true;
       const r1 = pickRelicId(['rare', 'epic', 'legendary'], ownedRelics, fortuneRank + 1);
       const r2 = pickRelicId(['rare', 'epic'], ownedRelics.concat([r1]), fortuneRank + 1);
-      const w1 = pickWeaponId(ownedWeapons, depth >= 1);
+      const ownedWepSet = new Set(ownedWeapons || []);
+      const w1 = (biome.specialWeapon && XLY.WEAPONS[biome.specialWeapon] && !ownedWepSet.has(biome.specialWeapon))
+        ? biome.specialWeapon
+        : pickWeaponId(ownedWeapons, depth >= 1, biomeId);
       tRoom.pedestals.push({
         id: 'tr_r1',
         kind: 'relic',

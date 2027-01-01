@@ -82,6 +82,7 @@
         </div>
         <div class="hub-bar-btns collapsed">
           <button id="btn-hub-upgrade" class="mini-toggle-btn" type="button">强化</button>
+          <button id="btn-hub-character" class="mini-toggle-btn" type="button">角色</button>
           <button id="btn-hub-skills" class="mini-toggle-btn" type="button">技能/成就</button>
           <button id="btn-hub-stash" class="mini-toggle-btn" type="button">仓库</button>
           <button id="btn-hub-codex" class="mini-toggle-btn" type="button">图鉴</button>
@@ -245,14 +246,15 @@
         <div class="title-emblem">APOCALYPSE ROGUELIKE</div>
         <h1 class="title-main">末世地牢</h1>
         <div class="title-feature-pills">
-          <span class="tf-pill">16 章节 · 4 幕地牢</span>
-          <span class="tf-pill">7 层分支路线</span>
-          <span class="tf-pill">自定义按键布局</span>
+          <span class="tf-pill">16 主线 · 4 支线</span>
+          <span class="tf-pill">5 大角色 · 专属技能组</span>
+          <span class="tf-pill">20 张图专属武器</span>
         </div>
         <div class="hero-name-bar">
           <span class="hero-name-label">代号</span>
           <input id="input-hero-name" type="text" maxlength="12" placeholder="输入代号…" />
           <button id="btn-random-name" class="mini-toggle-btn" type="button" title="随机代号">随机</button>
+          <button id="btn-title-character" class="mini-toggle-btn char-pick-btn" type="button" title="切换出战角色与专属技能组">🔫 荒原游侠</button>
           <button id="btn-title-profile" class="mini-toggle-btn" type="button" title="切换存档与制作者兑换码">存档 1</button>
         </div>
         <div class="diff-selector" id="title-diff-group">
@@ -339,7 +341,7 @@
       <div class="panel-shell chapters-shell">
         <div class="panel-header">
           <div>
-            <h2>章节选择 · 十六座地下城</h2>
+            <h2>章节选择 · 十六主线 & 四大支线</h2>
             <div id="worldmap-keys-summary" class="worldmap-keys-summary"></div>
           </div>
           <div class="worldmap-top-actions">
@@ -356,6 +358,7 @@
               <button id="btn-heat-plus" class="mini-toggle-btn" type="button">+</button>
             </div>
             <button id="btn-daily-run" class="mini-toggle-btn daily-btn" type="button">📅 每日裂隙</button>
+            <button id="btn-worldmap-character" class="mini-toggle-btn char-pick-btn" type="button">🔫 荒原游侠</button>
             <button id="btn-worldmap-loadout" class="mini-toggle-btn" type="button">技能/仓库</button>
           </div>
         </div>
@@ -638,6 +641,24 @@
         </div>
         <div class="panel-footer">
           <button id="btn-controls-close" class="btn-primary" type="button">返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Character Selection Modal -->
+    <div id="screen-characters" class="screen">
+      <div class="panel-shell char-shell">
+        <div class="panel-header">
+          <div>
+            <h2>角色切换 · 专属技能组</h2>
+            <p class="panel-desc">5 位风格迥异的末世行者，切换角色将立即装配其专属主动技、秘技、被动与初始双武器。</p>
+          </div>
+          <div id="char-active-badge" class="rank-badge">当前：🔫 荒原游侠</div>
+        </div>
+        <div id="character-grid" class="character-grid"></div>
+        <div id="character-msg" class="profile-msg"></div>
+        <div class="panel-footer">
+          <button id="btn-characters-close" class="btn-primary" type="button">确认返回</button>
         </div>
       </div>
     </div>

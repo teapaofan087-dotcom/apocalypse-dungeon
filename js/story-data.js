@@ -81,7 +81,11 @@
     helios_colossus: { id: 'helios_colossus', name: '烈阳辐射巨像', role: '第十章领主 · 废都核能中枢', badge: '阳', color: '#a3e635', pitch: 170 },
     astral_seraph: { id: 'astral_seraph', name: '碎星炽天使', role: '第十四章领主 · 高维星骸卫士', badge: '星', color: '#818cf8', pitch: 270 },
     paradox_reflection: { id: 'paradox_reflection', name: '镜渊悖论影王', role: '第十五章领主 · 晶镜幻影之主', badge: '镜', color: '#e879f9', pitch: 245 },
-    architect_of_ash: { id: 'architect_of_ash', name: '灰烬奇点构筑者', role: '真终局领主 · 零点奇点意志', badge: '奇', color: '#fde047', pitch: 140 }
+    architect_of_ash: { id: 'architect_of_ash', name: '灰烬奇点构筑者', role: '真终局领主 · 零点奇点意志', badge: '奇', color: '#fde047', pitch: 140 },
+    gilded_broker: { id: 'gilded_broker', name: '黄金掮客', role: '支线一首领 · 黑市主理人', badge: '金', color: '#fbbf24', pitch: 260 },
+    aegis_warden: { id: 'aegis_warden', name: '金库终极守卫', role: '支线二首领 · 悖论守御核', badge: '守', color: '#2dd4bf', pitch: 185 },
+    crimson_emperor: { id: 'crimson_emperor', name: '猩红角斗皇', role: '支线三首领 · 血渊冠军', badge: '皇', color: '#f43f5e', pitch: 165 },
+    eclipse_harbinger: { id: 'eclipse_harbinger', name: '日蚀先驱', role: '支线四首领 · 黑日使徒', badge: '蚀', color: '#f59e0b', pitch: 175 }
   };
 
   const MAIN_QUESTS = [
@@ -693,6 +697,97 @@
         { speaker: 'lin', text: '不再有灾厄的钟声，只有风和晨光……谢谢你，{hero}。' },
         { speaker: 'jin', text: '最高远征勋章已归你所有。向你致敬，新纪元的开拓者！' },
         { speaker: 'hero', text: '这束火种属于每一个熬过黑夜的人。——新纪元，开始了。' }
+      ]
+    },
+
+    // --- 4 Side Chapter Story Scenes ---
+    ch_side_ashen_market_intro: {
+      id: 'ch_side_ashen_market_intro',
+      title: '支线一 · 灰烬黑市暗巷',
+      lines: [
+        { speaker: 'ya', text: '我沿着废空堡垒的排风管道摸到一处地下黑市！里面藏着传说中的专属武装【鎏金左轮】，{hero}，值不值得闯一趟？' },
+        { speaker: 'ling', text: '看见发光的「走私军火箱」直接打爆它，不但能清空敌弹还会爆出成堆赏金！' }
+      ]
+    },
+    boss_side_ashen_market_pre: {
+      id: 'boss_side_ashen_market_pre',
+      title: '支线首领 · 黄金掮客',
+      lines: [
+        { speaker: 'gilded_broker', text: '不买门票就闯进我的账房？{hero}，你的悬赏金刚好够填平本季度的赤字！' },
+        { speaker: 'hero', text: '账本和军火，今天我全收下了。' }
+      ]
+    },
+    ch_side_ashen_market_clear: {
+      id: 'ch_side_ashen_market_clear',
+      title: '支线一通关 · 黑市掌控',
+      lines: [
+        { speaker: 'ling', text: '漂亮！把【鎏金左轮】带回避难所仓库吧，以后出征可以直接装备！' }
+      ]
+    },
+    ch_side_clock_vault_intro: {
+      id: 'ch_side_clock_vault_intro',
+      title: '支线二 · 悖论金库秘室',
+      lines: [
+        { speaker: 'mo', text: '观测密钥意外解码了一扇旧纪元中央金库的大门——里面封存着专属兵器【时序光矛】！' },
+        { speaker: 'jin', text: '小心里面的折射棱镜，触发「时空折射仪」可以反过来把敌群全部减速！' }
+      ]
+    },
+    boss_side_clock_vault_pre: {
+      id: 'boss_side_clock_vault_pre',
+      title: '支线首领 · 金库终极守卫',
+      lines: [
+        { speaker: 'aegis_warden', text: '警告：未经授权的熵契生命体。启动最高级别时序棱镜清除协议。' }
+      ]
+    },
+    ch_side_clock_vault_clear: {
+      id: 'ch_side_clock_vault_clear',
+      title: '支线二通关 · 金库解封',
+      lines: [
+        { speaker: 'mo', text: '悖论金库的珍稀数据与【时序光矛】全都到手了，太棒了 {hero}！' }
+      ]
+    },
+    ch_side_crimson_arena_intro: {
+      id: 'ch_side_crimson_arena_intro',
+      title: '支线三 · 猩红角斗血渊',
+      lines: [
+        { speaker: 'jin', text: '猩红隔离封门背后藏着一座地下角斗场，连胜狂潮就能挑战「猩红角斗皇」并夺取【血月断刃】！' },
+        { speaker: 'laotie', text: '点燃场上的「血誓火盆」能炸退敌群还能回护盾，打得越猛越爽！' }
+      ]
+    },
+    boss_side_crimson_arena_pre: {
+      id: 'boss_side_crimson_arena_pre',
+      title: '支线首领 · 猩红角斗皇',
+      lines: [
+        { speaker: 'crimson_emperor', text: '哈哈哈哈！终于来了个像样的挑战者！{hero}，让这座血渊见证谁才是真正的冠军！' }
+      ]
+    },
+    ch_side_crimson_arena_clear: {
+      id: 'ch_side_crimson_arena_clear',
+      title: '支线三通关 · 血渊冠军',
+      lines: [
+        { speaker: 'laotie', text: '连猩红角斗皇都被你砍翻了！这把【血月断刃】配你正好！' }
+      ]
+    },
+    ch_side_eclipse_spire_intro: {
+      id: 'ch_side_eclipse_spire_intro',
+      title: '支线四 · 日蚀尖塔禁域',
+      lines: [
+        { speaker: 'lin', text: '黑曜王座之外还矗立着一座被抹去记录的「日蚀尖塔」……黑日之下沉睡着最强支线兵器【日蚀湮灭炮】。' },
+        { speaker: 'mo', text: '这是整座地牢除零点奇点外最凶险的秘境，千万善用「日蚀方尖碑」清弹，保重 {hero}！' }
+      ]
+    },
+    boss_side_eclipse_spire_pre: {
+      id: 'boss_side_eclipse_spire_pre',
+      title: '支线巅峰 · 日蚀先驱',
+      lines: [
+        { speaker: 'eclipse_harbinger', text: '凡人竟敢直视黑日日冕？便让你在永恒日蚀的辉光中化作尘埃吧！' }
+      ]
+    },
+    ch_side_eclipse_spire_clear: {
+      id: 'ch_side_eclipse_spire_clear',
+      title: '支线四通关 · 黑日陨落',
+      lines: [
+        { speaker: 'lin', text: '黑日消散了……{hero}，你连这片禁忌尖塔都彻底征服了！' }
       ]
     }
   };

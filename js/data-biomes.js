@@ -10,11 +10,18 @@
     'core', 'astral', 'mirror', 'singularity'
   ];
 
+  const SIDE_BIOME_ORDER = [
+    'side_ashen_market', 'side_clock_vault', 'side_crimson_arena', 'side_eclipse_spire'
+  ];
+
+  const ALL_BIOME_ORDER = BIOME_ORDER.concat(SIDE_BIOME_ORDER);
+
   const CHAPTER_ACTS = [
     { id: 1, title: '第一幕', sub: '废土深层', range: '第 1–4 章', biomeIds: ['vault', 'fungal', 'foundry', 'sanctum'] },
     { id: 2, title: '第二幕', sub: '异变禁区', range: '第 5–8 章', biomeIds: ['cryo', 'cyber', 'crimson', 'clockwork'] },
     { id: 3, title: '第三幕', sub: '失落灾层', range: '第 9–12 章', biomeIds: ['sunken', 'radiant', 'abyss', 'cathedral'] },
-    { id: 4, title: '第四幕', sub: '高维终焉', range: '第 13–16 章', biomeIds: ['core', 'astral', 'mirror', 'singularity'] }
+    { id: 4, title: '第四幕', sub: '高维终焉', range: '第 13–16 章', biomeIds: ['core', 'astral', 'mirror', 'singularity'] },
+    { id: 'side', title: '支线篇', sub: '秘境番外', range: '4 大支线', isSide: true, biomeIds: SIDE_BIOME_ORDER }
   ];
 
   const BIOMES = {
@@ -36,6 +43,7 @@
         desc: '引爆 165px 灼热蒸汽波，震退并灼伤周围敌群，清空范围内敌方弹幕。'
       },
       bossId: 'ironjaw_butcher',
+      specialWeapon: 'rust_shredder',
       ambientType: 'dust',
       hazardTile: 'TOXIC',
       bannerGrad: 'linear-gradient(120deg, #3b2618 0%, #5c3a21 48%, #252c22 100%)',
@@ -74,6 +82,7 @@
         desc: '爆开 160px 荧光毒雾令敌群持续中毒，并为勇者恢复半颗红心（满血转护盾）。'
       },
       bossId: 'mycelium_sovereign',
+      specialWeapon: 'spore_nova_staff',
       ambientType: 'spores',
       hazardTile: 'TOXIC',
       bannerGrad: 'linear-gradient(120deg, #0d2b2b 0%, #164e44 50%, #2b183d 100%)',
@@ -112,6 +121,7 @@
         desc: '排干本房全部熔岩与地刺，并沿横向喷射双道高热烈焰横扫敌阵。'
       },
       bossId: 'furnace_colossus',
+      specialWeapon: 'magma_mortar',
       ambientType: 'embers',
       hazardTile: 'LAVA',
       bannerGrad: 'linear-gradient(120deg, #3b0d0d 0%, #7c2d12 50%, #1f1410 100%)',
@@ -150,6 +160,7 @@
         desc: '成对出现；瞬间闪现至配对信标处，获得短暂无敌并释放虚空震波（2秒冷却）。'
       },
       bossId: 'zero_observer',
+      specialWeapon: 'starfall_rail',
       ambientType: 'stars',
       hazardTile: 'PIT',
       bannerGrad: 'linear-gradient(120deg, #120d2e 0%, #2e1065 52%, #0c1f3a 100%)',
@@ -188,6 +199,7 @@
         desc: '爆裂释放 185px 极寒冲击，造成碎冰伤害并冻结范围内敌群 3.5 秒。'
       },
       bossId: 'zero_frost_tyrant',
+      specialWeapon: 'absolute_zero_lance',
       ambientType: 'snow',
       hazardTile: 'SPIKE',
       bannerGrad: 'linear-gradient(120deg, #082f49 0%, #0e7490 52%, #1e293b 100%)',
@@ -226,6 +238,7 @@
         desc: '释放全屏电磁脉冲，清除全场敌方弹幕、破除护盾并链式电击敌群。'
       },
       bossId: 'omega_overmind',
+      specialWeapon: 'neon_prism_rifle',
       ambientType: 'sparks',
       hazardTile: 'PIT',
       bannerGrad: 'linear-gradient(120deg, #0f172a 0%, #831843 50%, #164e63 100%)',
@@ -264,6 +277,7 @@
         desc: '受伤时回复 1 颗完整红心；满血时汲取血能获得 +35 熵能与半心蓝盾。'
       },
       bossId: 'scarlet_progenitor',
+      specialWeapon: 'crimson_reaper_blade',
       ambientType: 'blood',
       hazardTile: 'TOXIC',
       bannerGrad: 'linear-gradient(120deg, #2a060e 0%, #7f1d1d 52%, #1c0512 100%)',
@@ -302,6 +316,7 @@
         desc: '减速敌群 2.5 秒、清除周边敌弹并释放青铜震波。'
       },
       bossId: 'chronos_automaton',
+      specialWeapon: 'gear_storm_cannon',
       ambientType: 'sparks',
       hazardTile: 'SPIKE',
       bannerGrad: 'linear-gradient(120deg, #271a0c 0%, #78350f 52%, #1c1917 100%)',
@@ -340,6 +355,7 @@
         desc: '掀起全房潮汐击退敌群、冲散弹幕并附加高压电击。'
       },
       bossId: 'leviathan_dredger',
+      specialWeapon: 'abyssal_trident',
       ambientType: 'spores',
       hazardTile: 'TOXIC',
       bannerGrad: 'linear-gradient(120deg, #061820 0%, #0e7490 52%, #0f172a 100%)',
@@ -378,6 +394,7 @@
         desc: '向四周折射 6 道弹射辐射光束并施加持续核毒。'
       },
       bossId: 'helios_colossus',
+      specialWeapon: 'isotope_sunburst',
       ambientType: 'embers',
       hazardTile: 'LAVA',
       bannerGrad: 'linear-gradient(120deg, #1e1908 0%, #854d0e 50%, #365314 100%)',
@@ -416,6 +433,7 @@
         desc: '点燃圣焰射出 4 枚追踪金焰弹，并使本局伤害永久提升 +10%。'
       },
       bossId: 'abyss_sovereign',
+      specialWeapon: 'void_monarch_bow',
       ambientType: 'void_ash',
       hazardTile: 'PIT',
       bannerGrad: 'linear-gradient(120deg, #09030f 0%, #3b0764 52%, #7f1d1d 100%)',
@@ -454,6 +472,7 @@
         desc: '敲响全房圣咏波，清除敌方弹幕、震退并迟缓敌群，赐予半心蓝盾。'
       },
       bossId: 'plague_archon',
+      specialWeapon: 'plague_censer_flail',
       ambientType: 'spores',
       hazardTile: 'TOXIC',
       bannerGrad: 'linear-gradient(120deg, #1f1014 0%, #581c3a 52%, #1c1917 100%)',
@@ -492,6 +511,7 @@
         desc: '立即充能 +45 熵能，并锁定房内最高血量目标射出双道聚变射线。'
       },
       bossId: 'doomsday_titan',
+      specialWeapon: 'fusion_gattling',
       ambientType: 'sparks',
       hazardTile: 'LAVA',
       bannerGrad: 'linear-gradient(120deg, #18181b 0%, #b45309 48%, #991b1b 100%)',
@@ -530,6 +550,7 @@
         desc: '将周边敌人牵引聚拢，随即召唤 3 发陨星轰炸。'
       },
       bossId: 'astral_seraph',
+      specialWeapon: 'seraph_feather_harp',
       ambientType: 'stars',
       hazardTile: 'PIT',
       bannerGrad: 'linear-gradient(120deg, #0b0d29 0%, #3730a3 52%, #0c4a6e 100%)',
@@ -568,6 +589,7 @@
         desc: '赋予 1 颗护盾心，并齐射 8 道追踪晶刃弹幕。'
       },
       bossId: 'paradox_reflection',
+      specialWeapon: 'paradox_mirror_gun',
       ambientType: 'sparks',
       hazardTile: 'PIT',
       bannerGrad: 'linear-gradient(120deg, #1b0a24 0%, #86198f 52%, #334155 100%)',
@@ -606,6 +628,7 @@
         desc: '清空全场敌弹、释放现实震波，回复 +1 护盾与 +50 熵能！'
       },
       bossId: 'architect_of_ash',
+      specialWeapon: 'genesis_annihilator',
       ambientType: 'void_ash',
       hazardTile: 'PIT',
       bannerGrad: 'linear-gradient(120deg, #09060e 0%, #881337 46%, #b45309 100%)',
@@ -625,6 +648,166 @@
       },
       enemyPool: ['entropy_harbinger', 'void_seraphim', 'iron_juggernaut', 'cyber_executioner'],
       elitePool: ['entropy_harbinger', 'void_seraphim']
+    },
+    side_ashen_market: {
+      id: 'side_ashen_market',
+      index: 'S1',
+      act: 'side',
+      isSide: true,
+      name: '灰烬黑市暗巷',
+      chapterLabel: '支线一',
+      english: 'ASHEN BAZAAR',
+      desc: '潜藏于防空洞深层的法外地下交易黑市，走私者与雇佣机甲把守着成箱违禁军火与黄金秘宝。',
+      mechanic: '走私军火箱 · 金币弹雨 · 高回报赏金房',
+      interactProp: {
+        type: 'smuggler_crate',
+        name: '走私军火箱',
+        icon: '📦',
+        trigger: '射击 / [E]',
+        color: '#fbbf24',
+        desc: '引爆违禁火药清扫敌弹并爆出赏金金币，同时向周围发射 8 枚金色破片弹。'
+      },
+      bossId: 'gilded_broker',
+      specialWeapon: 'midas_revolver',
+      ambientType: 'embers',
+      hazardTile: 'SPIKE',
+      bannerGrad: 'linear-gradient(120deg, #3b1d0a 0%, #78350f 48%, #3b0764 100%)',
+      palette: {
+        bg: '#110a07',
+        floorA: '#2a1f1a',
+        floorB: '#241a16',
+        floorAccent: '#3d2d23',
+        wallTop: '#1a120e',
+        wallFace: '#452c1b',
+        wallTrim: '#fbbf24',
+        torchColor: '#fbbf24',
+        fogColor: 'rgba(28, 16, 8, 0.26)',
+        particleColor: 'rgba(251, 191, 36, 0.65)',
+        hazardA: '#451a03',
+        hazardB: '#f59e0b'
+      },
+      enemyPool: ['raider_gunner', 'scrap_drone', 'clockwork_saw', 'rust_hound'],
+      elitePool: ['raider_gunner', 'clockwork_saw']
+    },
+    side_clock_vault: {
+      id: 'side_clock_vault',
+      index: 'S2',
+      act: 'side',
+      isSide: true,
+      name: '悖论金库秘室',
+      chapterLabel: '支线二',
+      english: 'PARADOX VAULT',
+      desc: '被时间锁封存的旧纪元中央金库，精密棱镜激光与全自动翡翠守卫令闯入者寸步难行。',
+      mechanic: '时空折射仪 · 棱镜折弹 · 秘藏金库武装',
+      interactProp: {
+        type: 'vault_prism',
+        name: '时空折射仪',
+        icon: '💠',
+        trigger: '射击 / [E]',
+        color: '#2dd4bf',
+        desc: '激发时滞冲击波令全房敌人冰缓减速，并向周围放射 6 道穿透棱镜光束。'
+      },
+      bossId: 'aegis_warden',
+      specialWeapon: 'chrono_lance',
+      ambientType: 'void_ash',
+      hazardTile: 'PIT',
+      bannerGrad: 'linear-gradient(120deg, #042f2e 0%, #115e59 46%, #713f12 100%)',
+      palette: {
+        bg: '#061212',
+        floorA: '#132726',
+        floorB: '#0f201f',
+        floorAccent: '#1f3e3b',
+        wallTop: '#0b1919',
+        wallFace: '#1e3a38',
+        wallTrim: '#2dd4bf',
+        torchColor: '#fbbf24',
+        fogColor: 'rgba(6, 26, 26, 0.28)',
+        particleColor: 'rgba(45, 212, 191, 0.65)',
+        hazardA: '#041214',
+        hazardB: '#2dd4bf'
+      },
+      enemyPool: ['clockwork_saw', 'mirror_weaver', 'cyber_executioner', 'void_acolyte'],
+      elitePool: ['mirror_weaver', 'cyber_executioner']
+    },
+    side_crimson_arena: {
+      id: 'side_crimson_arena',
+      index: 'S3',
+      act: 'side',
+      isSide: true,
+      name: '猩红角斗血渊',
+      chapterLabel: '支线三',
+      english: 'CRIMSON COLOSSEUM',
+      desc: '地底深处专为末世强者修建的血肉角斗场，唯有连战狂潮与血渊角斗皇方能赢下终极荣耀。',
+      mechanic: '血誓火盆 · 高密度狂潮 · 角斗重赏',
+      interactProp: {
+        type: 'blood_brazier',
+        name: '血誓火盆',
+        icon: '🔥',
+        trigger: '射击 / [E]',
+        color: '#f43f5e',
+        desc: '引燃血焰震波重创 190px 内敌群，赋予 1 颗蓝色护盾心并回复 +25 熵能！'
+      },
+      bossId: 'crimson_emperor',
+      specialWeapon: 'bloodmoon_greatsword',
+      ambientType: 'embers',
+      hazardTile: 'LAVA',
+      bannerGrad: 'linear-gradient(120deg, #450a0a 0%, #881337 50%, #1c0a12 100%)',
+      palette: {
+        bg: '#130508',
+        floorA: '#2b1318',
+        floorB: '#230f13',
+        floorAccent: '#421c24',
+        wallTop: '#1a0a0e',
+        wallFace: '#4c1824',
+        wallTrim: '#f43f5e',
+        torchColor: '#fb7185',
+        fogColor: 'rgba(32, 6, 12, 0.30)',
+        particleColor: 'rgba(251, 113, 133, 0.72)',
+        hazardA: '#7f1d1d',
+        hazardB: '#fb7185'
+      },
+      enemyPool: ['crimson_butcher', 'iron_juggernaut', 'abyss_knight', 'shard_assassin'],
+      elitePool: ['crimson_butcher', 'abyss_knight']
+    },
+    side_eclipse_spire: {
+      id: 'side_eclipse_spire',
+      index: 'S4',
+      act: 'side',
+      isSide: true,
+      name: '日蚀尖塔禁域',
+      chapterLabel: '支线四',
+      english: 'ECLIPSE SPIRE',
+      desc: '矗立于黑曜裂隙之巅的禁忌日蚀观测塔，黑日日冕灼烧着时空边界，蕴藏着最强日蚀神兵。',
+      mechanic: '日蚀方尖碑 · 黑日射线 · 巅峰挑战',
+      interactProp: {
+        type: 'eclipse_obelisk',
+        name: '日蚀方尖碑',
+        icon: '🌘',
+        trigger: '射击 / [E]',
+        color: '#f59e0b',
+        desc: '释放全房日蚀冲击波清空弹幕并震伤全场敌军，同时灌注 +40 熵能！'
+      },
+      bossId: 'eclipse_harbinger',
+      specialWeapon: 'eclipse_annihilator',
+      ambientType: 'void_ash',
+      hazardTile: 'PIT',
+      bannerGrad: 'linear-gradient(120deg, #090512 0%, #581c87 42%, #b45309 100%)',
+      palette: {
+        bg: '#06030c',
+        floorA: '#1c1428',
+        floorB: '#160f20',
+        floorAccent: '#2f2142',
+        wallTop: '#0e0917',
+        wallFace: '#311c42',
+        wallTrim: '#f59e0b',
+        torchColor: '#f59e0b',
+        fogColor: 'rgba(14, 6, 24, 0.32)',
+        particleColor: 'rgba(245, 158, 11, 0.75)',
+        hazardA: '#040108',
+        hazardB: '#f59e0b'
+      },
+      enemyPool: ['void_seraphim', 'entropy_harbinger', 'abyss_knight', 'mirror_weaver'],
+      elitePool: ['void_seraphim', 'entropy_harbinger']
     }
   };
 
@@ -713,6 +896,8 @@
   };
 
   XLY.BIOME_ORDER = BIOME_ORDER;
+  XLY.SIDE_BIOME_ORDER = SIDE_BIOME_ORDER;
+  XLY.ALL_BIOME_ORDER = ALL_BIOME_ORDER;
   XLY.CHAPTER_ACTS = CHAPTER_ACTS;
   XLY.BIOMES = BIOMES;
   XLY.MUTATORS = MUTATORS;

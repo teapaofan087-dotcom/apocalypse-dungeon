@@ -576,25 +576,32 @@
   }
 
   function drawPlayer(ctx, player, time) {
+    const cid = player.characterId || (XLY.Save && XLY.Save.getCharacterId ? XLY.Save.getCharacterId() : 'vanguard');
+    const cDef = (XLY.CHARACTERS && XLY.CHARACTERS[cid]) || null;
+    const accentCol = (cDef && cDef.color) || '#38bdf8';
+    const scarfCol = (cDef && cDef.scarfColor) || '#e11d48';
+    const coatCol = (cDef && cDef.coatColor) || '#1e293b';
+    const eyeCol = (cDef && cDef.eyeColor) || '#38bdf8';
+
     // Dodge afterimages
     if (player.afterimages) {
       for (const ai of player.afterimages) {
         ctx.save();
         ctx.globalAlpha = Math.max(0, ai.life * 0.45);
-        ctx.fillStyle = player.overdriveTimer > 0 ? '#fbbf24' : '#38bdf8';
+        ctx.fillStyle = player.overdriveTimer > 0 ? '#fbbf24' : accentCol;
         ctx.beginPath(); ctx.arc(ai.x, ai.y - 4, 15, 0, Math.PI * 2); ctx.fill();
         ctx.restore();
       }
     }
 
-    // Dynamic 5-node trailing crimson scarf
+    // Dynamic 5-node trailing scarf / cloak tail
     if (player.scarf && player.scarf.length > 1) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       for (let i = 0; i < player.scarf.length - 1; i++) {
-        ctx.strokeStyle = player.overdriveTimer > 0 ? '#fbbf24' : '#e11d48';
-        ctx.lineWidth = Math.max(3, 10 - i * 1.6);
+        ctx.strokeStyle = player.overdriveTimer > 0 ? '#fbbf24' : scarfCol;
+        ctx.lineWidth = Math.max(3, (cid === 'juggernaut' ? 12 : 10) - i * 1.6);
         ctx.beginPath();
         ctx.moveTo(player.scarf[i].x, player.scarf[i].y - 10);
         ctx.lineTo(player.scarf[i + 1].x, player.scarf[i + 1].y - 10);
@@ -605,7 +612,7 @@
 
     const px = player.x;
     const py = player.y;
-    const isMoving = Math.hypot(player.vx, player.vy) > 15;
+    const isMoving = Math.hypot(player.vx || 0, player.vy || 0) > 15;
     const bob = isMoving ? Math.sin(time * 16) * 2.5 : Math.sin(time * 3.2) * 1.1;
 
     ctx.save();
@@ -621,9 +628,42 @@
       ctx.restore();
     }
 
+    // Character-specific back ornaments
+    if (cid === 'technomancer') {
+      ctx.save();
+      ctx.translate(0, -18 + bob);
+      ctx.rotate(time * 1.6);
+      ctx.strokeStyle = '#e879f9';
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.85;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let i = 0; i < 4; i++) {
+        const a = (Math.PI / 2) * i;
+        ctx.fillStyle = '#c084fc';
+        ctx.beginPath(); ctx.arc(Math.cos(a) * 17, Math.sin(a) * 17, 2.6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    } else if (cid === 'blade_saint') {
+      // Twin floating energy blades behind shoulders
+      [-1, 1].forEach((side) => {
+        ctx.save();
+        ctx.translate(side * 16, -12 + bob + Math.sin(time * 5 + side) * 2.5);
+        ctx.rotate(side * 0.45);
+        ctx.fillStyle = '#22d3ee';
+        ctx.beginPath();
+        ctx.moveTo(0, -14); ctx.lineTo(3.2, 4); ctx.lineTo(0, 8); ctx.lineTo(-3.2, 4); ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-3.5, 4, 7, 2.2);
+        ctx.restore();
+      });
+    }
+
     // Shadow
     ctx.fillStyle = 'rgba(0,0,0,0.48)';
-    ctx.beginPath(); ctx.ellipse(0, 14, 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, 14, cid === 'juggernaut' ? 18 : 15, 7, 0, 0, Math.PI * 2); ctx.fill();
 
     // Invuln flicker or dodge tilt
     if (player.invulnTimer > 0 && Math.floor(time * 24) % 2 === 0 && player.dodgeTimer <= 0) {
@@ -641,50 +681,101 @@
     ctx.fillRect(-9, 6 + step, 6, 8);
     ctx.fillRect(3, 6 - step, 6, 8);
 
-    // Armored trenchcoat body
-    ctx.fillStyle = flash ? '#fff' : '#1e293b';
+    // Armored body silhouette (broadened for juggernaut)
+    const bodyW = cid === 'juggernaut' ? 15 : 12;
+    const hemW = cid === 'juggernaut' ? 17 : 15;
+    ctx.fillStyle = flash ? '#fff' : coatCol;
     ctx.beginPath();
-    ctx.moveTo(-12, -10 + bob);
-    ctx.lineTo(12, -10 + bob);
-    ctx.lineTo(15, 11 + bob);
-    ctx.lineTo(-15, 11 + bob);
+    ctx.moveTo(-bodyW, -10 + bob);
+    ctx.lineTo(bodyW, -10 + bob);
+    ctx.lineTo(hemW, 11 + bob);
+    ctx.lineTo(-hemW, 11 + bob);
     ctx.closePath();
     ctx.fill();
-    // Gold/cyan tactical coat trim
-    ctx.strokeStyle = player.overdriveTimer > 0 ? '#fbbf24' : '#38bdf8';
-    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = player.overdriveTimer > 0 ? '#fbbf24' : accentCol;
+    ctx.lineWidth = cid === 'juggernaut' ? 2.2 : 1.6;
     ctx.stroke();
 
+    if (cid === 'juggernaut') {
+      // Heavy pauldrons & glowing chest reactor
+      ctx.fillStyle = flash ? '#fff' : '#572816';
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      [-1, 1].forEach((side) => {
+        ctx.beginPath();
+        ctx.arc(side * 14, -7 + bob, 6.5, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      });
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath(); ctx.arc(0, 0 + bob, 4.2, 0, Math.PI * 2); ctx.fill();
+    } else if (cid === 'blade_saint') {
+      // Golden haori sash across chest
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(-10, -8 + bob); ctx.lineTo(10, 6 + bob); ctx.stroke();
+    }
+
     // Scarf collar
-    ctx.fillStyle = flash ? '#fff' : '#be123c';
+    ctx.fillStyle = flash ? '#fff' : scarfCol;
     ctx.beginPath();
-    ctx.ellipse(0, -10 + bob, 11, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -10 + bob, cid === 'juggernaut' ? 13 : 11, 5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Head
-    ctx.fillStyle = flash ? '#fff' : '#f1d2b6';
-    ctx.beginPath();
-    ctx.arc(0, -20 + bob, 11, 0, Math.PI * 2);
-    ctx.fill();
+    // Head / Helmet / Hood
+    if (cid === 'juggernaut') {
+      ctx.fillStyle = flash ? '#fff' : '#292524';
+      ctx.beginPath(); ctx.arc(0, -21 + bob, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#f97316'; ctx.lineWidth = 1.8; ctx.stroke();
+      // Visor slit
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(-7, -22 + bob, 14, 3.2);
+    } else if (cid === 'phantom') {
+      // Assassin hood cowl
+      ctx.fillStyle = flash ? '#fff' : '#181024';
+      ctx.beginPath();
+      ctx.moveTo(0, -33 + bob);
+      ctx.lineTo(13, -15 + bob);
+      ctx.lineTo(9, -10 + bob);
+      ctx.lineTo(-9, -10 + bob);
+      ctx.lineTo(-13, -15 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 1.6; ctx.stroke();
+      const lookX = Math.cos(player.aimAngle || 0) * 2.5;
+      ctx.fillStyle = '#fb7185';
+      ctx.fillRect(-5.5 + lookX, -20 + bob, 3.5, 2.2);
+      ctx.fillRect(2 + lookX, -20 + bob, 3.5, 2.2);
+    } else {
+      ctx.fillStyle = flash ? '#fff' : '#f1d2b6';
+      ctx.beginPath();
+      ctx.arc(0, -20 + bob, 11, 0, Math.PI * 2);
+      ctx.fill();
 
-    // Hair (sharp windswept dark hair)
-    ctx.fillStyle = flash ? '#fff' : '#0f172a';
-    ctx.beginPath();
-    ctx.arc(0, -23 + bob, 11.5, Math.PI, Math.PI * 2);
-    ctx.lineTo(13, -17 + bob);
-    ctx.lineTo(6, -21 + bob);
-    ctx.lineTo(0, -26 + bob);
-    ctx.lineTo(-7, -20 + bob);
-    ctx.lineTo(-13, -18 + bob);
-    ctx.closePath();
-    ctx.fill();
+      // Hair
+      ctx.fillStyle = flash ? '#fff' : (cid === 'blade_saint' ? '#e2e8f0' : (cid === 'technomancer' ? '#3b0764' : '#0f172a'));
+      ctx.beginPath();
+      ctx.arc(0, -23 + bob, 11.5, Math.PI, Math.PI * 2);
+      ctx.lineTo(13, -17 + bob);
+      ctx.lineTo(6, -21 + bob);
+      ctx.lineTo(0, -26 + bob);
+      ctx.lineTo(-7, -20 + bob);
+      ctx.lineTo(-13, -18 + bob);
+      ctx.closePath();
+      ctx.fill();
 
-    // Determined glowing eyes looking toward aim direction
-    const lookX = Math.cos(player.aimAngle) * 3;
-    const lookY = Math.sin(player.aimAngle) * 1.5;
-    ctx.fillStyle = player.overdriveTimer > 0 ? '#fbbf24' : '#38bdf8';
-    ctx.fillRect(-5 + lookX, -20 + bob + lookY, 3, 2.5);
-    ctx.fillRect(2 + lookX, -20 + bob + lookY, 3, 2.5);
+      if (cid === 'blade_saint') {
+        // Golden headband
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-10, -25 + bob, 20, 2.5);
+      }
+
+      // Determined glowing eyes looking toward aim direction
+      const lookX = Math.cos(player.aimAngle || 0) * 3;
+      const lookY = Math.sin(player.aimAngle || 0) * 1.5;
+      ctx.fillStyle = player.overdriveTimer > 0 ? '#fbbf24' : eyeCol;
+      ctx.fillRect(-5 + lookX, -20 + bob + lookY, 3, 2.5);
+      ctx.fillRect(2 + lookX, -20 + bob + lookY, 3, 2.5);
+    }
 
     ctx.restore();
 
@@ -1195,52 +1286,176 @@
     const r = b.radius;
     const flash = b.hitFlash > 0;
     const phase2 = b.phase === 2;
-    const pulse = 1 + Math.sin(time * (phase2 ? 9 : 4)) * 0.04;
+    const castGlow = Math.max(0, b.castGlow || 0);
+    const pulse = 1 + Math.sin(time * (phase2 ? 9 : 4)) * 0.035 + castGlow * 0.04;
+    const accent = b.accent || '#fbbf24';
+    const bid = b.bossId || b.id;
 
     ctx.save();
     ctx.translate(b.x, b.y);
     ctx.scale(pulse, pulse);
 
-    // Dread rotating ground aura (intensifies in Phase 2)
+    // Multi-layered sacred/dread arcane sigil beneath boss
     ctx.save();
-    ctx.strokeStyle = phase2 ? '#ef4444' : b.accent;
-    ctx.lineWidth = phase2 ? 3.5 : 2;
-    ctx.globalAlpha = phase2 ? 0.55 : 0.32;
-    ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = phase2 ? '#ef4444' : accent;
+    ctx.lineWidth = phase2 ? 3.2 : 2.2;
+    ctx.globalAlpha = (phase2 ? 0.58 : 0.36) + castGlow * 0.25;
+    ctx.setLineDash([12, 7]);
     ctx.beginPath();
-    ctx.arc(0, 0, r * (phase2 ? 1.62 : 1.4), time * (phase2 ? 1.6 : 0.6), time * (phase2 ? 1.6 : 0.6) + Math.PI * 2);
+    ctx.arc(0, 0, r * (phase2 ? 1.72 : 1.5), time * (phase2 ? 1.5 : 0.6), time * (phase2 ? 1.5 : 0.6) + Math.PI * 2);
     ctx.stroke();
+    ctx.setLineDash([5, 6]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.24, -time * 1.1, -time * 1.1 + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // Cardinal arcane diamonds
+    for (let i = 0; i < 4; i++) {
+      const a = time * 0.5 + (Math.PI / 2) * i;
+      const dx = Math.cos(a) * r * 1.5;
+      const dy = Math.sin(a) * r * 1.5;
+      ctx.fillStyle = phase2 ? '#fde047' : accent;
+      ctx.beginPath();
+      ctx.moveTo(dx, dy - 4.5); ctx.lineTo(dx + 4.5, dy); ctx.lineTo(dx, dy + 4.5); ctx.lineTo(dx - 4.5, dy); ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
 
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.58)';
-    ctx.beginPath(); ctx.ellipse(0, r * 0.82, r * 1.15, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    // Skill-cast windup halo flare
+    if (castGlow > 0.05) {
+      const cg = ctx.createRadialGradient(0, 0, r * 0.35, 0, 0, r * 1.9);
+      cg.addColorStop(0, `${accent}55`);
+      cg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Ground Shadow
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.beginPath(); ctx.ellipse(0, r * 0.85, r * 1.2, r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
 
     // Phase 2 fiery aura
     if (phase2) {
-      const g = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.85);
+      const g = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.95);
       g.addColorStop(0, 'rgba(239,68,68,0.52)');
+      g.addColorStop(0.6, 'rgba(245,158,11,0.18)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.95, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Orbiting mechanical/void satellites
+    // Bespoke back wings / thrusters / mantles for bosses
+    ctx.save();
+    if (bid === 'astral_seraph' || bid === 'eclipse_harbinger' || bid === 'architect_of_ash') {
+      // Layered luminous feathered/eclipse wings
+      const wingSpread = 0.28 + Math.sin(time * 4) * 0.1;
+      [-1, 1].forEach((side) => {
+        for (let w = 0; w < 3; w++) {
+          ctx.save();
+          ctx.rotate(side * (0.42 + w * 0.34 + wingSpread * (w + 1) * 0.22));
+          const wg = ctx.createLinearGradient(0, 0, side * r * 1.75, 0);
+          wg.addColorStop(0, flash ? '#fff' : accent);
+          wg.addColorStop(1, 'rgba(255,255,255,0.08)');
+          ctx.fillStyle = wg;
+          ctx.beginPath();
+          ctx.moveTo(0, -5);
+          ctx.quadraticCurveTo(side * r * 0.95, -r * 0.36, side * r * (1.72 - w * 0.18), -r * 0.08);
+          ctx.quadraticCurveTo(side * r * 0.9, r * 0.18, 0, 7);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+      });
+    } else if (bid === 'furnace_colossus' || bid === 'doomsday_titan' || bid === 'aegis_warden') {
+      // Articulated heavy armor thruster pauldrons
+      [-1, 1].forEach((side) => {
+        ctx.fillStyle = flash ? '#fff' : '#1f2937';
+        ctx.strokeStyle = phase2 ? '#ef4444' : accent;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(side * r * 0.55, -r * 0.65);
+        ctx.lineTo(side * r * 1.38, -r * 0.35);
+        ctx.lineTo(side * r * 1.22, r * 0.52);
+        ctx.lineTo(side * r * 0.58, r * 0.38);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Thruster exhaust flame
+        ctx.fillStyle = phase2 ? '#fde047' : accent;
+        ctx.beginPath();
+        ctx.arc(side * r * 1.15, r * 0.52 + Math.sin(time * 20) * 3, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    } else if (bid === 'crimson_emperor' || bid === 'abyss_sovereign' || bid === 'plague_archon') {
+      // Tattered royal battle-mantle & spiked bone-pauldron crest
+      [-1, 1].forEach((side) => {
+        ctx.fillStyle = flash ? '#fff' : (bid === 'plague_archon' ? '#365314' : '#7f1d1d');
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(side * r * 0.35, -r * 0.4);
+        ctx.lineTo(side * r * 1.45, -r * 0.12 + Math.sin(time * 4 + side) * 6);
+        ctx.lineTo(side * r * 1.15, r * 0.92);
+        ctx.lineTo(side * r * 0.25, r * 0.55);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      });
+    } else if (bid === 'gilded_broker') {
+      // Orbiting golden coin-halo crown & velvet coat tails
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.48, r * 0.62, Math.sin(time * 1.4) * 0.35, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      // Sweeping energy/tendril appendages
+      [-1, 1].forEach((side) => {
+        for (let k = -1; k <= 1; k++) {
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 3;
+          ctx.globalAlpha = 0.7;
+          ctx.beginPath();
+          ctx.moveTo(side * r * 0.6, k * r * 0.22);
+          ctx.quadraticCurveTo(
+            side * r * 1.15,
+            k * r * 0.5 + Math.sin(time * 5 + k) * 9,
+            side * r * 1.42,
+            k * r * 0.35 + Math.cos(time * 4 + side) * 7
+          );
+          ctx.stroke();
+        }
+      });
+    }
+    ctx.restore();
+
+    // Orbiting faceted crystal satellites with energy link
     const satCount = phase2 ? 6 : 4;
     for (let i = 0; i < satCount; i++) {
-      const a = time * (phase2 ? 2.6 : 1.4) + (Math.PI * 2 / satCount) * i;
-      ctx.fillStyle = flash ? '#fff' : b.accent;
+      const a = time * (phase2 ? 2.4 : 1.35) + (Math.PI * 2 / satCount) * i;
+      const sx = Math.cos(a) * (r + 20);
+      const sy = Math.sin(a) * (r + 20);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(a + time * 2);
+      ctx.fillStyle = flash ? '#fff' : accent;
+      ctx.strokeStyle = '#07080d';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(Math.cos(a) * (r + 18), Math.sin(a) * (r + 18), 8.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(0, -9); ctx.lineTo(6.5, 0); ctx.lineTo(0, 9); ctx.lineTo(-6.5, 0); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.75)';
+      ctx.beginPath(); ctx.arc(0, -2, 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
     }
 
-    // Core body
-    ctx.fillStyle = flash ? '#fff' : b.color;
-    ctx.strokeStyle = phase2 ? '#ef4444' : b.accent;
-    ctx.lineWidth = 4.5;
+    // Core body silhouette with rich 3D radial shading
+    const bodyGrad = ctx.createRadialGradient(-r * 0.25, -r * 0.28, r * 0.12, 0, 0, r * 1.18);
+    bodyGrad.addColorStop(0, flash ? '#ffffff' : accent);
+    bodyGrad.addColorStop(0.28, flash ? '#ffffff' : b.color);
+    bodyGrad.addColorStop(1, flash ? '#e2e8f0' : '#090a10');
+    ctx.fillStyle = bodyGrad;
+    ctx.strokeStyle = phase2 ? '#ef4444' : accent;
+    ctx.lineWidth = 4.2;
     ctx.beginPath();
-    if (b.bossId === 'zero_observer') {
+    if (bid === 'zero_observer') {
       for (let i = 0; i < 8; i++) {
         const a = (Math.PI * 2 / 8) * i + time * 0.5;
         const rad = i % 2 === 0 ? r * 1.08 : r * 0.78;
@@ -1248,28 +1463,28 @@
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-    } else if (b.bossId === 'furnace_colossus' || b.bossId === 'doomsday_titan') {
+    } else if (bid === 'furnace_colossus' || bid === 'doomsday_titan' || bid === 'aegis_warden') {
       for (let i = 0; i < 8; i++) {
         const a = (Math.PI * 2 / 8) * i + Math.PI / 8;
-        const rad = r * (i % 2 === 0 ? 1.05 : 0.94);
+        const rad = r * (i % 2 === 0 ? 1.06 : 0.94);
         if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-    } else if (b.bossId === 'abyss_sovereign') {
+    } else if (bid === 'abyss_sovereign' || bid === 'crimson_emperor') {
       ctx.moveTo(0, -r * 1.24);
       ctx.lineTo(r * 1.08, 0);
       ctx.lineTo(0, r * 1.15);
       ctx.lineTo(-r * 1.08, 0);
       ctx.closePath();
-    } else if (b.bossId === 'plague_archon') {
+    } else if (bid === 'plague_archon') {
       ctx.moveTo(-r * 1.15, -r * 0.4);
       ctx.lineTo(0, -r * 1.15);
       ctx.lineTo(r * 1.15, -r * 0.4);
       ctx.lineTo(r * 0.72, r * 0.95);
       ctx.lineTo(-r * 0.72, r * 0.95);
       ctx.closePath();
-    } else if (b.bossId === 'zero_frost_tyrant') {
+    } else if (bid === 'zero_frost_tyrant') {
       for (let i = 0; i < 12; i++) {
         const a = (Math.PI * 2 / 12) * i + time * 0.4;
         const rad = i % 2 === 0 ? r * 1.15 : r * 0.65;
@@ -1277,14 +1492,14 @@
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-    } else if (b.bossId === 'omega_overmind') {
+    } else if (bid === 'omega_overmind' || bid === 'gilded_broker') {
       for (let i = 0; i < 6; i++) {
         const a = (Math.PI * 2 / 6) * i - time * 0.35;
         if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
         else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
       }
       ctx.closePath();
-    } else if (b.bossId === 'scarlet_progenitor') {
+    } else if (bid === 'scarlet_progenitor') {
       for (let i = 0; i < 10; i++) {
         const a = (Math.PI * 2 / 10) * i;
         const rad = r * (0.9 + 0.16 * Math.sin(time * 6 + i * 1.7));
@@ -1292,7 +1507,7 @@
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-    } else if (b.bossId === 'chronos_automaton') {
+    } else if (bid === 'chronos_automaton') {
       for (let i = 0; i < 16; i++) {
         const a = (Math.PI * 2 / 16) * i + time * 0.65;
         const rad = i % 2 === 0 ? r * 1.14 : r * 0.82;
@@ -1300,7 +1515,7 @@
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-    } else if (b.bossId === 'leviathan_dredger') {
+    } else if (bid === 'leviathan_dredger') {
       ctx.moveTo(0, -r * 1.1);
       ctx.lineTo(r * 0.95, -r * 0.3);
       ctx.lineTo(r * 0.72, r * 0.9);
@@ -1310,37 +1525,37 @@
       ctx.lineTo(-r * 0.72, r * 0.9);
       ctx.lineTo(-r * 0.95, -r * 0.3);
       ctx.closePath();
-    } else if (b.bossId === 'helios_colossus') {
+    } else if (bid === 'helios_colossus' || bid === 'eclipse_harbinger') {
       for (let i = 0; i < 12; i++) {
         const a = (Math.PI * 2 / 12) * i - time * 0.5;
-        const rad = i % 2 === 0 ? r * 1.24 : r * 0.72;
+        const rad = i % 2 === 0 ? r * 1.24 : r * 0.74;
         if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
         else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
       }
       ctx.closePath();
-    } else if (b.bossId === 'astral_seraph') {
+    } else if (bid === 'astral_seraph') {
       for (let i = 0; i < 6; i++) {
         const a = (Math.PI * 2 / 6) * i + Math.sin(time * 2) * 0.1;
-        const tip = r * 1.32;
-        const mid = r * 0.45;
+        const tip = r * 1.28;
+        const mid = r * 0.48;
         if (i === 0) ctx.moveTo(Math.cos(a) * tip, Math.sin(a) * tip);
         else ctx.lineTo(Math.cos(a) * tip, Math.sin(a) * tip);
         ctx.lineTo(Math.cos(a + Math.PI / 6) * mid, Math.sin(a + Math.PI / 6) * mid);
       }
       ctx.closePath();
-    } else if (b.bossId === 'paradox_reflection') {
+    } else if (bid === 'paradox_reflection') {
       ctx.moveTo(0, -r * 1.2);
       ctx.lineTo(r * 0.9, 0);
       ctx.lineTo(0, r * 1.2);
       ctx.lineTo(-r * 0.9, 0);
       ctx.closePath();
-    } else if (b.bossId === 'architect_of_ash') {
+    } else if (bid === 'architect_of_ash') {
       ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
       ctx.save();
       ctx.strokeStyle = phase2 ? '#f43f5e' : '#fde047';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.45, r * 0.48, time * 0.9, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.32, r * 0.42, -time * 1.1 + 1.0, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.52, r * 0.48, time * 0.9, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.38, r * 0.44, -time * 1.1 + 1.0, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     } else {
       ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -1354,38 +1569,64 @@
     ctx.restore();
     ctx.stroke();
 
-    // Inner concentric armor filigree & specular rim
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.stroke();
+    // Inner concentric armor filigree, geometric plate ribs & specular rim
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = `${accent}66`;
+    ctx.lineWidth = 1.5;
+    for (let k = 0; k < 6; k++) {
+      const ka = (Math.PI / 3) * k + time * 0.25;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(ka) * r * 0.4, Math.sin(ka) * r * 0.4);
+      ctx.lineTo(Math.cos(ka) * r * 0.72, Math.sin(ka) * r * 0.72);
+      ctx.stroke();
+    }
     if (phase2) {
       ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.55, -r * 0.25); ctx.lineTo(-r * 0.2, 0); ctx.lineTo(-r * 0.48, r * 0.4);
-      ctx.moveTo(r * 0.55, -r * 0.2); ctx.lineTo(r * 0.18, r * 0.12); ctx.lineTo(r * 0.45, r * 0.44);
+      ctx.moveTo(-r * 0.58, -r * 0.28); ctx.lineTo(-r * 0.2, 0); ctx.lineTo(-r * 0.5, r * 0.42);
+      ctx.moveTo(r * 0.58, -r * 0.22); ctx.lineTo(r * 0.18, r * 0.12); ctx.lineTo(r * 0.48, r * 0.46);
       ctx.stroke();
     }
 
-    // Menacing horns/crown spikes
-    ctx.fillStyle = phase2 ? '#ef4444' : b.accent;
+    // Ornate crown horns & central diadem crest
+    ctx.fillStyle = phase2 ? '#ef4444' : accent;
+    ctx.strokeStyle = '#07080d';
+    ctx.lineWidth = 2.2;
     [-1, 1].forEach((side) => {
       ctx.beginPath();
-      ctx.moveTo(side * r * 0.35, -r * 0.65);
-      ctx.lineTo(side * r * 0.78, -r * 1.18);
-      ctx.lineTo(side * r * 0.62, -r * 0.45);
+      ctx.moveTo(side * r * 0.3, -r * 0.62);
+      ctx.lineTo(side * r * 0.82, -r * 1.24);
+      ctx.lineTo(side * r * 0.64, -r * 0.42);
       ctx.closePath();
-      ctx.fill();
+      ctx.fill(); ctx.stroke();
     });
-
-    // Glowing eye/core
-    ctx.fillStyle = phase2 ? '#fef08a' : b.accent;
     ctx.beginPath();
-    ctx.arc(0, -4, r * 0.34, 0, Math.PI * 2);
+    ctx.moveTo(0, -r * 1.28); ctx.lineTo(r * 0.16, -r * 0.76); ctx.lineTo(-r * 0.16, -r * 0.76); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Multi-ring luminous optic core
+    const eyeGrad = ctx.createRadialGradient(0, -4, 2, 0, -4, r * 0.38);
+    eyeGrad.addColorStop(0, '#ffffff');
+    eyeGrad.addColorStop(0.45, phase2 ? '#fef08a' : accent);
+    eyeGrad.addColorStop(1, phase2 ? '#dc2626' : b.color);
+    ctx.fillStyle = eyeGrad;
+    ctx.beginPath();
+    ctx.arc(0, -4, r * 0.36, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#07080d';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+    // Slit pupil
     ctx.fillStyle = '#090a0f';
     ctx.beginPath();
-    ctx.arc(0, -4, r * 0.14, 0, Math.PI * 2);
+    ctx.ellipse(0, -4, r * 0.09, r * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-r * 0.1, -4 - r * 0.1, r * 0.06, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();
@@ -1997,6 +2238,39 @@
     ctx.restore();
   }
 
+  function drawCharacterPortrait(canvas, charId, time) {
+    if (!canvas || !canvas.getContext) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const cw = canvas.width || 112;
+    const ch = canvas.height || 112;
+    const def = (XLY.CHARACTERS && XLY.CHARACTERS[charId]) || null;
+    ctx.clearRect(0, 0, cw, ch);
+
+    const bg = ctx.createRadialGradient(cw * 0.5, ch * 0.42, 6, cw * 0.5, ch * 0.5, cw * 0.58);
+    bg.addColorStop(0, def ? `${def.color}38` : 'rgba(56,189,248,0.22)');
+    bg.addColorStop(1, 'rgba(9,10,14,0.96)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, cw, ch);
+
+    ctx.save();
+    ctx.translate(cw * 0.5, ch * 0.62);
+    const scale = cw / 72;
+    ctx.scale(scale, scale);
+    const startWep = def && def.startWeapons && XLY.WEAPONS[def.startWeapons[0]] ? XLY.WEAPONS[def.startWeapons[0]] : (XLY.WEAPONS && XLY.WEAPONS.pulse_pistol);
+    drawPlayer(ctx, {
+      characterId: charId,
+      x: 0, y: 0, vx: 0, vy: 0,
+      aimAngle: -0.22, recoil: 0, muzzleFlash: 0,
+      overdriveTimer: 0, invulnTimer: 0, dodgeTimer: 0, hitFlash: 0,
+      weapons: startWep ? [startWep] : [],
+      activeWeaponIdx: 0,
+      scarf: [{ x: 0, y: 0 }, { x: -8, y: 2 }, { x: -16, y: 5 }, { x: -24, y: 4 }],
+      stats: { orbitalCount: 0 }
+    }, time || 0.8);
+    ctx.restore();
+  }
+
   const Sprites = {
     getFloorTile,
     setRenderScale,
@@ -2008,6 +2282,7 @@
     drawDummy,
     drawBoss,
     drawCodexPortrait,
+    drawCharacterPortrait,
     drawProp,
     drawPedestal,
     drawPickup,

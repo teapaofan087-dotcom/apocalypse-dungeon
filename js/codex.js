@@ -170,16 +170,17 @@
         ));
       });
     } else if (currentTab === 'worlds') {
-      XLY.BIOME_ORDER.forEach((id) => {
+      (XLY.ALL_BIOME_ORDER || XLY.BIOME_ORDER).forEach((id) => {
         const b = XLY.BIOMES[id];
         const visited = ((cx.biomes && cx.biomes[id]) || 0) > 0;
         const clears = (XLY.Save.data.clearedBiomes && XLY.Save.data.clearedBiomes[id]) || 0;
+        const specWep = b.specialWeapon && XLY.WEAPONS ? XLY.WEAPONS[b.specialWeapon] : null;
         grid.appendChild(makeCard(
-          '🗺',
+          b.isSide ? '🧭' : '🗺',
           `${b.chapterLabel} · ${b.name}`,
-          b.english,
+          `${b.english}${specWep ? ` · 专属武器：${specWep.name}` : ''}`,
           b.desc,
-          'rarity-rare',
+          b.isSide ? 'rarity-epic' : 'rarity-rare',
           b.palette.wallTrim,
           false,
           `${visited ? '已探索' : '待探索'} · 通关 ${clears} 次`

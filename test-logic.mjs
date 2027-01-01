@@ -69,25 +69,29 @@ for (const rel of ['js/constants.js', 'js/audio.js', 'js/data-biomes.js', 'js/da
 const XLY = ctxObj.XLY;
 
 // 3. Data completeness & cross-reference integrity
-check('Data completeness: 16 biomes, 14 weapons, 46 relics, 14 synergies, 14 upgrades, 41 enemies, 16 bosses, 10 mutators', () => {
+check('Data completeness: 16 main + 4 side biomes, 34 weapons, 46 relics, 14 synergies, 14 upgrades, 41 enemies, 20 bosses, 10 mutators', () => {
   assert.equal(XLY.BIOME_ORDER.length, 16);
-  assert.equal(Object.keys(XLY.WEAPONS).length, 14);
+  assert.equal(XLY.SIDE_BIOME_ORDER.length, 4);
+  assert.equal(XLY.ALL_BIOME_ORDER.length, 20);
+  assert.equal(Object.keys(XLY.WEAPONS).length, 34);
   assert.equal(Object.keys(XLY.RELICS).length, 46);
   assert.equal(XLY.SYNERGIES.length, 14);
   assert.equal(XLY.META_UPGRADES.length, 14);
   assert.equal(Object.keys(XLY.ENEMIES).length, 41);
-  assert.equal(Object.keys(XLY.BOSSES).length, 16);
+  assert.equal(Object.keys(XLY.BOSSES).length, 20);
   assert.equal(Object.keys(XLY.MUTATORS).length, 10);
 
   // Verify hardcoded hero name has been removed from UI & data files
-  for (const rel of ['index.html', 'js/ui.js', 'js/data-items.js']) {
+  for (const rel of ['index.html', 'js/ui.js', 'js/data-items.js', 'js/data-progression.js']) {
     const src = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     assert.ok(!src.includes('许龙业'), `Found hardcoded hero name in ${rel}`);
   }
 
-  for (const id of XLY.BIOME_ORDER) {
+  for (const id of XLY.ALL_BIOME_ORDER) {
     const b = XLY.BIOMES[id];
+    assert.ok(b, `Biome missing: ${id}`);
     assert.ok(XLY.BOSSES[b.bossId], `Biome ${id} boss missing: ${b.bossId}`);
+    assert.ok(b.specialWeapon && XLY.WEAPONS[b.specialWeapon], `Biome ${id} specialWeapon missing: ${b.specialWeapon}`);
     for (const eid of b.enemyPool) assert.ok(XLY.ENEMIES[eid], `Enemy missing: ${eid}`);
     for (const eid of b.elitePool) assert.ok(XLY.ENEMIES[eid], `Elite enemy missing: ${eid}`);
   }
@@ -502,8 +506,8 @@ check('Interactive Hub room, invincible Training Dummy, custom heroName, dread b
 
 // 12. Chapter Acts, Interactive Stage Props & Upgraded Shooting System
 check('Chapter acts layout, 12 interactive prop mechanics, and shooting system upgrades', () => {
-  // 1) Verify CHAPTER_ACTS covers all 16 biomes exactly once + biome act/interactProp fields
-  assert.ok(Array.isArray(XLY.CHAPTER_ACTS) && XLY.CHAPTER_ACTS.length === 4, 'Expected 4 chapter acts');
+  // 1) Verify CHAPTER_ACTS covers all 20 biomes (16 main + 4 side) exactly once + biome act/interactProp fields
+  assert.ok(Array.isArray(XLY.CHAPTER_ACTS) && XLY.CHAPTER_ACTS.length === 5, 'Expected 5 chapter acts');
   const seen = new Set();
   for (const act of XLY.CHAPTER_ACTS) {
     for (const id of act.biomeIds) {
@@ -515,7 +519,7 @@ check('Chapter acts layout, 12 interactive prop mechanics, and shooting system u
       seen.add(id);
     }
   }
-  assert.equal(seen.size, XLY.BIOME_ORDER.length, 'CHAPTER_ACTS must cover all biomes');
+  assert.equal(seen.size, (XLY.ALL_BIOME_ORDER || XLY.BIOME_ORDER).length, 'CHAPTER_ACTS must cover all biomes');
 
   // 2) Verify restored 4-Act chapter browser DOM IDs and enter button
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -828,9 +832,9 @@ check('7-layer routes, branching floors, gauntlet multi-wave rewards, new myster
 // 15. World Map, Chapter Unlock Keys, 10 Skills, Extraction Stash, Soul Forge & 26 Achievements
 check('World map, strict earlier-chapter keys, 10 skills Lv.1-5, extraction carry-in, Soul Forge, and 26 achievements', () => {
   assert.ok(XLY.Progression && XLY.CHAPTER_KEYS && XLY.WORLD_MAP && XLY.SKILLS && XLY.ACHIEVEMENTS, 'Missing progression exports');
-  assert.equal(Object.keys(XLY.CHAPTER_KEYS).length, 16);
-  assert.equal(Object.keys(XLY.SKILLS).length, 10);
-  assert.equal(XLY.ACHIEVEMENTS.length, 28);
+  assert.equal(Object.keys(XLY.CHAPTER_KEYS).length, 20);
+  assert.equal(Object.keys(XLY.SKILLS).length, 18);
+  assert.equal(XLY.ACHIEVEMENTS.length, 30);
   assert.equal(Object.keys(XLY.BLESSINGS).length, 6);
 
   // 1) World map nodes cover all 16 biomes inside 1000x720 + keys strictly come from earlier chapters
@@ -861,9 +865,9 @@ check('World map, strict earlier-chapter keys, 10 skills Lv.1-5, extraction carr
   XLY.Progression.syncKeysFromClears(XLY.Save.data);
   assert.equal(XLY.Save.data.unlockedKeys.vault_pass, true);
 
-  // 3) Buy, upgrade Lv.1 -> Lv.5, equip & simulate all 10 skills (5 primary + 5 secret)
+  // 3) Buy, upgrade Lv.1 -> Lv.5, equip & simulate all 18 skills
   XLY.Save.reset();
-  XLY.Save.data.shards = 5000;
+  XLY.Save.data.shards = 20000;
   for (const sk of Object.values(XLY.SKILLS)) {
     const s1 = XLY.Progression.getSkillStats(sk.id, 1);
     const s5 = XLY.Progression.getSkillStats(sk.id, 5);
@@ -1295,6 +1299,7 @@ check('16 new relics, 6 new synergies, horde 3-wave progression, starter boon, c
   assert.ok(p.frenzyStacks >= 1, 'kill_frenzy should add frenzy stack');
   assert.ok(p.stats.fireRateMult >= baseFr * 0.9 || p.frenzyStacks > 0);
   // Advance past combo & frenzy decay
+  sim.hitstop = 0;
   p.comboTimer = 0.01;
   p.frenzyTimer = 0.01;
   XLY.Combat.updateCombat(sim, 0.05);
@@ -1375,6 +1380,8 @@ check('Bespoke monster art & portraits across 41 enemies + 16 bosses, 16 biome s
   assert.equal(20 - sHell.player.hp, 4, 'hell dmgMult (2x) should deal 4');
 
   const sAby = makeSim('abyssal', 'vault');
+  sNorm.currentRoom.roomTag = null;
+  sAby.currentRoom.roomTag = null;
   sNorm.currentRoom.spawnCount = 3;
   sAby.currentRoom.spawnCount = 3;
   XLY.Combat.spawnEnemiesForRoom(sNorm, sNorm.currentRoom);
@@ -1414,6 +1421,7 @@ check('Bespoke monster art & portraits across 41 enemies + 16 bosses, 16 biome s
     arc: noop, ellipse: noop, rect: noop, roundRect: noop, fill: noop, stroke: noop,
     fillRect: noop, strokeRect: noop, clearRect: noop, fillText: noop, strokeText: noop,
     setLineDash: noop,
+    createLinearGradient: () => ({ addColorStop: noop }),
     createRadialGradient: () => ({ addColorStop: noop })
   };
   const mockCanvas = { width: 112, height: 112, getContext: () => mockCtx };
@@ -1546,6 +1554,167 @@ check('Creator redeem codes unlock all 16 chapters, and 4 isolated save slots sw
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   assert.ok(css.includes('.save-slots-grid'), 'Missing .save-slots-grid CSS');
+});
+
+// 22. Side Chapters, Switchable Characters & Skill Kits, Boss Visuals/Skills, Map Special Weapons, 5-6 Digit Damage Display, Animated Title Backdrop
+check('Side chapters, 5 switchable characters & skill kits, 6 new boss skills, 20 map special weapons, 5-6 digit damage display, title backdrop', () => {
+  const spritesCode = fs.readFileSync(path.join(ROOT, 'js/sprites.js'), 'utf8');
+  const rendererCode = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
+  vm.runInContext(spritesCode, ctxObj, { filename: 'js/sprites.js' });
+  vm.runInContext(rendererCode, ctxObj, { filename: 'js/renderer.js' });
+
+  // 1) 4 Side Chapters & Act tab + unlock rules + CREATOR-ALL unlock
+  assert.equal(XLY.CHAPTER_ACTS.length, 5);
+  assert.equal(XLY.CHAPTER_ACTS[4].id, 'side');
+  assert.equal(XLY.CHAPTER_ACTS[4].biomeIds.length, 4);
+  XLY.Save.reset();
+  for (const sid of XLY.SIDE_BIOME_ORDER) {
+    const b = XLY.BIOMES[sid];
+    assert.equal(b.isSide, true);
+    assert.ok(XLY.BIOME_MONSTER_SKILLS[sid], `Side biome ${sid} missing monster skill`);
+    assert.ok(XLY.StoryData.SCENES[`ch_${sid}_intro`], `Side biome ${sid} missing intro story`);
+    assert.ok(XLY.StoryData.SCENES[`boss_${sid}_pre`], `Side biome ${sid} missing boss story`);
+    assert.equal(XLY.Progression.getChapterUnlockState(sid, XLY.Save.data).unlocked, false, `Side ${sid} should start locked`);
+    const route = XLY.Dungeon.generateRouteMap(sid);
+    assert.equal(route.layers.length, 7);
+    const tFloor = XLY.Dungeon.generateStageFloor(sid, 'treasure', 1, {});
+    const tRoom = Object.values(tFloor.rooms).find((r) => r.type === 'treasure');
+    assert.ok(tRoom.pedestals.some((pd) => pd.kind === 'weapon' && pd.itemId === b.specialWeapon), `Treasure room in ${sid} must spawn ${b.specialWeapon}`);
+  }
+  XLY.Save.redeemCode('CREATOR-ALL');
+  for (const sid of XLY.SIDE_BIOME_ORDER) {
+    assert.equal(XLY.Progression.getChapterUnlockState(sid, XLY.Save.data).unlocked, true, `CREATOR-ALL should unlock ${sid}`);
+  }
+
+  // 2) 5 Switchable Characters with distinct skill kits, stats, and skill execution
+  assert.equal(XLY.CHARACTER_ORDER.length, 5);
+  const seenPrimaries = new Set();
+  const seenSecrets = new Set();
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {},
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  const mockCanvas = { width: 96, height: 96, getContext: () => mockCtx };
+
+  for (const cid of XLY.CHARACTER_ORDER) {
+    const sw = XLY.Save.setCharacter(cid);
+    assert.equal(sw.ok, true, `Failed switching to ${cid}`);
+    assert.equal(XLY.Save.getCharacterId(), cid);
+    const cDef = XLY.CHARACTERS[cid];
+    seenPrimaries.add(cDef.primarySkill);
+    seenSecrets.add(cDef.secretSkill);
+    assert.equal(XLY.Save.data.skills.equippedPrimary, cDef.primarySkill);
+    assert.equal(XLY.Save.data.skills.equippedSecret, cDef.secretSkill);
+
+    const p = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+    assert.equal(p.characterId, cid);
+    assert.equal(p.primarySkillId, cDef.primarySkill);
+    assert.equal(p.secretSkillId, cDef.secretSkill);
+
+    const floor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+    const room = floor.rooms['0,0'];
+    room.enemies = [{
+      id: 't1', defId: 'rust_hound', name: '测试敌', x: p.x + 90, y: p.y, vx: 0, vy: 0,
+      radius: 16, speed: 60, hp: 500, maxHp: 500, damage: 1, color: '#666', accent: '#f97316',
+      hitFlash: 0, poisonTimer: 0, frostTimer: 0
+    }];
+    const st = {
+      mode: 'playing', difficulty: 'normal', time: 1, floor, currentRoom: room, player: p,
+      kills: 0, floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+      hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+    };
+    XLY.Combat.triggerSlash(st);
+    assert.ok(p.slashCd > 0, `Character ${cid} primary skill ${cDef.primarySkill} did not trigger`);
+    const secOk = XLY.Combat.triggerSecretSkill(st);
+    assert.equal(secOk, true, `Character ${cid} secret skill ${cDef.secretSkill} did not trigger`);
+    assert.ok(p.secretCd > 0, `Character ${cid} secret skill cooldown not set`);
+
+    // Verify drawPlayer + drawCharacterPortrait + drawTitleBackdrop render cleanly
+    XLY.Sprites.drawPlayer(mockCtx, p, 1.2);
+    XLY.Sprites.drawCharacterPortrait(mockCanvas, cid, 1.2);
+    XLY.Renderer.drawTitleBackdrop(mockCtx, 1088, 704, 1.2);
+  }
+  assert.equal(seenPrimaries.size, 5, 'All 5 characters must have distinct primary skills');
+  assert.equal(seenSecrets.size, 5, 'All 5 characters must have distinct secret skills');
+
+  // 3) 20 Bosses upgraded visuals + 6 new boss skill patterns
+  const newBossPatterns = ['sweeping_laser', 'meteor_rain', 'gravity_vortex', 'mirror_clones', 'petal_bloom', 'ring_prison'];
+  for (const bid of Object.keys(XLY.BOSSES)) {
+    const bDef = XLY.BOSSES[bid];
+    assert.ok(bDef.patterns.length >= 5, `Boss ${bid} should have at least 5 patterns`);
+    XLY.Sprites.drawBoss(mockCtx, { ...bDef, bossId: bid, x: 540, y: 350, phase: 1, hitFlash: 0, castGlow: 0.4 }, 1.5);
+    XLY.Sprites.drawBoss(mockCtx, { ...bDef, bossId: bid, x: 540, y: 350, phase: 2, hitFlash: 0, castGlow: 0.5 }, 2.2);
+  }
+  const bFloor = XLY.Dungeon.generateStageFloor('side_eclipse_spire', 'boss', 6, {});
+  const bRoom = bFloor.rooms[bFloor.exitRoomKey];
+  const bp = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+  const testBoss = {
+    ...XLY.BOSSES.eclipse_harbinger,
+    id: 'boss_test', bossId: 'eclipse_harbinger', isBoss: true,
+    x: 540, y: 260, vx: 0, vy: 0, hp: 4000, maxHp: 4000,
+    phase: 2, patternIdx: 0, patternTimer: 0, patterns: newBossPatterns.slice(),
+    hitFlash: 0, poisonTimer: 0, frostTimer: 0
+  };
+  bRoom.enemies = [testBoss];
+  const bState = {
+    mode: 'playing', difficulty: 'normal', time: 2, floor: bFloor, currentRoom: bRoom, player: bp,
+    kills: 0, floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  for (let k = 0; k < newBossPatterns.length; k++) {
+    testBoss.patternTimer = 0;
+    XLY.Combat.updateCombat(bState, 0.02);
+  }
+  assert.ok(bState.telegraphs.length > 0, 'Boss sweeping_laser should spawn telegraphs');
+  assert.ok(bState.hazards.length > 0, 'Boss meteor_rain / ring_prison should spawn hazards');
+  assert.ok(bRoom.bullets.length > 10, 'Boss new patterns should spawn bullets');
+
+  // 4) 20 Map-Exclusive Special Weapons & Boss weapon drop
+  const specWeapons = Object.values(XLY.WEAPONS).filter((w) => w.isMapSpecial);
+  assert.equal(specWeapons.length, 20, 'Should have 20 map-exclusive special weapons');
+  bp.weapons = [XLY.WEAPONS.rust_shredder, XLY.WEAPONS.genesis_annihilator];
+  bp.activeWeaponIdx = 0; bp.fireCd = 0; bState.hitstop = 0;
+  bState.input.firing = true;
+  XLY.Combat.updateCombat(bState, 0.02);
+  bp.activeWeaponIdx = 1; bp.fireCd = 0; bState.hitstop = 0;
+  XLY.Combat.updateCombat(bState, 0.02);
+  bState.input.firing = false;
+  assert.ok(bState.beams.length > 0, 'genesis_annihilator rail should emit beam');
+
+  // 5) 5-6 Digit Display Damage while true damage remains strictly unchanged
+  for (const trueVal of [1, 6, 14, 35, 80, 180, 420]) {
+    const d = XLY.formatDisplayDamage(trueVal, { jitter: false });
+    assert.ok(d.value >= 10000 && d.value <= 999999, `Display damage for ${trueVal} out of 5-6 digit range: ${d.value}`);
+  }
+  const dmgEnemy = {
+    id: 'dmg_chk', defId: 'rust_hound', name: '数值验证', x: 540, y: 350, vx: 0, vy: 0,
+    radius: 16, speed: 0, hp: 200, maxHp: 200, damage: 1, color: '#666', accent: '#f97316',
+    hitFlash: 0, poisonTimer: 0, frostTimer: 0
+  };
+  bRoom.enemies = [dmgEnemy];
+  bState.floatingTexts = [];
+  bp.stats.critChance = 0;
+  bp.perfectCritTimer = 0;
+  XLY.Combat.damageEnemy(bState, dmgEnemy, 25, { fromX: 500, fromY: 350 });
+  assert.equal(dmgEnemy.hp, 175, 'True enemy HP reduction must stay strictly equal to true damage (25)');
+  assert.ok(bState.floatingTexts.length >= 1, 'Damage float text should be spawned');
+  const shownNum = Number(bState.floatingTexts[0].text.replace(/[,!]/g, ''));
+  assert.ok(shownNum >= 10000 && shownNum <= 999999, `Floating combat damage must be 5-6 digits, got ${bState.floatingTexts[0].text}`);
+
+  // 6) HTML & CSS markers for Character Switcher
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="screen-characters"', 'id="character-grid"', 'id="btn-title-character"', 'id="btn-worldmap-character"', 'id="btn-hub-character"']) {
+    assert.ok(html.includes(m), `Missing HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.ok(css.includes('.char-card'), 'Missing .char-card CSS');
+
+  XLY.Save.reset();
 });
 
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

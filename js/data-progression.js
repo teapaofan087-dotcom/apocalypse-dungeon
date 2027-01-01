@@ -115,6 +115,34 @@
       icon: '✨',
       fromBiome: 'singularity',
       desc: '击败真终局领主「灰烬奇点构筑者」的永恒印记，重塑人类纪元。'
+    },
+    bazaar_token: {
+      id: 'bazaar_token',
+      name: '黑市黄金密令',
+      icon: '🪙',
+      fromBiome: 'side_ashen_market',
+      desc: '从支线一「黄金掮客」手中夺取的地下黑市通行印记。'
+    },
+    vault_cipher: {
+      id: 'vault_cipher',
+      name: '悖论金库秘钥',
+      icon: '💠',
+      fromBiome: 'side_clock_vault',
+      desc: '击败支线二「金库终极守卫」解锁的时序密码核。'
+    },
+    gladiator_crest: {
+      id: 'gladiator_crest',
+      name: '血渊角斗纹章',
+      icon: '🛡',
+      fromBiome: 'side_crimson_arena',
+      desc: '击败支线三「猩红角斗皇」赢得的角斗冠军勋章。'
+    },
+    eclipse_sigil: {
+      id: 'eclipse_sigil',
+      name: '黑日日蚀圣印',
+      icon: '🌘',
+      fromBiome: 'side_eclipse_spire',
+      desc: '击败支线四「日蚀先驱」夺取的禁忌黑日纹章。'
     }
   };
 
@@ -134,7 +162,11 @@
     core: { requires: ['slag_core', 'omega_cipher', 'liturgy_bell'], dropsKey: 'dawn_ember' },
     astral: { requires: ['dawn_ember', 'chrono_escapement'], dropsKey: 'astral_halo' },
     mirror: { requires: ['dawn_ember', 'isotope_matrix'], dropsKey: 'paradox_lens' },
-    singularity: { requires: ['dawn_ember', 'astral_halo', 'paradox_lens'], dropsKey: 'genesis_spark' }
+    singularity: { requires: ['dawn_ember', 'astral_halo', 'paradox_lens'], dropsKey: 'genesis_spark' },
+    side_ashen_market: { requires: ['vault_pass'], dropsKey: 'bazaar_token' },
+    side_clock_vault: { requires: ['observer_key'], dropsKey: 'vault_cipher' },
+    side_crimson_arena: { requires: ['crimson_seal'], dropsKey: 'gladiator_crest' },
+    side_eclipse_spire: { requires: ['abyss_scepter'], dropsKey: 'eclipse_sigil' }
   };
 
   const WORLD_MAP = {
@@ -314,6 +346,219 @@
       baseDuration: 0,
       achUnlock: 'ach_act2',
       desc: '发射贯穿全房的双联聚变太阳光束，无视护盾并瞬间回复 +20 熵能！'
+    },
+    // --- Character-Exclusive Signature Skill Kits ---
+    iaido_flash: {
+      id: 'iaido_flash',
+      slot: 'primary',
+      characterId: 'blade_saint',
+      name: '居合瞬斩',
+      icon: '⚔',
+      color: '#22d3ee',
+      cost: 0,
+      baseCd: 2.1,
+      baseDmg: 56,
+      baseRadius: 195,
+      baseDuration: 0.35,
+      desc: '【星穹圣刃专属】瞬闪突刺 195px 斩裂沿途全部敌军并清空弹幕，必定触发暴击！'
+    },
+    blade_storm: {
+      id: 'blade_storm',
+      slot: 'secret',
+      characterId: 'blade_saint',
+      name: '万剑天阵',
+      icon: '🗡',
+      color: '#fbbf24',
+      cost: 0,
+      baseCd: 9.2,
+      baseDmg: 28,
+      baseRadius: 420,
+      baseDuration: 0,
+      desc: '【星穹圣刃专属】召唤 12 柄金色星穹飞剑自动追猎全房敌军并穿透斩杀！'
+    },
+    arcane_nova: {
+      id: 'arcane_nova',
+      slot: 'primary',
+      characterId: 'technomancer',
+      name: '奥术星爆',
+      icon: '🔮',
+      color: '#c084fc',
+      cost: 0,
+      baseCd: 2.6,
+      baseDmg: 34,
+      baseRadius: 175,
+      baseDuration: 0,
+      desc: '【霓虹秘术师专属】引爆双层奥术脉冲环并同时发射 6 枚自动追踪秘法飞弹！'
+    },
+    singularity_collapse: {
+      id: 'singularity_collapse',
+      slot: 'secret',
+      characterId: 'technomancer',
+      name: '虚空坍缩',
+      icon: '🌌',
+      color: '#e879f9',
+      cost: 0,
+      baseCd: 10.0,
+      baseDmg: 82,
+      baseRadius: 210,
+      baseDuration: 3.4,
+      desc: '【霓虹秘术师专属】投掷高引力虚空奇点吸附敌群并立刻引发虚空爆裂重创！'
+    },
+    quake_slam: {
+      id: 'quake_slam',
+      slot: 'primary',
+      characterId: 'juggernaut',
+      name: '震地重锤',
+      icon: '🔨',
+      color: '#fb923c',
+      cost: 0,
+      baseCd: 3.0,
+      baseDmg: 48,
+      baseRadius: 215,
+      baseDuration: 2.2,
+      desc: '【铁壁重装专属】重踏大地引爆 215px 震波震碎敌弹、强力击退并回复半颗护盾！'
+    },
+    fortress_cannon: {
+      id: 'fortress_cannon',
+      slot: 'secret',
+      characterId: 'juggernaut',
+      name: '要塞轨道炮',
+      icon: '🛡',
+      color: '#f97316',
+      cost: 0,
+      baseCd: 10.5,
+      baseDmg: 88,
+      baseRadius: 960,
+      baseDuration: 0,
+      desc: '【铁壁重装专属】展开堡垒护盾（+2 护盾心）并齐射三道贯穿全房的重型聚变光束！'
+    },
+    shadow_step: {
+      id: 'shadow_step',
+      slot: 'primary',
+      characterId: 'phantom',
+      name: '暗影袭杀',
+      icon: '🌙',
+      color: '#f43f5e',
+      cost: 0,
+      baseCd: 2.4,
+      baseDmg: 58,
+      baseRadius: 145,
+      baseDuration: 0.4,
+      desc: '【暗影猎手专属】瞬移至附近目标身侧挥出剧毒双斩，必暴击并短暂无敌！'
+    },
+    reaper_bloom: {
+      id: 'reaper_bloom',
+      slot: 'secret',
+      characterId: 'phantom',
+      name: '绝命收割',
+      icon: '☠',
+      color: '#e11d48',
+      cost: 0,
+      baseCd: 9.0,
+      baseDmg: 32,
+      baseRadius: 460,
+      baseDuration: 0,
+      desc: '【暗影猎手专属】向四周暴射 16 枚穿透剧毒影刃，对低血量目标触发高额斩杀！'
+    }
+  };
+
+  const CHARACTER_ORDER = ['vanguard', 'blade_saint', 'technomancer', 'juggernaut', 'phantom'];
+
+  const CHARACTERS = {
+    vanguard: {
+      id: 'vanguard',
+      name: '荒原游侠',
+      title: '全能枪刃先驱',
+      english: 'WASTELAND VANGUARD',
+      icon: '🔫',
+      color: '#38bdf8',
+      accent: '#e11d48',
+      coatColor: '#1e293b',
+      scarfColor: '#e11d48',
+      eyeColor: '#38bdf8',
+      primarySkill: 'dragon_slash',
+      secretSkill: 'orbital_barrage',
+      startWeapons: ['pulse_pistol', 'chainsaw_blade'],
+      passiveName: '战地直觉',
+      passiveDesc: '暴击率 +4%，全武器均衡强化，击杀额外回复 +4 熵能。',
+      desc: '身经百战的废土突击手，兼具精准射击、龙炎斩劈弹与轨道火力支援。',
+      mods: { maxHpBonus: 0, shieldBonus: 0, dmgMult: 0, fireRateMult: 0.04, moveSpeedPct: 0, critChance: 0.04, critMult: 0, skillCdPct: 0, dodgeCdPct: 0, poison: 0, entropyMult: 0.15 }
+    },
+    blade_saint: {
+      id: 'blade_saint',
+      name: '星穹圣刃',
+      title: '高爆居合剑客',
+      english: 'ASTRAL BLADE SAINT',
+      icon: '⚔',
+      color: '#22d3ee',
+      accent: '#fbbf24',
+      coatColor: '#1e293b',
+      scarfColor: '#fbbf24',
+      eyeColor: '#fde047',
+      primarySkill: 'iaido_flash',
+      secretSkill: 'blade_storm',
+      startWeapons: ['chainsaw_blade', 'dragon_bow'],
+      passiveName: '剑心通明',
+      passiveDesc: '暴击率 +12%，暴击伤害 +0.35x，移动速度 +10%。',
+      desc: '驾驭高能剑气的疾风剑圣，凭借【居合瞬斩】与【万剑天阵】在弹幕中翩然收割。',
+      mods: { maxHpBonus: 0, shieldBonus: 0, dmgMult: 0.06, fireRateMult: 0.08, moveSpeedPct: 0.1, critChance: 0.12, critMult: 0.35, skillCdPct: -0.08, dodgeCdPct: -0.1, poison: 0, entropyMult: 0.05 }
+    },
+    technomancer: {
+      id: 'technomancer',
+      name: '霓虹秘术师',
+      title: '高维奥术骇客',
+      english: 'NEON TECHNOMANCER',
+      icon: '🔮',
+      color: '#a78bfa',
+      accent: '#e879f9',
+      coatColor: '#2e1065',
+      scarfColor: '#e879f9',
+      eyeColor: '#f0abfc',
+      primarySkill: 'arcane_nova',
+      secretSkill: 'singularity_collapse',
+      startWeapons: ['void_staff', 'tesla_cannon'],
+      passiveName: '过载回路',
+      passiveDesc: '技能冷却 -22%，全伤害 +12%，开局自带 +2 蓝色护盾心。',
+      desc: '掌控虚空法阵与霓虹电弧的秘术天才，擅长高频倾泻【奥术星爆】与【虚空坍缩】。',
+      mods: { maxHpBonus: 0, shieldBonus: 4, dmgMult: 0.12, fireRateMult: 0.04, moveSpeedPct: 0.03, critChance: 0.05, critMult: 0.1, skillCdPct: -0.22, dodgeCdPct: 0, poison: 0, entropyMult: 0.2 }
+    },
+    juggernaut: {
+      id: 'juggernaut',
+      name: '铁壁重装',
+      title: '堡垒攻坚泰坦',
+      english: 'IRON JUGGERNAUT',
+      icon: '🛡',
+      color: '#f97316',
+      accent: '#fbbf24',
+      coatColor: '#3f2318',
+      scarfColor: '#f97316',
+      eyeColor: '#fbbf24',
+      primarySkill: 'quake_slam',
+      secretSkill: 'fortress_cannon',
+      startWeapons: ['scrap_shotgun', 'gravity_hammer'],
+      passiveName: '钢铁堡垒',
+      passiveDesc: '红心上限 +2 颗，开局护盾 +1 颗，重装基础伤害 +14%。',
+      desc: '披挂重型聚变装甲的攻坚巨汉，以【震地重锤】与【要塞轨道炮】碾碎一切防线。',
+      mods: { maxHpBonus: 4, shieldBonus: 2, dmgMult: 0.14, fireRateMult: -0.04, moveSpeedPct: -0.05, critChance: 0.02, critMult: 0.15, skillCdPct: -0.05, dodgeCdPct: 0.05, poison: 0, entropyMult: 0.1 }
+    },
+    phantom: {
+      id: 'phantom',
+      name: '暗影猎手',
+      title: '剧毒疾影刺客',
+      english: 'PHANTOM ASSASSIN',
+      icon: '🌙',
+      color: '#f43f5e',
+      accent: '#c084fc',
+      coatColor: '#181024',
+      scarfColor: '#f43f5e',
+      eyeColor: '#fb7185',
+      primarySkill: 'shadow_step',
+      secretSkill: 'reaper_bloom',
+      startWeapons: ['twin_smg', 'rad_scythe'],
+      passiveName: '致命暗影',
+      passiveDesc: '移速 +14%，闪避冷却 -25%，暴击率 +10%，攻击天生附带剧毒。',
+      desc: '隐匿于废土暗影中的死神，靠【暗影袭杀】切入敌后并以【绝命收割】终结战场。',
+      mods: { maxHpBonus: -2, shieldBonus: 2, dmgMult: 0.08, fireRateMult: 0.12, moveSpeedPct: 0.14, critChance: 0.1, critMult: 0.25, skillCdPct: -0.1, dodgeCdPct: -0.25, poison: 1, entropyMult: 0.1 }
     }
   };
 
@@ -382,7 +627,9 @@
     { id: 'ach_codex_30', name: '末世学者', icon: '📖', desc: '末世图鉴累计发现 30 个条目。', rewardShards: 65, check: (d) => countCodexFound(d) >= 30 },
     { id: 'ach_nightmare', name: '噩梦征服者', icon: '🩸', desc: '在「噩梦」难度通关任意章节。', rewardShards: 150, check: (d) => ((d.stats && d.stats.nightmareClears) || 0) >= 1 },
     { id: 'ach_hell', name: '炼狱行者', icon: '🔥', desc: '在「炼狱」或更高难度通关任意章节。', rewardShards: 220, check: (d) => ((d.stats && d.stats.hellClears) || 0) >= 1 },
-    { id: 'ach_abyssal', name: '终末主宰', icon: '💀', desc: '在「终末」难度通关任意章节。', rewardShards: 360, check: (d) => ((d.stats && d.stats.abyssalClears) || 0) >= 1 }
+    { id: 'ach_abyssal', name: '终末主宰', icon: '💀', desc: '在「终末」难度通关任意章节。', rewardShards: 360, check: (d) => ((d.stats && d.stats.abyssalClears) || 0) >= 1 },
+    { id: 'ach_side_1', name: '秘境探险家', icon: '🧭', desc: '通关任意 1 座支线秘境章节。', rewardShards: 95, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 1 },
+    { id: 'ach_side_all', name: '番外全制霸', icon: '🌘', desc: '通关全部 4 座支线秘境章节。', rewardShards: 260, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 4 }
   ];
 
   const RANK_TITLES = [
@@ -624,6 +871,8 @@
   XLY.CHAPTER_UNLOCK_RULES = CHAPTER_UNLOCK_RULES;
   XLY.WORLD_MAP = WORLD_MAP;
   XLY.SKILLS = SKILLS;
+  XLY.CHARACTERS = CHARACTERS;
+  XLY.CHARACTER_ORDER = CHARACTER_ORDER;
   XLY.BLESSINGS = BLESSINGS;
   XLY.ACHIEVEMENTS = ACHIEVEMENTS;
   XLY.Progression = {
@@ -631,6 +880,8 @@
     CHAPTER_UNLOCK_RULES,
     WORLD_MAP,
     SKILLS,
+    CHARACTERS,
+    CHARACTER_ORDER,
     BLESSINGS,
     ACHIEVEMENTS,
     syncKeysFromClears,

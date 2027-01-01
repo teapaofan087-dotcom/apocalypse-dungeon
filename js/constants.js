@@ -46,6 +46,7 @@
       legendary: '#fbbf24',
       cursed: '#fb7185'
     },
+    DISPLAY_DAMAGE_SCALE: 3680,
     DIFFICULTIES: {
       normal: { id: 'normal', label: '标准', hpMult: 1.1, dmgMult: 1.0, speedMult: 1.02, bulletSpdMult: 1.0, skillCdMult: 1.05, eliteChanceBonus: 0, extraEnemies: 0, bossAggro: 1.0, shardMult: 1.0 },
       cataclysm: { id: 'cataclysm', label: '灾变', hpMult: 1.5, dmgMult: 1.25, speedMult: 1.1, bulletSpdMult: 1.1, skillCdMult: 0.88, eliteChanceBonus: 0.12, extraEnemies: 1, bossAggro: 1.08, shardMult: 1.45 },
@@ -71,8 +72,30 @@
     'vault_pass', 'spore_filter', 'slag_core', 'observer_key',
     'cryo_override', 'omega_cipher', 'crimson_seal', 'chrono_escapement',
     'hydro_valve_key', 'isotope_matrix', 'abyss_scepter', 'liturgy_bell',
-    'dawn_ember', 'astral_halo', 'paradox_lens', 'genesis_spark'
+    'dawn_ember', 'astral_halo', 'paradox_lens', 'genesis_spark',
+    'bazaar_token', 'vault_cipher', 'gladiator_crest', 'eclipse_sigil'
   ];
+
+  function formatDisplayDamage(trueDmg, opts) {
+    const o = opts || {};
+    const raw = Math.max(1, Number(trueDmg) || 1);
+    let scaled;
+    if (raw < 3) {
+      scaled = 10800 + raw * CONST.DISPLAY_DAMAGE_SCALE;
+    } else if (raw <= 120) {
+      scaled = raw * CONST.DISPLAY_DAMAGE_SCALE;
+    } else {
+      scaled = 120 * CONST.DISPLAY_DAMAGE_SCALE + Math.min(548000, (raw - 120) * 1450);
+    }
+    if (o.jitter) {
+      scaled *= (0.975 + Math.random() * 0.05);
+    }
+    const val = Math.max(10000, Math.min(999999, Math.round(scaled)));
+    return {
+      value: val,
+      text: val.toLocaleString('en-US')
+    };
+  }
 
   const DEFAULT_KEYBINDS = {
     up: 'w', down: 's', left: 'a', right: 'd',
@@ -181,6 +204,7 @@
   function defaultSaveData() {
     return {
       heroName: '末世行者',
+      characterId: 'vanguard',
       shards: 0,
       upgrades: {
         vitality: 0,
@@ -327,9 +351,12 @@
   function hydrateSaveObj(parsed) {
     const base = defaultSaveData();
     if (!parsed || typeof parsed !== 'object') return base;
+    const validCharIds = ['vanguard', 'blade_saint', 'technomancer', 'juggernaut', 'phantom'];
+    const charId = validCharIds.includes(parsed.characterId) ? parsed.characterId : 'vanguard';
     return {
       ...base,
       ...parsed,
+      characterId: charId,
       upgrades: { ...base.upgrades, ...(parsed.upgrades || {}) },
       clearedBiomes: { ...(parsed.clearedBiomes || {}) },
       unlockedKeys: { ...(parsed.unlockedKeys || {}) },
@@ -552,7 +579,7 @@
           ok: true,
           code: 'CREATOR-ALL',
           title: '制作者全章节权限已激活',
-          message: '已一键解锁全部 16 个章节与区域密匙！'
+          message: '已一键解锁全部 16 个主线章节、4 大支线章节与区域密匙！'
         };
       }
       if (code === 'CREATOR-GOD' || code === 'DEV-GOD') {
@@ -577,7 +604,7 @@
         markAll('synergies', XLY.SYNERGIES ? XLY.SYNERGIES.map((s) => s.id) : null);
         markAll('enemies', XLY.ENEMIES);
         markAll('bosses', XLY.BOSSES);
-        markAll('biomes', XLY.BIOME_ORDER);
+        markAll('biomes', XLY.ALL_BIOME_ORDER || XLY.BIOME_ORDER);
         markAll('mutators', XLY.MUTATORS);
         this.data.redeemedCodes['CREATOR-GOD'] = Date.now();
         persistSave(this.data, activeSlot);
@@ -585,7 +612,7 @@
           ok: true,
           code: 'CREATOR-GOD',
           title: '制作者测试包已激活',
-          message: '已解锁全 16 章、全部技能、完整图鉴并补充至 9999 碎片！'
+          message: '已解锁全主线与支线章节、全部技能、完整图鉴并补充至 9999 碎片！'
         };
       }
       return { ok: false, error: '无效的兑换码，请检查拼写后重试。' };
@@ -668,6 +695,29 @@
       this.data.heroName = clean;
       persistSave(this.data);
       return clean;
+    },
+    getCharacterId() {
+      const cid = this.data && this.data.characterId;
+      if (XLY.CHARACTERS && XLY.CHARACTERS[cid]) return cid;
+      return cid || 'vanguard';
+    },
+    setCharacter(charId) {
+      const chars = XLY.CHARACTERS || {};
+      if (!chars[charId]) return { ok: false, error: '无效角色' };
+      const def = chars[charId];
+      this.data.characterId = charId;
+      if (!this.data.skills) this.data.skills = { owned: { dragon_slash: 1 }, equippedPrimary: 'dragon_slash', equippedSecret: null };
+      if (!this.data.skills.owned) this.data.skills.owned = { dragon_slash: 1 };
+      if (def.primarySkill) {
+        this.data.skills.owned[def.primarySkill] = Math.max(1, Number(this.data.skills.owned[def.primarySkill]) || 0);
+        this.data.skills.equippedPrimary = def.primarySkill;
+      }
+      if (def.secretSkill) {
+        this.data.skills.owned[def.secretSkill] = Math.max(1, Number(this.data.skills.owned[def.secretSkill]) || 0);
+        this.data.skills.equippedSecret = def.secretSkill;
+      }
+      persistSave(this.data, activeSlot);
+      return { ok: true, characterId: charId, character: def };
     },
     setHeatLevel(lv) {
       const clamped = Math.max(0, Math.min(10, Math.floor(Number(lv) || 0)));
@@ -799,6 +849,7 @@
         route: state.route,
         floor: serializeFloor(state.floor),
         player: {
+          characterId: p.characterId || this.getCharacterId(),
           x: p.x,
           y: p.y,
           hp: p.hp,
@@ -898,4 +949,5 @@
 
   XLY.CONST = CONST;
   XLY.Save = Save;
+  XLY.formatDisplayDamage = formatDisplayDamage;
 })(globalThis);

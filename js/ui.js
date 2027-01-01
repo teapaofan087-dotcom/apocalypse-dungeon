@@ -123,7 +123,70 @@
     if (XLY.Save && XLY.Save.getActiveSlot) {
       setText('btn-title-profile', `存档 ${XLY.Save.getActiveSlot()}`);
     }
+    if (XLY.Save && XLY.Save.getCharacterId && XLY.CHARACTERS) {
+      const cDef = XLY.CHARACTERS[XLY.Save.getCharacterId()] || XLY.CHARACTERS.vanguard;
+      if (cDef) {
+        const label = `${cDef.icon} ${cDef.name}`;
+        setText('btn-title-character', label);
+        setText('btn-worldmap-character', label);
+        setText('char-active-badge', `当前：${cDef.icon} ${cDef.name}`);
+      }
+    }
     syncQuestBanner();
+  }
+
+  function renderCharacterModal(onSelect) {
+    const grid = $('character-grid');
+    if (!grid || !XLY.CHARACTERS || !XLY.CHARACTER_ORDER) return;
+    const activeId = XLY.Save && XLY.Save.getCharacterId ? XLY.Save.getCharacterId() : 'vanguard';
+    const activeChar = XLY.CHARACTERS[activeId] || XLY.CHARACTERS.vanguard;
+    setText('char-active-badge', `当前：${activeChar.icon} ${activeChar.name}`);
+    grid.innerHTML = '';
+
+    XLY.CHARACTER_ORDER.forEach((cid) => {
+      const c = XLY.CHARACTERS[cid];
+      if (!c) return;
+      const isCur = cid === activeId;
+      const pSk = XLY.SKILLS && XLY.SKILLS[c.primarySkill];
+      const sSk = XLY.SKILLS && XLY.SKILLS[c.secretSkill];
+      const wNames = (c.startWeapons || []).map((wid) => (XLY.WEAPONS && XLY.WEAPONS[wid] ? XLY.WEAPONS[wid].name : wid)).join(' / ');
+      const card = document.createElement('div');
+      card.className = `char-card${isCur ? ' active' : ''}`;
+      card.style.setProperty('--char-accent', c.color);
+      card.innerHTML = `
+        <div class="char-card-top">
+          <canvas class="char-portrait" width="96" height="96"></canvas>
+          <div class="char-head-info">
+            <div class="char-name-row">
+              <span class="char-name">${c.icon} ${c.name}</span>
+              ${isCur ? '<span class="slot-active-pill">已出战</span>' : ''}
+            </div>
+            <div class="char-title">${c.title}</div>
+            <div class="char-passive"><b>被动 · ${c.passiveName}</b>：${c.passiveDesc}</div>
+          </div>
+        </div>
+        <div class="char-desc">${c.desc}</div>
+        <div class="char-skills-box">
+          ${pSk ? `<div class="char-skill-row"><span class="char-sk-tag primary">主动</span><b>${pSk.icon} ${pSk.name}</b><span>${pSk.desc}</span></div>` : ''}
+          ${sSk ? `<div class="char-skill-row"><span class="char-sk-tag secret">秘技</span><b>${sSk.icon} ${sSk.name}</b><span>${sSk.desc}</span></div>` : ''}
+        </div>
+        <div class="char-card-foot">
+          <span class="char-start-wep">初始武装：${wNames}</span>
+          <button type="button" class="mini-toggle-btn char-select-btn" ${isCur ? 'disabled' : ''}>${isCur ? '当前出战' : '切换出战'}</button>
+        </div>
+      `;
+      const cvs = card.querySelector('.char-portrait');
+      if (cvs && XLY.Sprites && XLY.Sprites.drawCharacterPortrait) {
+        XLY.Sprites.drawCharacterPortrait(cvs, cid, 0.9);
+      }
+      const btn = card.querySelector('.char-select-btn');
+      if (btn && !isCur) {
+        btn.addEventListener('click', () => {
+          if (onSelect) onSelect(cid);
+        });
+      }
+      grid.appendChild(card);
+    });
   }
 
   function renderProfileModal(handlers) {
@@ -752,7 +815,7 @@
         row.style.setProperty('--row-accent', (b.palette && b.palette.wallTrim) || '#d98a2b');
         const starText = !st.unlocked ? '🔒' : (clears > 0 ? `★${clears}` : (isQuest ? '✦' : '●'));
         row.innerHTML = `
-          <div class="chapter-row-idx">#${b.index}</div>
+          <div class="chapter-row-idx">${b.isSide ? b.index : `#${b.index}`}</div>
           <div class="chapter-row-info">
             <div class="chapter-row-name">${b.name}</div>
             <div class="chapter-row-sub">${b.chapterLabel} · ${boss ? boss.name : '未知领主'}</div>
@@ -783,11 +846,13 @@
       const eqRCount = Array.isArray(stObj.equippedRelics) ? stObj.equippedRelics.length : 0;
       const bl = data.activeBlessing && XLY.BLESSINGS ? XLY.BLESSINGS[data.activeBlessing] : null;
       const bestH = (data.bestHeat && data.bestHeat[b.id]) || 0;
+      const specWep = b.specialWeapon && XLY.WEAPONS ? XLY.WEAPONS[b.specialWeapon] : null;
+      const charDef = (XLY.CHARACTERS && XLY.Save && XLY.Save.getCharacterId) ? (XLY.CHARACTERS[XLY.Save.getCharacterId()] || XLY.CHARACTERS.vanguard) : null;
 
       spot.innerHTML = `
         <div class="spotlight-banner" style="background:${b.bannerGrad}">
           <div>
-            <div class="spotlight-banner-kicker">${b.chapterLabel}${bestH > 0 ? ` · 最高热度 Lv.${bestH}` : ''}</div>
+            <div class="spotlight-banner-kicker">${b.isSide ? '支线秘境 · ' : ''}${b.chapterLabel}${bestH > 0 ? ` · 最高热度 Lv.${bestH}` : ''}</div>
             <div class="spotlight-banner-title">${b.name}</div>
             <div class="spotlight-banner-en">${b.english}</div>
           </div>
@@ -810,17 +875,24 @@
               <div class="spotlight-card-val boss">☠ ${boss ? boss.name : '未知'}</div>
               ${st.dropsKey ? `<div class="spotlight-card-sub">掉落密匙：<b style="color:#f4d29b">${st.dropsKey.icon} ${st.dropsKey.name}</b></div>` : ''}
             </div>
-            ${ip ? `
+            ${specWep ? `
+              <div class="spotlight-card">
+                <div class="spotlight-card-label"><span>本地图专属特殊武器</span><span class="spotlight-trigger-pill">宝库 / 领主</span></div>
+                <div class="spotlight-card-val" style="color:${specWep.color}">${specWep.icon} ${specWep.name}</div>
+                <div class="spotlight-card-sub">${specWep.typeLabel} · ${specWep.desc}</div>
+              </div>
+            ` : (ip ? `
               <div class="spotlight-card">
                 <div class="spotlight-card-label"><span>专属交互机关</span><span class="spotlight-trigger-pill">${ip.trigger}</span></div>
                 <div class="spotlight-card-val" style="color:${ip.color}">${ip.icon} ${ip.name}</div>
                 <div class="spotlight-card-sub">${ip.desc}</div>
               </div>
-            ` : ''}
+            ` : '')}
           </div>
           <div class="wm-loadout-mini">
-            <div style="font-weight:700;color:#f4d29b;">当前出征整备</div>
+            <div style="font-weight:700;color:#f4d29b;">当前出征整备${charDef ? ` · ${charDef.icon} ${charDef.name}` : ''}</div>
             <div>主动技：${pSk ? `${pSk.icon} ${pSk.name}` : '无'} ｜ 秘技：${sSk ? `${sSk.icon} ${sSk.name}` : '未装配'} ｜ 武器：${eqW} ｜ 遗物：${eqRCount} 件</div>
+            ${ip && specWep ? `<div style="color:${ip.color}">机关：${ip.icon} ${ip.name}（${ip.trigger}）</div>` : ''}
             ${heat > 0 ? `<div style="color:#fb923c">灾变热度 Lv.${heat}：敌血 +${heat * 10}% ｜ 收益 +${heat * 15}%</div>` : ''}
             ${bl ? `<div style="color:${bl.color}">熔炉赐福：${bl.icon} ${bl.name}</div>` : ''}
           </div>
@@ -1273,6 +1345,7 @@
     $,
     showScreen,
     syncHeroName,
+    renderCharacterModal,
     renderProfileModal,
     syncQuestBanner,
     syncKeybindLabels,

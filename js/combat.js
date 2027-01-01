@@ -43,18 +43,26 @@
   function createPlayer(saveData, difficulty) {
     const up = (saveData && saveData.upgrades) || {};
     const blessing = (saveData && saveData.activeBlessing) || null;
-    const maxHp = 6 + (up.vitality || 0) * 2;
-    const shield = (up.fortune || 0) * 2 + (blessing === 'blessing_aegis' ? 4 : 0);
+    const charId = (saveData && saveData.characterId && XLY.CHARACTERS && XLY.CHARACTERS[saveData.characterId])
+      ? saveData.characterId
+      : 'vanguard';
+    const charDef = (XLY.CHARACTERS && XLY.CHARACTERS[charId]) || null;
+    const cMods = (charDef && charDef.mods) || {};
+    const maxHp = Math.max(4, 6 + (up.vitality || 0) * 2 + (cMods.maxHpBonus || 0));
+    const shield = (up.fortune || 0) * 2 + (blessing === 'blessing_aegis' ? 4 : 0) + (cMods.shieldBonus || 0);
     const coins = 8 + (up.scavenger || 0) * 12 + (blessing === 'blessing_greed' ? 30 : 0);
     const bombs = 2 + (up.demolition || 0) + (blessing === 'blessing_stash' ? 2 : 0);
     const keys = 1 + (up.key_mastery || 0) + (blessing === 'blessing_stash' ? 2 : 0);
 
-    // Apply carry-out stash weapon & relics
-    let startWeapons = [XLY.WEAPONS.pulse_pistol, XLY.WEAPONS.chainsaw_blade];
+    // Character default starting weapons (override with stash equipped weapon if set)
+    const defaultPair = (charDef && Array.isArray(charDef.startWeapons) && charDef.startWeapons.length >= 2)
+      ? charDef.startWeapons.map((wid) => XLY.WEAPONS[wid]).filter(Boolean)
+      : [XLY.WEAPONS.pulse_pistol, XLY.WEAPONS.chainsaw_blade];
+    let startWeapons = defaultPair.length >= 2 ? defaultPair.slice(0, 2) : [XLY.WEAPONS.pulse_pistol, XLY.WEAPONS.chainsaw_blade];
     const st = (saveData && saveData.stash) || {};
     if (st.equippedWeapon && Array.isArray(st.weapons) && st.weapons.includes(st.equippedWeapon) && XLY.WEAPONS[st.equippedWeapon]) {
       const ew = XLY.WEAPONS[st.equippedWeapon];
-      const backup = ew.id === 'pulse_pistol' ? XLY.WEAPONS.chainsaw_blade : XLY.WEAPONS.pulse_pistol;
+      const backup = ew.id === startWeapons[1].id ? startWeapons[0] : startWeapons[1];
       startWeapons = [ew, backup];
     }
     const maxRelicSlots = 1 + (up.stash_slots || 0);
@@ -67,7 +75,10 @@
     }
 
     const skState = (saveData && saveData.skills) || {};
+    const primarySkillId = skState.equippedPrimary || (charDef && charDef.primarySkill) || 'dragon_slash';
+    const secretSkillId = skState.equippedSecret || (charDef && charDef.secretSkill) || null;
     const p = {
+      characterId: charId,
       x: C.CENTER_X,
       y: C.CENTER_Y,
       vx: 0,
@@ -89,8 +100,8 @@
       synergies: [],
       runDamageBonus: 0,
       activeBlessing: blessing,
-      primarySkillId: skState.equippedPrimary || 'dragon_slash',
-      secretSkillId: skState.equippedSecret || null,
+      primarySkillId,
+      secretSkillId,
       phoenixUsed: false,
       fireCd: 0,
       recoil: 0,
@@ -141,11 +152,13 @@
     for (const rid of player.relics) counts[rid] = (counts[rid] || 0) + 1;
 
     const bl = player.activeBlessing;
-    let dmgMult = 1 + (up.arsenal || 0) * 0.08 + (player.runDamageBonus || 0) + (bl === 'blessing_fury' ? 0.2 : 0);
-    let fireRateMult = 1 + (up.fire_rate || 0) * 0.06 + (bl === 'blessing_haste' ? 0.15 : 0);
-    let moveSpeedPct = (up.agility || 0) * 0.06 + (bl === 'blessing_haste' ? 0.15 : 0);
-    let critChance = 0.06 + (up.precision || 0) * 0.05 + (bl === 'blessing_crit' ? 0.14 : 0);
-    let critMult = 1.75 + (up.crit_power || 0) * 0.15;
+    const charDef = (XLY.CHARACTERS && XLY.CHARACTERS[player.characterId || 'vanguard']) || null;
+    const cMods = (charDef && charDef.mods) || {};
+    let dmgMult = 1 + (up.arsenal || 0) * 0.08 + (player.runDamageBonus || 0) + (bl === 'blessing_fury' ? 0.2 : 0) + (cMods.dmgMult || 0);
+    let fireRateMult = 1 + (up.fire_rate || 0) * 0.06 + (bl === 'blessing_haste' ? 0.15 : 0) + (cMods.fireRateMult || 0);
+    let moveSpeedPct = (up.agility || 0) * 0.06 + (bl === 'blessing_haste' ? 0.15 : 0) + (cMods.moveSpeedPct || 0);
+    let critChance = 0.06 + (up.precision || 0) * 0.05 + (bl === 'blessing_crit' ? 0.14 : 0) + (cMods.critChance || 0);
+    let critMult = 1.75 + (up.crit_power || 0) * 0.15 + (cMods.critMult || 0);
     let extraProjectiles = 0;
     let homing = 0;
     let homingBoost = 0;
@@ -153,16 +166,16 @@
     let pierce = 0;
     let chainLightning = 0;
     let orbitalCount = 0;
-    let poison = 0;
+    let poison = cMods.poison || 0;
     let frost = 0;
     let killHealChance = (up.vampiric_edge || 0) * 0.02;
     let goldenGreed = 0;
     let explosiveCrit = 0;
     let bombDmgMult = 1 + (up.demolition || 0) * 0.2;
-    let dodgeCdPct = -(up.agility || 0) * 0.08;
+    let dodgeCdPct = -(up.agility || 0) * 0.08 + (cMods.dodgeCdPct || 0);
     let phantomMine = 0;
     let dragonHeart = 0;
-    let entropyMult = 1 + (up.entropy_core || 0) * 0.15;
+    let entropyMult = 1 + (up.entropy_core || 0) * 0.15 + (cMods.entropyMult || 0);
     let overdriveBonus = 0;
     let parryReflect = 0;
     let parryEntropy = 0;
@@ -383,7 +396,7 @@
       superShot: superShot > 0,
       superOrbital: superOrbital > 0,
       bonusRelicLuck: bonusRelicLuck > 0,
-      skillCdMult: Math.max(0.55, 1 - (up.skill_haste || 0) * 0.07)
+      skillCdMult: Math.max(0.42, 1 - (up.skill_haste || 0) * 0.07 + ((cMods && cMods.skillCdPct) || 0))
     };
     return player.stats;
   }
@@ -825,7 +838,7 @@
       }
     }
 
-    if (p.stats.poison > 0 && !opts.dot) e.poisonTimer = 3.2;
+    if ((p.stats.poison > 0 || opts.poison) && !opts.dot) e.poisonTimer = 3.2;
     if ((p.stats.frost > 0 || opts.frost) && !opts.dot) e.frostTimer = 2.2;
 
     if (opts.knockback && opts.fromX !== undefined && !e.isBoss) {
@@ -837,7 +850,16 @@
     if (!opts.dot) {
       XLY.Audio.playHit(isCrit);
       state.hitMarker = { x: e.x, y: e.y, timer: isCrit ? 0.2 : 0.13, maxTimer: isCrit ? 0.2 : 0.13, crit: isCrit };
-      addFloat(state, e.x + (Math.random() - 0.5) * 16, e.y - e.radius - 4, isCrit ? `${finalDmg}!` : `${finalDmg}`, isCrit ? '#fde047' : '#f8fafc', isCrit ? 16 : 12);
+      const disp = XLY.formatDisplayDamage ? XLY.formatDisplayDamage(finalDmg, { jitter: true }) : { value: finalDmg, text: String(finalDmg) };
+      const isSixDigit = disp.value >= 100000;
+      addFloat(
+        state,
+        e.x + (Math.random() - 0.5) * 20,
+        e.y - e.radius - 6,
+        isCrit ? `${disp.text}!` : disp.text,
+        isCrit ? '#fde047' : (isSixDigit ? '#fed7aa' : '#f8fafc'),
+        isCrit ? (isSixDigit ? 19 : 16) : (isSixDigit ? 15 : 13)
+      );
       spawnBurst(state, e.x, e.y, isCrit ? '#fbbf24' : e.accent, isCrit ? 8 : 4, 110);
       if (opts.fromX !== undefined && state.particles) {
         const sprayA = Math.atan2(e.y - opts.fromY, e.x - opts.fromX);
@@ -1011,16 +1033,29 @@
       }
       room.pickups.push({ id: `bh_${Math.random()}`, kind: 'heart', x: e.x - 24, y: e.y + 10 });
       room.pickups.push({ id: `bs_${Math.random()}`, kind: 'shield', x: e.x + 24, y: e.y + 10 });
-      // Drop legendary/epic relic pedestal
+      // Drop legendary/epic relic pedestal + biome-exclusive special weapon pedestal
       const bRel = XLY.Dungeon.pickRelicId(['legendary', 'epic'], p.relics, 3);
+      const biomeObj = state.floor && XLY.BIOMES ? XLY.BIOMES[state.floor.biomeId] : null;
+      const specWepId = biomeObj && biomeObj.specialWeapon && XLY.WEAPONS[biomeObj.specialWeapon] ? biomeObj.specialWeapon : null;
+      const alreadyHasSpec = specWepId && (p.weapons || []).some((w) => w && w.id === specWepId);
       room.pedestals.push({
         id: `boss_rel_${Date.now()}`,
         kind: 'relic',
         itemId: bRel,
-        x: C.CENTER_X,
+        x: specWepId && !alreadyHasSpec ? C.CENTER_X - 86 : C.CENTER_X,
         y: C.CENTER_Y + 75,
         taken: false
       });
+      if (specWepId && !alreadyHasSpec) {
+        room.pedestals.push({
+          id: `boss_spec_wep_${Date.now()}`,
+          kind: 'weapon',
+          itemId: specWepId,
+          x: C.CENTER_X + 86,
+          y: C.CENTER_Y + 75,
+          taken: false
+        });
+      }
     } else {
       if (XLY.Save && XLY.Save.recordCodex && e.defId) XLY.Save.recordCodex('enemies', e.defId, 1);
       const coins = Math.max(1, Math.round((e.coinDrop || 2) * p.stats.coinMult * mutCoinMult * heatRewardMult * (e.bountyTag ? 2 : 1)));
@@ -1210,7 +1245,23 @@
         const px = p.x + segX * t;
         const py = p.y + segY * t;
         if (dist(px, py, e.x, e.y) <= e.radius + 14) {
-          damageEnemy(state, e, dmg * (1 + p.stats.extraProjectiles * 0.25) * (isSuper ? 1.55 : 1), { fromX: p.x, fromY: p.y, ignoreShield: true, forceCrit: isSuper, superOrbital: isSuper });
+          damageEnemy(state, e, dmg * (1 + p.stats.extraProjectiles * 0.25) * (isSuper ? 1.55 : 1), {
+            fromX: p.x, fromY: p.y, ignoreShield: true, forceCrit: isSuper, superOrbital: isSuper,
+            frost: Boolean(w.extraFrost), poison: Boolean(w.extraPoison)
+          });
+        }
+      }
+      if (w.bonusHoming > 0) {
+        for (let hi = 0; hi < w.bonusHoming; hi++) {
+          const ha = baseAngle + (hi - (w.bonusHoming - 1) / 2) * 0.36;
+          room.bullets.push({
+            fromPlayer: true, homing: true,
+            x: p.x + Math.cos(ha) * 20, y: p.y + Math.sin(ha) * 20,
+            vx: Math.cos(ha) * 460, vy: Math.sin(ha) * 460,
+            radius: 7, color: w.color, glow: w.glow,
+            damage: dmg * 0.42, life: 1.7, pierce: 1 + p.stats.pierce, bounces: p.stats.bounces,
+            frostSplash: Boolean(w.extraFrost), extraPoison: Boolean(w.extraPoison), trail: [{ x: p.x, y: p.y }], hitIds: new Set()
+          });
         }
       }
       // Trigger shootable interactive props along the rail
@@ -1260,7 +1311,10 @@
       for (const e of room.enemies) {
         if (e.hp <= 0) continue;
         if (dist(p.x, p.y, e.x, e.y) <= w.range + e.radius) {
-          damageEnemy(state, e, dmg * (isSuper ? 1.55 : 1), { fromX: p.x, fromY: p.y, knockback: 310, ignoreShield: true, forceCrit: isSuper, superOrbital: isSuper });
+          damageEnemy(state, e, dmg * (isSuper ? 1.55 : 1), {
+            fromX: p.x, fromY: p.y, knockback: 310, ignoreShield: true, forceCrit: isSuper, superOrbital: isSuper,
+            poison: Boolean(w.extraPoison), frost: Boolean(w.extraFrost)
+          });
         }
       }
       room.bullets = room.bullets.filter((b) => b.fromPlayer || dist(p.x, p.y, b.x, b.y) > w.range);
@@ -1313,11 +1367,12 @@
           glow: isSuper ? '#f59e0b' : w.glow,
           damage: dmg * (isSuper ? 1.55 : 1),
           life: w.range / spd,
-          pierce: w.behavior === 'boomerang' ? 99 : (w.behavior === 'pierce_fan' ? 3 + p.stats.pierce : (w.behavior === 'flame' ? 4 + p.stats.pierce : (w.behavior === 'tesla_orb' ? 99 : p.stats.pierce))) + (isSuper ? 2 : 0),
-          bounces: w.behavior === 'boomerang' ? 0 : p.stats.bounces,
-          homing: w.behavior === 'homing' || p.stats.homing,
+          pierce: w.behavior === 'boomerang' ? 99 : (w.behavior === 'pierce_fan' ? 3 + p.stats.pierce : (w.behavior === 'ricochet_fan' ? 1 + p.stats.pierce : (w.behavior === 'flame' ? 4 + p.stats.pierce : (w.behavior === 'tesla_orb' ? 99 : p.stats.pierce)))) + (isSuper ? 2 : 0),
+          bounces: w.behavior === 'boomerang' ? 0 : (w.behavior === 'ricochet_fan' ? 2 + p.stats.bounces : p.stats.bounces),
+          homing: w.behavior === 'homing' || Boolean(w.extraHoming) || p.stats.homing,
           boomerang: w.behavior === 'boomerang',
-          frostSplash: w.behavior === 'frost_mortar',
+          frostSplash: w.behavior === 'frost_mortar' || Boolean(w.extraFrost),
+          extraPoison: Boolean(w.extraPoison),
           teslaOrb: w.behavior === 'tesla_orb',
           flame: w.behavior === 'flame',
           solarBlast: w.behavior === 'solar_meteor',
@@ -1470,6 +1525,110 @@
       return;
     }
 
+    if (skId === 'iaido_flash') {
+      const oldX = p.x; const oldY = p.y;
+      const jump = sk.radius || 195;
+      const ang = p.aimAngle;
+      const nx = clamp(p.x + Math.cos(ang) * jump, C.ROOM_MIN_X + p.radius + 4, C.ROOM_MAX_X - p.radius - 4);
+      const ny = clamp(p.y + Math.sin(ang) * jump, C.ROOM_MIN_Y + p.radius + 4, C.ROOM_MAX_Y - p.radius - 4);
+      p.x = nx; p.y = ny;
+      p.invulnTimer = Math.max(p.invulnTimer || 0, 0.38);
+      if (p.scarf) p.scarf.forEach((pt) => { pt.x = p.x; pt.y = p.y; });
+      state.beams.push({ x1: oldX, y1: oldY, x2: nx, y2: ny, color: '#22d3ee', width: 18, life: 0.28 });
+      state.slashes.push({ x: nx, y: ny, angle: ang, arc: 2.2, radius: 115, color: '#fbbf24', life: 0.26, maxLife: 0.26 });
+      const segX = nx - oldX; const segY = ny - oldY; const lenSq = segX * segX + segY * segY || 1;
+      for (const e of room.enemies) {
+        if (e.hp <= 0) continue;
+        const t = clamp(((e.x - oldX) * segX + (e.y - oldY) * segY) / lenSq, 0, 1);
+        if (dist(oldX + segX * t, oldY + segY * t, e.x, e.y) <= e.radius + 44) {
+          damageEnemy(state, e, sk.dmg * dmgMult, { fromX: oldX, fromY: oldY, forceCrit: true, ignoreShield: true, knockback: 220 });
+        }
+      }
+      room.bullets = room.bullets.filter((b) => {
+        if (b.fromPlayer) return true;
+        const t = clamp(((b.x - oldX) * segX + (b.y - oldY) * segY) / lenSq, 0, 1);
+        return dist(oldX + segX * t, oldY + segY * t, b.x, b.y) > 48;
+      });
+      XLY.Audio.playSlash();
+      addShake(state, 6);
+      addFloat(state, p.x, p.y - 36, '居合瞬斩!', '#22d3ee', 17);
+      return;
+    }
+
+    if (skId === 'arcane_nova') {
+      const r = sk.radius || 175;
+      state.rings.push({ x: p.x, y: p.y, r: 12, maxR: r, color: '#c084fc', life: 0.34 });
+      state.rings.push({ x: p.x, y: p.y, r: 24, maxR: r * 0.72, color: '#e879f9', life: 0.26 });
+      spawnBurst(state, p.x, p.y, '#e879f9', 20, 210);
+      for (const e of room.enemies) {
+        if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= r + e.radius) {
+          damageEnemy(state, e, sk.dmg * dmgMult, { fromX: p.x, fromY: p.y, ignoreShield: true, knockback: 180 });
+        }
+      }
+      for (let i = 0; i < 6; i++) {
+        const a = p.aimAngle + (Math.PI * 2 / 6) * i;
+        room.bullets.push({
+          fromPlayer: true, homing: true,
+          x: p.x + Math.cos(a) * 18, y: p.y + Math.sin(a) * 18,
+          vx: Math.cos(a) * 430, vy: Math.sin(a) * 430,
+          radius: 7, color: '#e879f9', glow: '#a855f7',
+          damage: sk.dmg * 0.55 * dmgMult, life: 2.0, pierce: 1, bounces: 0,
+          trail: [{ x: p.x, y: p.y }], hitIds: new Set()
+        });
+      }
+      XLY.Audio.playHit(true);
+      addFloat(state, p.x, p.y - 36, '奥术星爆!', '#e879f9', 17);
+      return;
+    }
+
+    if (skId === 'quake_slam') {
+      const r = sk.radius || 215;
+      p.shield = Math.min(12, (p.shield || 0) + 1);
+      state.rings.push({ x: p.x, y: p.y, r: 16, maxR: r, color: '#fb923c', life: 0.38 });
+      spawnBurst(state, p.x, p.y, '#f97316', 24, 240);
+      for (const e of room.enemies) {
+        if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= r + e.radius) {
+          damageEnemy(state, e, sk.dmg * dmgMult, { fromX: p.x, fromY: p.y, frost: true, knockback: 340, ignoreShield: true });
+        }
+      }
+      room.bullets = room.bullets.filter((b) => b.fromPlayer || dist(p.x, p.y, b.x, b.y) > r);
+      XLY.Audio.playExplosion();
+      addShake(state, 9);
+      addFloat(state, p.x, p.y - 36, '震地重锤 +护盾!', '#fb923c', 17);
+      return;
+    }
+
+    if (skId === 'shadow_step') {
+      let target = null; let bestD = 420;
+      for (const e of room.enemies) {
+        if (e.hp <= 0) continue;
+        const d = dist(p.x, p.y, e.x, e.y);
+        if (d < bestD) { bestD = d; target = e; }
+      }
+      const oldX = p.x; const oldY = p.y;
+      if (target) {
+        const ang = Math.atan2(target.y - p.y, target.x - p.x);
+        p.x = clamp(target.x + Math.cos(ang) * (target.radius + 26), C.ROOM_MIN_X + 24, C.ROOM_MAX_X - 24);
+        p.y = clamp(target.y + Math.sin(ang) * (target.radius + 26), C.ROOM_MIN_Y + 24, C.ROOM_MAX_Y - 24);
+        p.aimAngle = Math.atan2(target.y - p.y, target.x - p.x);
+      } else {
+        p.x = clamp(p.x + Math.cos(p.aimAngle) * 165, C.ROOM_MIN_X + 24, C.ROOM_MAX_X - 24);
+        p.y = clamp(p.y + Math.sin(p.aimAngle) * 165, C.ROOM_MIN_Y + 24, C.ROOM_MAX_Y - 24);
+      }
+      if (p.scarf) p.scarf.forEach((pt) => { pt.x = p.x; pt.y = p.y; });
+      p.invulnTimer = Math.max(p.invulnTimer || 0, 0.42);
+      state.beams.push({ x1: oldX, y1: oldY, x2: p.x, y2: p.y, color: '#f43f5e', width: 8, life: 0.22 });
+      state.slashes.push({ x: p.x, y: p.y, angle: p.aimAngle, arc: 2.3, radius: sk.radius || 145, color: '#f43f5e', life: 0.24, maxLife: 0.24 });
+      for (const e of room.enemies) {
+        if (e.hp > 0 && dist(p.x, p.y, e.x, e.y) <= (sk.radius || 145) + e.radius) {
+          damageEnemy(state, e, sk.dmg * dmgMult, { fromX: p.x, fromY: p.y, forceCrit: true, poison: true, ignoreShield: true });
+        }
+      }
+      XLY.Audio.playPerfectDodge();
+      addFloat(state, p.x, p.y - 36, '暗影袭杀!', '#f43f5e', 17);
+      return;
+    }
+
     // Default: dragon_slash
     XLY.Audio.playSlash();
     const reach = sk.radius || 112;
@@ -1613,6 +1772,75 @@
       addShake(state, 10);
       XLY.Audio.playShoot('rail');
       addFloat(state, p.x, p.y - 36, '烈阳裁决!', '#fde047', 19);
+    } else if (skId === 'blade_storm') {
+      const swordCount = 12;
+      for (let i = 0; i < swordCount; i++) {
+        const a = (Math.PI * 2 / swordCount) * i + p.aimAngle;
+        room.bullets.push({
+          fromPlayer: true, homing: true, isArrow: true,
+          x: p.x + Math.cos(a) * 28, y: p.y + Math.sin(a) * 28,
+          vx: Math.cos(a) * 560, vy: Math.sin(a) * 560,
+          radius: 8, color: '#fbbf24', glow: '#22d3ee',
+          damage: sk.dmg * dmgMult, life: 2.2, pierce: 2, bounces: 0,
+          trail: [{ x: p.x, y: p.y }], hitIds: new Set()
+        });
+      }
+      state.rings.push({ x: p.x, y: p.y, r: 16, maxR: 220, color: '#22d3ee', life: 0.35 });
+      XLY.Audio.playSlash();
+      addShake(state, 7);
+      addFloat(state, p.x, p.y - 36, '万剑天阵!', '#fbbf24', 19);
+    } else if (skId === 'singularity_collapse') {
+      const tx = clamp(p.x + Math.cos(p.aimAngle) * 160, C.ROOM_MIN_X + 64, C.ROOM_MAX_X - 64);
+      const ty = clamp(p.y + Math.sin(p.aimAngle) * 160, C.ROOM_MIN_Y + 64, C.ROOM_MAX_Y - 64);
+      if (!state.wells) state.wells = [];
+      state.wells.push({
+        x: tx, y: ty, radius: sk.radius || 210, dmg: sk.dmg * 0.28 * dmgMult,
+        life: sk.duration || 3.4, maxLife: sk.duration || 3.4, tickCd: 0.2
+      });
+      triggerExplosion(state, tx, ty, 140, sk.dmg * dmgMult, false);
+      XLY.Audio.playOverdrive();
+      addFloat(state, p.x, p.y - 36, '虚空坍缩!', '#e879f9', 19);
+    } else if (skId === 'fortress_cannon') {
+      p.shield = Math.min(14, (p.shield || 0) + 4);
+      const len = 960;
+      [-0.18, 0, 0.18].forEach((off) => {
+        const ang = p.aimAngle + off;
+        const segX = Math.cos(ang) * len;
+        const segY = Math.sin(ang) * len;
+        state.beams.push({ x1: p.x, y1: p.y, x2: p.x + segX, y2: p.y + segY, color: off === 0 ? '#f97316' : '#fde047', width: off === 0 ? 18 : 11, life: 0.34 });
+        for (const e of room.enemies) {
+          if (e.hp <= 0) continue;
+          const t = clamp(((e.x - p.x) * segX + (e.y - p.y) * segY) / (len * len), 0, 1);
+          if (dist(p.x + segX * t, p.y + segY * t, e.x, e.y) <= e.radius + 32) {
+            damageEnemy(state, e, sk.dmg * dmgMult, { fromX: p.x, fromY: p.y, ignoreShield: true });
+          }
+        }
+      });
+      addShake(state, 11);
+      XLY.Audio.playShoot('rail');
+      addFloat(state, p.x, p.y - 36, '要塞轨道炮 +2护盾!', '#f97316', 19);
+    } else if (skId === 'reaper_bloom') {
+      const cnt = 16;
+      for (let i = 0; i < cnt; i++) {
+        const a = (Math.PI * 2 / cnt) * i;
+        room.bullets.push({
+          fromPlayer: true, isArrow: true, extraPoison: true,
+          x: p.x + Math.cos(a) * 18, y: p.y + Math.sin(a) * 18,
+          vx: Math.cos(a) * 600, vy: Math.sin(a) * 600,
+          radius: 7.5, color: '#f43f5e', glow: '#c084fc',
+          damage: sk.dmg * dmgMult, life: 1.5, pierce: 3, bounces: 1,
+          trail: [{ x: p.x, y: p.y }], hitIds: new Set()
+        });
+      }
+      for (const e of room.enemies) {
+        if (e.hp > 0 && !e.isBoss && e.hp / e.maxHp <= 0.35) {
+          damageEnemy(state, e, e.hp + 10, { fromX: p.x, fromY: p.y, forceCrit: true, poison: true, ignoreShield: true });
+        }
+      }
+      state.rings.push({ x: p.x, y: p.y, r: 16, maxR: 260, color: '#f43f5e', life: 0.34 });
+      XLY.Audio.playSlash();
+      addShake(state, 8);
+      addFloat(state, p.x, p.y - 36, '绝命收割!', '#fb7185', 19);
     }
     return true;
   }
@@ -2112,6 +2340,68 @@
       return true;
     }
 
+    if (prop.type === 'smuggler_crate') {
+      prop.used = true;
+      room.bullets = bullets.filter((b) => b.fromPlayer || dist(prop.x, prop.y, b.x, b.y) > 210);
+      state.rings.push({ x: prop.x, y: prop.y, r: 14, maxR: 210, color: '#fbbf24', life: 0.35 });
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 / 8) * i;
+        room.bullets.push({ fromPlayer: true, x: prop.x, y: prop.y, vx: Math.cos(a) * 520, vy: Math.sin(a) * 520, radius: 7, color: '#fbbf24', glow: '#d97706', damage: 28 * dmgMult, life: 1.1, pierce: 1, bounces: 1, hitIds: new Set() });
+      }
+      if (!room.pickups) room.pickups = [];
+      for (let c = 0; c < 3; c++) room.pickups.push({ id: `sc_${Date.now()}_${c}`, kind: 'coin', x: prop.x + (c - 1) * 18, y: prop.y + 8, value: 3 });
+      XLY.Audio.playExplosion();
+      addFloat(state, prop.x, prop.y - 28, '走私军火引爆！', '#fbbf24', 16);
+      return true;
+    }
+
+    if (prop.type === 'vault_prism') {
+      prop.used = true;
+      state.rings.push({ x: prop.x, y: prop.y, r: 16, maxR: 380, color: '#2dd4bf', life: 0.38 });
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 / 6) * i;
+        state.beams.push({ x1: prop.x, y1: prop.y, x2: prop.x + Math.cos(a) * 420, y2: prop.y + Math.sin(a) * 420, color: '#2dd4bf', width: 8, life: 0.28 });
+      }
+      for (const e of enemies) {
+        if (e.hp > 0) {
+          e.frostTimer = Math.max(e.frostTimer || 0, 3.2);
+          damageEnemy(state, e, 36 * dmgMult, { fromX: prop.x, fromY: prop.y, frost: true, ignoreShield: true });
+        }
+      }
+      XLY.Audio.playParry();
+      addFloat(state, prop.x, prop.y - 28, '时空棱镜折射！', '#2dd4bf', 16);
+      return true;
+    }
+
+    if (prop.type === 'blood_brazier') {
+      prop.used = true;
+      p.shield += 2;
+      gainEntropy(state, 25);
+      state.rings.push({ x: prop.x, y: prop.y, r: 14, maxR: 195, color: '#f43f5e', life: 0.36 });
+      for (const e of enemies) {
+        if (e.hp > 0 && dist(prop.x, prop.y, e.x, e.y) <= 195 + e.radius) {
+          damageEnemy(state, e, 52 * dmgMult, { fromX: prop.x, fromY: prop.y, ignoreShield: true, knockback: 260 });
+        }
+      }
+      XLY.Audio.playExplosion();
+      addFloat(state, prop.x, prop.y - 28, '血誓火盆 +护盾 +25熵能', '#fb7185', 16);
+      return true;
+    }
+
+    if (prop.type === 'eclipse_obelisk') {
+      prop.used = true;
+      gainEntropy(state, 40);
+      room.bullets = bullets.filter((b) => b.fromPlayer);
+      state.rings.push({ x: prop.x, y: prop.y, r: 18, maxR: 540, color: '#f59e0b', life: 0.44 });
+      for (const e of enemies) {
+        if (e.hp > 0) damageEnemy(state, e, 48 * dmgMult, { fromX: prop.x, fromY: prop.y, ignoreShield: true });
+      }
+      XLY.Audio.playOverdrive();
+      addShake(state, 10);
+      addFloat(state, prop.x, prop.y - 28, '日蚀脉冲！+40熵能', '#f59e0b', 16);
+      return true;
+    }
+
     if (prop.type === 'locked_chest') {
       if ((p.keys || 0) < 1) {
         addFloat(state, prop.x, prop.y - 28, '需要 1 把钥匙 ⚷', '#fbbf24', 14);
@@ -2316,12 +2606,14 @@
       b.y += Math.sin(ang) * b.speed * 0.72 * moveScale * dt;
     }
 
+    if ((b.castGlow || 0) > 0) b.castGlow = Math.max(0, b.castGlow - dt);
     b.patternTimer -= dt;
     if (b.patternTimer <= 0) {
       const diffCfg = C.DIFFICULTIES[state.difficulty] || C.DIFFICULTIES.normal;
       const bSpd = diffCfg.bulletSpdMult || 1;
       const pat = b.patterns[b.patternIdx % b.patterns.length];
       b.patternIdx++;
+      b.castGlow = 0.65;
       b.patternTimer = (b.phase === 2 ? 1.55 : 2.1) / (diffCfg.bossAggro || 1);
 
       if (pat === 'charge') {
@@ -2388,6 +2680,63 @@
         const cnt = b.phase === 2 ? 22 : 16;
         fireRadial(room, b.x, b.y, cnt, 200, b.accent, 7, state.time * 0.8);
         fireRadial(room, b.x, b.y, Math.floor(cnt * 0.6), 145, '#fde047', 6, -state.time * 0.8 + 0.2);
+      } else if (pat === 'sweeping_laser') {
+        const rays = b.phase === 2 ? 4 : 2;
+        for (let i = 0; i < rays; i++) {
+          const a = ang + (Math.PI * 2 / rays) * i + 0.15;
+          state.telegraphs.push({ x: b.x, y: b.y, angle: a, timer: 0.72, color: b.accent || '#ef4444', bossLaser: true });
+          state.telegraphs.push({ x: b.x, y: b.y, angle: a + 0.34, timer: 1.05, color: '#fde047', bossLaser: true });
+        }
+        addFloat(state, b.x, b.y - b.radius - 18, '【旋转死光】', b.accent || '#ef4444', 15);
+      } else if (pat === 'meteor_rain') {
+        const drops = b.phase === 2 ? 7 : 4;
+        for (let i = 0; i < drops; i++) {
+          const lead = i === 0 ? 0.2 : (Math.random() - 0.5) * 2.2;
+          const mx = clamp(p.x + p.vx * lead + (Math.random() - 0.5) * 240, C.ROOM_MIN_X + 64, C.ROOM_MAX_X - 64);
+          const my = clamp(p.y + p.vy * lead + (Math.random() - 0.5) * 190, C.ROOM_MIN_Y + 64, C.ROOM_MAX_Y - 64);
+          state.hazards.push({ x: mx, y: my, r: 58, timer: 0.8 + i * 0.14, maxTimer: 0.8 + i * 0.14, color: b.accent || '#f97316', meteorBurst: true });
+        }
+        addFloat(state, b.x, b.y - b.radius - 18, '【陨星齐落】', '#fbbf24', 15);
+      } else if (pat === 'gravity_vortex') {
+        const pullA = Math.atan2(b.y - p.y, b.x - p.x);
+        p.vx += Math.cos(pullA) * (b.phase === 2 ? 260 : 200);
+        p.vy += Math.sin(pullA) * (b.phase === 2 ? 260 : 200);
+        state.rings.push({ x: b.x, y: b.y, r: 220, maxR: 28, color: b.accent || '#a855f7', life: 0.42 });
+        fireRadial(room, b.x, b.y, b.phase === 2 ? 14 : 10, 185 * bSpd, b.accent || '#c084fc', 7.5, ang);
+        addFloat(state, b.x, b.y - b.radius - 18, '【引力黑洞】', '#c084fc', 15);
+      } else if (pat === 'mirror_clones') {
+        const clones = b.phase === 2 ? 3 : 2;
+        for (let i = 0; i < clones; i++) {
+          const ca = ang + Math.PI * 0.55 + (Math.PI * 2 / clones) * i;
+          const cx = clamp(p.x + Math.cos(ca) * 210, C.ROOM_MIN_X + 60, C.ROOM_MAX_X - 60);
+          const cy = clamp(p.y + Math.sin(ca) * 165, C.ROOM_MIN_Y + 60, C.ROOM_MAX_Y - 60);
+          state.rings.push({ x: cx, y: cy, r: 10, maxR: 48, color: b.accent || '#e879f9', life: 0.36 });
+          const aimP = Math.atan2(p.y - cy, p.x - cx);
+          [-0.22, 0, 0.22].forEach((off) => {
+            room.bullets.push({ fromPlayer: false, x: cx, y: cy, vx: Math.cos(aimP + off) * 245 * bSpd, vy: Math.sin(aimP + off) * 245 * bSpd, radius: 7, color: b.accent || '#e879f9', life: 2.8 });
+          });
+        }
+        addFloat(state, b.x, b.y - b.radius - 18, '【幻影齐射】', '#e879f9', 15);
+      } else if (pat === 'petal_bloom') {
+        const petals = b.phase === 2 ? 16 : 12;
+        for (let i = 0; i < petals; i++) {
+          const a1 = (Math.PI * 2 / petals) * i + state.time * 0.7;
+          const a2 = (Math.PI * 2 / petals) * i - state.time * 0.7 + 0.16;
+          room.bullets.push({ fromPlayer: false, x: b.x, y: b.y, vx: Math.cos(a1) * 210 * bSpd, vy: Math.sin(a1) * 210 * bSpd, radius: 7, color: b.accent, life: 3.1 });
+          room.bullets.push({ fromPlayer: false, x: b.x, y: b.y, vx: Math.cos(a2) * 155 * bSpd, vy: Math.sin(a2) * 155 * bSpd, radius: 6, color: '#fde047', life: 3.2 });
+        }
+        addFloat(state, b.x, b.y - b.radius - 18, '【双旋弹幕花】', '#fde047', 15);
+      } else if (pat === 'ring_prison') {
+        const count = b.phase === 2 ? 6 : 5;
+        const rad = 145;
+        for (let i = 0; i < count; i++) {
+          const a = (Math.PI * 2 / count) * i + state.time * 0.3;
+          const hx = clamp(p.x + Math.cos(a) * rad, C.ROOM_MIN_X + 54, C.ROOM_MAX_X - 54);
+          const hy = clamp(p.y + Math.sin(a) * rad, C.ROOM_MIN_Y + 54, C.ROOM_MAX_Y - 54);
+          state.hazards.push({ x: hx, y: hy, r: 48, timer: 0.95, maxTimer: 0.95, color: b.accent || '#ef4444' });
+        }
+        fireRadial(room, b.x, b.y, 8, 210 * bSpd, b.accent || '#ef4444', 7, ang);
+        addFloat(state, b.x, b.y - b.radius - 18, '【雷霆牢笼】', '#fca5a5', 15);
       } else if (pat === 'summon' && room.enemies.length < 4) {
         const biome = XLY.BIOMES[state.floor.biomeId] || XLY.BIOMES.vault;
         const eid = biome.enemyPool[0];
@@ -2496,6 +2845,17 @@
       state.telegraphs.push({ x: e.x, y: e.y, angle: ang, timer: 0.82, color: '#fde047' });
       fireRadial(room, e.x, e.y, 6, 190 * spdMult, '#fde047', 6, state.time);
       fireRadial(room, e.x, e.y, 6, 145 * spdMult, '#c084fc', 6, -state.time + 0.4);
+    } else if (sk.id === 'bazaar_coin_barrage') {
+      for (let i = -2; i <= 2; i++) shoot(ang + i * 0.18, 240, 6.5, '#fbbf24', { bounces: 1 });
+    } else if (sk.id === 'vault_prism_cage') {
+      state.telegraphs.push({ x: e.x, y: e.y, angle: ang - 0.16, timer: 0.8, color: '#2dd4bf' });
+      state.telegraphs.push({ x: e.x, y: e.y, angle: ang + 0.16, timer: 0.8, color: '#2dd4bf' });
+    } else if (sk.id === 'arena_blade_storm') {
+      e.dashTimer = 0.25; e.dashVx = Math.cos(ang) * 320; e.dashVy = Math.sin(ang) * 320;
+      fireRadial(room, e.x, e.y, 8, 215 * spdMult, '#f43f5e', 6.5, ang);
+    } else if (sk.id === 'eclipse_corona') {
+      state.hazards.push({ x: p.x, y: p.y, r: 54, timer: 0.92, maxTimer: 0.92, color: '#f59e0b' });
+      fireRadial(room, e.x, e.y, 8, 195 * spdMult, '#f59e0b', 6.5, state.time);
     }
     return true;
   }
@@ -2969,7 +3329,7 @@
           if (b.hitIds && b.hitIds.has(e.id)) continue;
           if (dist(b.x, b.y, e.x, e.y) <= e.radius + b.radius) {
             if (b.hitIds) b.hitIds.add(e.id);
-            damageEnemy(state, e, b.damage, { fromX: b.x, fromY: b.y, knockback: 95, frost: b.frostSplash, superOrbital: b.isSuperShot });
+            damageEnemy(state, e, b.damage, { fromX: b.x, fromY: b.y, knockback: 95, frost: b.frostSplash, poison: Boolean(b.extraPoison), superOrbital: b.isSuperShot });
             if (b.isMissile) {
               triggerExplosion(state, b.x, b.y, 78, b.damage * 0.9, false);
               dead = true; break;
@@ -3075,6 +3435,9 @@
           addShake(state, 12);
           XLY.Audio.playExplosion();
           fireRadial(room, h.x, h.y, h.waveCount || 12, 225, h.color || '#ef4444', 7, Math.random());
+        } else if (h.meteorBurst) {
+          addShake(state, 6);
+          fireRadial(room, h.x, h.y, 4, 185, h.color || '#fbbf24', 6, Math.PI / 4);
         }
         if (dist(p.x, p.y, h.x, h.y) <= h.r) damagePlayer(state, 1, h.x, h.y);
         return false;

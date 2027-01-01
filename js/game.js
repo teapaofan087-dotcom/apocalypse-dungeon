@@ -127,6 +127,36 @@
     XLY.UI.showScreen('screen-profile');
   }
 
+  let charReturnTarget = 'title';
+
+  function renderCharacterView() {
+    const $ = XLY.UI.$;
+    XLY.UI.renderCharacterModal((cid) => {
+      const res = XLY.Save.setCharacter(cid);
+      if (res && res.ok) {
+        XLY.Audio.playBuy();
+        XLY.UI.syncHeroName();
+        renderCharacterView();
+        const msg = $('character-msg');
+        if (msg) {
+          msg.style.color = '#6ee7b7';
+          msg.textContent = `已切换出战角色：${res.character.icon} ${res.character.name}（已自动装配其专属技能组）`;
+        }
+      }
+    });
+  }
+
+  function openCharacterModal(returnTarget) {
+    charReturnTarget = returnTarget || 'title';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    state.mode = 'characters';
+    const msg = XLY.UI.$('character-msg');
+    if (msg) msg.textContent = '';
+    renderCharacterView();
+    XLY.UI.showScreen('screen-characters');
+  }
+
   function refreshControlsModal() {
     XLY.UI.renderControlsModal(activeControlsTab, state, capturingKeyAction, (actId) => {
       capturingKeyAction = actId;
@@ -431,6 +461,9 @@
 
     const p = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
     const sp = snap.player;
+    if (sp.characterId && XLY.CHARACTERS && XLY.CHARACTERS[sp.characterId]) {
+      p.characterId = sp.characterId;
+    }
     p.hp = Math.max(1, Math.min(sp.maxHp || p.maxHp, sp.hp || p.hp));
     p.maxHp = sp.maxHp || p.maxHp;
     p.shield = sp.shield || 0;
@@ -750,6 +783,32 @@
       if (e.key === 'Enter') {
         e.preventDefault();
         doRedeemCode();
+      }
+    });
+    $('btn-title-character').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openCharacterModal('title');
+    });
+    $('btn-worldmap-character').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      openCharacterModal('chapters');
+    });
+    $('btn-hub-character').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      openCharacterModal('hub');
+    });
+    $('btn-characters-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (charReturnTarget === 'title') {
+        state.mode = 'title';
+        XLY.UI.renderTitleResume();
+        XLY.UI.showScreen('screen-title');
+      } else if (charReturnTarget === 'chapters') {
+        state.mode = 'chapters';
+        XLY.UI.renderChapters((id) => startChapter(id));
+        XLY.UI.showScreen('screen-chapters');
+      } else {
+        enterHub();
       }
     });
     $('btn-title-profile').addEventListener('click', () => {
