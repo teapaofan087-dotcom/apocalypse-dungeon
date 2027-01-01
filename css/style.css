@@ -1037,16 +1037,17 @@ html, body {
 
 /* Chapter Select: Act Tabs + Compact List + Spotlight */
 .chapters-shell {
-  max-width: 1020px;
-  width: min(95vw, 1020px);
-  max-height: min(90dvh, 690px);
+  max-width: 1060px;
+  width: min(96vw, 1060px);
+  max-height: min(92dvh, 720px);
+  overflow-y: auto;
 }
 
 .chapter-act-tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 6px;
   flex-shrink: 0;
 }
 
@@ -1107,8 +1108,8 @@ html, body {
   display: grid;
   grid-template-columns: 290px 1fr;
   gap: 16px;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  min-height: 290px;
   overflow: hidden;
 }
 
@@ -4958,26 +4959,40 @@ body.layout-editing .layout-selected {
     font-size: 12.5px;
   }
 
-  /* Chapter Select Mobile Overhaul */
+  /* Chapter Select Mobile Overhaul — compact header, immediately visible chapters, pinned enter button */
   .chapters-shell {
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
+    height: 100%;
+    overflow: hidden !important;
+    padding: 10px 10px 0 !important;
+    gap: 7px !important;
+  }
+
+  .chapters-shell .panel-header {
+    gap: 6px;
+    padding-bottom: 6px;
+    flex-shrink: 0;
+  }
+
+  .chapters-shell .panel-header h2 {
+    font-size: 14.5px;
   }
 
   .worldmap-keys-summary {
     display: flex;
     flex-wrap: nowrap;
     overflow-x: auto;
-    gap: 4px;
-    padding-bottom: 2px;
+    gap: 3px;
+    max-height: 22px;
+    align-items: center;
     -webkit-overflow-scrolling: touch;
   }
 
   .worldmap-top-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 4px;
     width: 100%;
     justify-content: flex-start;
   }
@@ -4990,35 +5005,38 @@ body.layout-editing .layout-selected {
   .worldmap-top-actions .mini-toggle-btn {
     flex: 1 1 auto;
     justify-content: center;
-    font-size: 11px;
-    padding: 5px 8px;
+    font-size: 10.5px;
+    padding: 4px 6px;
     white-space: nowrap;
   }
 
   .chapter-quest-banner {
-    font-size: 11px;
-    padding: 6px 8px;
-    flex-shrink: 0;
+    display: none;
   }
 
   .chapter-act-tabs {
     display: flex !important;
     flex-wrap: nowrap;
     overflow-x: auto;
-    gap: 6px;
+    gap: 5px;
     flex-shrink: 0;
-    padding-bottom: 3px;
+    margin-bottom: 0;
+    padding-bottom: 2px;
     -webkit-overflow-scrolling: touch;
   }
 
   .act-tab {
     flex: 0 0 auto;
-    min-width: 96px;
+    min-width: 86px;
     flex-direction: row !important;
     align-items: center !important;
     justify-content: space-between;
-    gap: 6px;
-    padding: 7px 10px;
+    gap: 5px;
+    padding: 6px 9px;
+  }
+
+  .act-tab-title {
+    font-size: 12px;
   }
 
   .act-tab-sub {
@@ -5028,15 +5046,19 @@ body.layout-editing .layout-selected {
   .chapter-browser {
     display: flex !important;
     flex-direction: column;
-    gap: 10px;
-    flex: none;
-    overflow: visible;
+    gap: 8px;
+    flex: 1 1 auto !important;
+    min-height: 180px !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 8px;
   }
 
   .chapter-list {
     display: grid !important;
     grid-template-columns: repeat(2, 1fr);
     gap: 6px;
+    flex-shrink: 0;
     max-height: none !important;
     overflow: visible !important;
     padding-right: 0;
@@ -5048,9 +5070,9 @@ body.layout-editing .layout-selected {
   }
 
   .chapter-row-idx {
-    width: 26px;
-    height: 26px;
-    font-size: 10.5px;
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
     flex-shrink: 0;
   }
 
@@ -5067,7 +5089,29 @@ body.layout-editing .layout-selected {
 
   .chapter-spotlight {
     overflow: visible !important;
-    flex: none;
+    flex-shrink: 0;
+  }
+
+  .chapters-footer {
+    position: sticky;
+    bottom: 0;
+    background: rgba(14, 16, 22, 0.96);
+    padding: 8px 0 10px !important;
+    margin-top: auto;
+    flex-shrink: 0;
+    z-index: 4;
+  }
+
+  .chapters-footer #btn-chapters-enter {
+    flex: 2 1 150px;
+    font-weight: 800;
+  }
+
+  .chapters-footer #btn-chapters-back,
+  .chapters-footer #btn-chapters-sanctuary {
+    flex: 0.7 1 68px;
+    padding: 9px 8px;
+    font-size: 12px;
   }
 
   .spotlight-banner {
@@ -5499,6 +5543,45 @@ body.layout-editing .layout-selected {
 
   .character-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .chapters-shell .panel-header {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 4px;
+  }
+
+  .chapters-shell .worldmap-keys-summary {
+    display: none;
+  }
+
+  .chapters-shell .worldmap-top-actions {
+    width: auto;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .chapters-shell .worldmap-top-actions .diff-selector {
+    width: auto;
+    min-width: 210px;
+  }
+
+  .chapters-shell .chapter-browser {
+    display: grid !important;
+    grid-template-columns: 220px 1fr;
+    gap: 10px;
+    min-height: 140px !important;
+  }
+
+  .chapters-shell .chapter-list {
+    display: flex !important;
+    flex-direction: column;
+    overflow-y: auto !important;
+  }
+
+  .chapters-shell .chapter-spotlight {
+    overflow-y: auto !important;
   }
 }
 

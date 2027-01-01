@@ -937,6 +937,18 @@
           onSelectChapter(b.id);
         });
       }
+      const footerEnter = $('btn-chapters-enter');
+      if (footerEnter) {
+        footerEnter.disabled = !st.unlocked;
+        footerEnter.textContent = st.unlocked
+          ? `进入 ${b.chapterLabel} · ${b.name}`
+          : `未解锁（需前置密匙）`;
+        footerEnter.onclick = () => {
+          if (!st.unlocked) return;
+          XLY.Audio.playUiClick();
+          onSelectChapter(b.id);
+        };
+      }
     }
   }
 
