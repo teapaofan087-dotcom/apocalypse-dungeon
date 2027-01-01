@@ -834,7 +834,7 @@ check('World map, strict earlier-chapter keys, 10 skills Lv.1-5, extraction carr
   assert.ok(XLY.Progression && XLY.CHAPTER_KEYS && XLY.WORLD_MAP && XLY.SKILLS && XLY.ACHIEVEMENTS, 'Missing progression exports');
   assert.equal(Object.keys(XLY.CHAPTER_KEYS).length, 20);
   assert.equal(Object.keys(XLY.SKILLS).length, 18);
-  assert.equal(XLY.ACHIEVEMENTS.length, 30);
+  assert.equal(XLY.ACHIEVEMENTS.length, 32);
   assert.equal(Object.keys(XLY.BLESSINGS).length, 6);
 
   // 1) World map nodes cover all 16 biomes inside 1000x720 + keys strictly come from earlier chapters
@@ -1696,6 +1696,7 @@ check('Side chapters, 5 switchable characters & skill kits, 6 new boss skills, 2
     radius: 16, speed: 0, hp: 200, maxHp: 200, damage: 1, color: '#666', accent: '#f97316',
     hitFlash: 0, poisonTimer: 0, frostTimer: 0
   };
+  bFloor.mutator = null;
   bRoom.enemies = [dmgEnemy];
   bState.floatingTexts = [];
   bp.stats.critChance = 0;
@@ -1713,6 +1714,85 @@ check('Side chapters, 5 switchable characters & skill kits, 6 new boss skills, 2
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   assert.ok(css.includes('.char-card'), 'Missing .char-card CSS');
+
+  XLY.Save.reset();
+});
+
+// 23. Endless Mode: floor rotation, boss cadence, HP/speed scaling, Endless portal, save/resume, best record & achievements
+check('Endless Mode floor rotation, boss cadence, scaling, portal transition, save/resume, and achievements', () => {
+  XLY.Save.reset();
+
+  // 1) Floor generation across floors 1..9: no immediate biome repeat, boss every 3rd floor, horde on 2 & 6
+  let prevBiome = null;
+  for (let fl = 1; fl <= 9; fl++) {
+    const floor = XLY.Dungeon.generateEndlessFloor(fl, prevBiome, {});
+    assert.equal(floor.isEndless, true);
+    assert.equal(floor.endlessFloor, fl);
+    assert.ok(XLY.BIOMES[floor.biomeId], `Invalid endless biome ${floor.biomeId}`);
+    if (prevBiome) assert.notEqual(floor.biomeId, prevBiome, `Endless floor ${fl} repeated previous biome`);
+    if (fl % 3 === 0) assert.equal(floor.nodeType, 'boss', `Endless floor ${fl} must be boss`);
+    else if (fl % 4 === 2) assert.equal(floor.nodeType, 'horde', `Endless floor ${fl} must be horde`);
+    prevBiome = floor.biomeId;
+  }
+
+  // 2) Enemy HP & speed scaling between Endless Floor 1 vs Floor 6
+  const p = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+  const f1 = XLY.Dungeon.generateEndlessFloor(1, null, {});
+  const f6 = XLY.Dungeon.generateEndlessFloor(6, null, {});
+  const bRoom1 = XLY.Dungeon.generateStageFloor('vault', 'boss', 0, {}).rooms;
+  const bossR1 = Object.values(bRoom1).find((r) => r.type === 'boss');
+  const bRoom6 = XLY.Dungeon.generateStageFloor('vault', 'boss', 0, {}).rooms;
+  const bossR6 = Object.values(bRoom6).find((r) => r.type === 'boss');
+  const s1 = { mode: 'playing', difficulty: 'normal', heatLevel: 0, isEndless: true, endlessFloor: 1, floor: { ...f1, biomeId: 'vault' }, currentRoom: bossR1, player: p, kills: 0, time: 0, rings: [], particles: [], floatingTexts: [], beams: [], slashes: [], shells: [], bombs: [], hazards: [], telegraphs: [], turrets: [], wells: [], input: {} };
+  const s6 = { mode: 'playing', difficulty: 'normal', heatLevel: 0, isEndless: true, endlessFloor: 6, floor: { ...f6, biomeId: 'vault' }, currentRoom: bossR6, player: p, kills: 0, time: 0, rings: [], particles: [], floatingTexts: [], beams: [], slashes: [], shells: [], bombs: [], hazards: [], telegraphs: [], turrets: [], wells: [], input: {} };
+  XLY.Combat.spawnEnemiesForRoom(s1, bossR1);
+  XLY.Combat.spawnEnemiesForRoom(s6, bossR6);
+  assert.ok(bossR6.enemies[0].maxHp > bossR1.enemies[0].maxHp * 2.0, 'Endless floor 6 boss HP should scale >2x over floor 1');
+  assert.ok(bossR6.enemies[0].speed > bossR1.enemies[0].speed, 'Endless floor 6 boss speed should increase');
+
+  // 3) Clearing Endless boss room spawns Endless Next-Floor portal (not chapter victory portal)
+  bossR6.enemies[0].hp = 0;
+  bossR6.enemies = [];
+  bossR6.hasExit = true;
+  bossR6.cleared = false;
+  XLY.Combat.updateCombat(s6, 0.02);
+  assert.ok(bossR6.portal && bossR6.portal.active, 'Endless clear should spawn portal');
+  assert.equal(bossR6.portal.isEndlessNext, true, 'Portal should be marked isEndlessNext');
+  assert.equal(bossR6.portal.isBossVictory, false, 'Endless boss portal must not end the run');
+  assert.equal(bossR6.portal.endlessNextFloor, 7);
+
+  // 4) Save/Resume Endless run + endlessBest persistence + export/import + achievements
+  const saveOk = XLY.Save.saveActiveRun({
+    biomeId: f6.biomeId, difficulty: 'cataclysm', heatLevel: 2,
+    isEndless: true, endlessFloor: 6, isDaily: false, kills: 88,
+    mode: 'playing', route: null, floor: f6, player: p
+  });
+  assert.equal(saveOk, true, 'saveActiveRun must succeed for Endless Mode with route: null');
+  const loaded = XLY.Save.loadActiveRun();
+  assert.ok(loaded && loaded.isEndless === true && loaded.endlessFloor === 6, 'loadActiveRun must restore Endless run');
+
+  const rec5 = XLY.Save.recordEndlessProgress(5, 62, 'blade_saint');
+  assert.equal(rec5.isNewRecord, true);
+  assert.equal(XLY.Save.data.endlessBest.floor, 5);
+  assert.equal(XLY.Save.recordEndlessProgress(3, 99, 'vanguard').isNewRecord, false);
+  XLY.Save.recordEndlessProgress(15, 240, 'phantom');
+  assert.equal(XLY.Save.data.endlessBest.floor, 15);
+  assert.equal(XLY.ACHIEVEMENTS.find((a) => a.id === 'ach_endless_5').check(XLY.Save.data), true);
+  assert.equal(XLY.ACHIEVEMENTS.find((a) => a.id === 'ach_endless_15').check(XLY.Save.data), true);
+
+  const code = XLY.Save.exportCode();
+  XLY.Save.reset();
+  assert.equal(XLY.Save.data.endlessBest.floor, 0);
+  assert.equal(XLY.Save.importCode(code).ok, true);
+  assert.equal(XLY.Save.data.endlessBest.floor, 15);
+
+  // 5) HTML & CSS markers
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="btn-title-endless"', 'id="btn-chapters-endless"', 'id="btn-hub-endless"']) {
+    assert.ok(html.includes(m), `Missing Endless HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.ok(css.includes('.btn-endless'), 'Missing .btn-endless CSS');
 
   XLY.Save.reset();
 });

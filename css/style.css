@@ -3833,6 +3833,40 @@ body.hub-mode #hud-synergies {
   color: #bae6fd;
 }
 
+.title-mode-row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+
+.title-mode-row > button {
+  flex: 1;
+}
+
+.btn-endless {
+  padding: 10px 16px;
+  border-radius: 5px;
+  border: 1px solid rgba(192, 132, 252, 0.58);
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.72), rgba(49, 46, 129, 0.72));
+  color: #f3e8ff;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.btn-endless:hover {
+  border-color: #e879f9;
+  background: linear-gradient(135deg, rgba(107, 33, 168, 0.85), rgba(67, 56, 202, 0.85));
+  transform: translateY(-1px);
+}
+
+.endless-btn {
+  border-color: rgba(192, 132, 252, 0.55);
+  color: #e9d5ff;
+}
+
 .char-shell {
   width: min(960px, 95vw);
   max-height: 88vh;

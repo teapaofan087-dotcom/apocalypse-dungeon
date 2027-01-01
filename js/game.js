@@ -390,6 +390,8 @@
     setHubMode(false);
     state.biomeId = biomeId;
     state.isDaily = false;
+    state.isEndless = false;
+    state.endlessFloor = 0;
     state.dailyDateKey = null;
     state.dailySeed = null;
     state.dailyMutator = null;
@@ -415,6 +417,8 @@
     setHubMode(false);
     state.biomeId = dc.biomeId;
     state.isDaily = true;
+    state.isEndless = false;
+    state.endlessFloor = 0;
     state.dailyDateKey = dc.dateKey;
     state.dailySeed = dc.seed;
     state.dailyMutator = dc.mutatorId;
@@ -444,6 +448,81 @@
     openRouteSelect(false);
   }
 
+  function startEndlessRun() {
+    setHubMode(false);
+    state.isDaily = false;
+    state.isEndless = true;
+    state.endlessFloor = 1;
+    state.dailyDateKey = null;
+    state.dailySeed = null;
+    state.dailyMutator = null;
+    state.heatLevel = XLY.Save.data.heatLevel || 0;
+    state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
+    state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    if (XLY.Save.data.activeBlessing) {
+      XLY.Save.data.activeBlessing = null;
+      XLY.Save.persist(XLY.Save.data);
+    }
+    state.kills = 0;
+    state.route = null;
+    const pCtx = {
+      ownedRelics: state.player.relics,
+      ownedWeapons: state.player.weapons.map((w) => w.id),
+      fortuneRank: (XLY.Save.data.upgrades && XLY.Save.data.upgrades.fortune) || 0
+    };
+    state.floor = XLY.Dungeon.generateEndlessFloor(1, null, pCtx);
+    state.biomeId = state.floor.biomeId;
+    XLY.Save.data.totalRuns = (XLY.Save.data.totalRuns || 0) + 1;
+    XLY.Save.recordCodex('biomes', state.biomeId);
+    XLY.Save.recordEndlessProgress(1, 0, state.player.characterId);
+    state.mode = 'playing';
+    XLY.UI.showScreen(null);
+    enterRoom(state.floor.currentKey, null, false);
+    const b = XLY.BIOMES[state.biomeId] || XLY.BIOMES.vault;
+    XLY.UI.showPickupBanner('ENDLESS ABYSS', `♾ 无尽第 1 层 · ${b.name}`, '无限进阶深渊！每 3 层遭遇强化领主，战利品与遗物全程保留！', 'epic');
+  }
+
+  function advanceEndlessFloor() {
+    const p = state.player;
+    const prevFloor = Math.max(1, state.endlessFloor || 1);
+    const shardBonus = 8 + prevFloor * 4;
+    const coinBonus = 10 + prevFloor * 3;
+    p.runShards += shardBonus;
+    p.coins += coinBonus;
+    if (p.hp < p.maxHp) {
+      p.hp = Math.min(p.maxHp, p.hp + 2);
+    } else {
+      p.shield = Math.min(14, (p.shield || 0) + 2);
+    }
+    XLY.Combat.recomputeStats(p, XLY.Save.data);
+
+    const nextFloor = prevFloor + 1;
+    state.endlessFloor = nextFloor;
+    XLY.Save.recordEndlessProgress(nextFloor, state.kills, p.characterId);
+    checkAchievements();
+
+    const pCtx = {
+      ownedRelics: p.relics,
+      ownedWeapons: p.weapons.map((w) => w.id),
+      fortuneRank: (XLY.Save.data.upgrades && XLY.Save.data.upgrades.fortune) || 0
+    };
+    state.floor = XLY.Dungeon.generateEndlessFloor(nextFloor, state.biomeId, pCtx);
+    state.biomeId = state.floor.biomeId;
+    XLY.Save.recordCodex('biomes', state.biomeId);
+    state.mode = 'playing';
+    XLY.UI.showScreen(null);
+    enterRoom(state.floor.currentKey, null, false);
+    const b = XLY.BIOMES[state.biomeId] || XLY.BIOMES.vault;
+    const bossTag = nextFloor % 3 === 0 ? '【领主守关】' : (nextFloor % 4 === 2 ? '【狂潮血战】' : '敌军强度提升');
+    const hpPct = Math.round((1 + (nextFloor - 1) * 0.24) * 100);
+    XLY.UI.showPickupBanner(
+      `ENDLESS FLOOR ${nextFloor}`,
+      `♾ 无尽第 ${nextFloor} 层 · ${b.name}`,
+      `${bossTag} · 敌血 ${hpPct}% ｜ 通关奖赏 +${shardBonus}碎片 +${coinBonus}金币 +1心`,
+      nextFloor % 3 === 0 ? 'legendary' : 'epic'
+    );
+  }
+
   function resumeSavedRun() {
     const snap = XLY.Save.loadActiveRun();
     if (!snap || !XLY.BIOMES[snap.biomeId]) return false;
@@ -452,6 +531,8 @@
     state.difficulty = snap.difficulty || 'normal';
     state.heatLevel = Number(snap.heatLevel) || 0;
     state.isDaily = Boolean(snap.isDaily);
+    state.isEndless = Boolean(snap.isEndless);
+    state.endlessFloor = snap.isEndless ? Math.max(1, Number(snap.endlessFloor) || 1) : 0;
     state.dailyDateKey = snap.dailyDateKey || null;
     state.dailySeed = snap.dailySeed || null;
     state.dailyMutator = snap.dailyMutator || null;
@@ -624,6 +705,10 @@
   function handleEnterPortal(portal) {
     if (!portal || portal.used) return;
     portal.used = true;
+    if (state.isEndless) {
+      advanceEndlessFloor();
+      return;
+    }
     if (portal.isBossVictory) {
       finishRun(true);
       return;
@@ -658,6 +743,9 @@
 
     const save = XLY.Save.data;
     save.shards += state.player.runShards;
+    if (state.isEndless) {
+      XLY.Save.recordEndlessProgress(state.endlessFloor || 1, state.kills || 0, state.player.characterId);
+    }
     const rank = XLY.Progression && XLY.Progression.computeRunRank ? XLY.Progression.computeRunRank(victory, state) : null;
     let droppedKey = null;
     let isNewKey = false;
@@ -796,6 +884,18 @@
     $('btn-hub-character').addEventListener('click', () => {
       XLY.Audio.playUiClick();
       openCharacterModal('hub');
+    });
+    $('btn-hub-endless').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startEndlessRun();
+    });
+    $('btn-title-endless').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startEndlessRun();
+    });
+    $('btn-chapters-endless').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startEndlessRun();
     });
     $('btn-characters-close').addEventListener('click', () => {
       XLY.Audio.playUiClick();
@@ -1321,7 +1421,7 @@
     $('btn-end-sanctuary').addEventListener('click', () => {
       enterHub();
     });
-    $('btn-end-retry').addEventListener('click', () => (state.isDaily ? startDailyRun() : startChapter(state.biomeId)));
+    $('btn-end-retry').addEventListener('click', () => (state.isEndless ? startEndlessRun() : (state.isDaily ? startDailyRun() : startChapter(state.biomeId))));
     $('btn-end-next-chapter').addEventListener('click', () => {
       const idx = XLY.BIOME_ORDER.indexOf(state.biomeId);
       const next = XLY.BIOME_ORDER[idx + 1] || 'vault';

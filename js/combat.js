@@ -547,10 +547,13 @@
     const heat = Math.max(0, Math.min(10, Number(state.heatLevel) || 0));
     const heatHpMult = 1 + heat * 0.10;
     const heatSpdMult = 1 + heat * 0.025;
+    const endlessFloor = state.isEndless ? Math.max(1, Math.floor(Number(state.endlessFloor) || 1)) : 0;
+    const endlessHpMult = endlessFloor > 0 ? (1 + (endlessFloor - 1) * 0.24) : 1;
+    const endlessSpdMult = endlessFloor > 0 ? (1 + Math.min(0.65, (endlessFloor - 1) * 0.035)) : 1;
 
     if (room.type === 'boss') {
       const def = XLY.BOSSES[room.bossId || biome.bossId];
-      const maxHp = Math.round(def.hp * diff.hpMult * heatHpMult);
+      const maxHp = Math.round(def.hp * diff.hpMult * heatHpMult * endlessHpMult);
       room.enemies.push({
         id: `boss_${def.id}`,
         isBoss: true,
@@ -561,7 +564,7 @@
         y: C.CENTER_Y - 120,
         vx: 0, vy: 0,
         radius: def.radius,
-        speed: def.speed * diff.speedMult * heatSpdMult,
+        speed: def.speed * diff.speedMult * heatSpdMult * endlessSpdMult,
         hp: maxHp,
         maxHp,
         damage: def.damage,
@@ -590,9 +593,10 @@
     const isHorde = room.type === 'horde';
     const isBounty = room.roomTag === 'bounty';
     const baseCount = room.spawnCount || 4;
+    const endlessExtra = endlessFloor >= 3 ? Math.min(4, Math.floor((endlessFloor - 1) / 3)) : 0;
     const count = isReinforcement
       ? Math.max(3, Math.ceil(baseCount * (isHorde ? 0.9 : 0.78)))
-      : baseCount + (isSwarm ? 2 : 0) + (isHorde ? 1 : 0) + (diff.extraEnemies || 0);
+      : baseCount + (isSwarm ? 2 : 0) + (isHorde ? 1 : 0) + (diff.extraEnemies || 0) + endlessExtra;
     if (!isReinforcement && state.player && state.player.stats.openingRush > 0) {
       state.player.openingRushTimer = state.player.stats.openingRush;
       recomputeStats(state.player, XLY.Save.data);
@@ -626,7 +630,7 @@
         }
       }
       const depthScale = 1 + state.floor.depth * 0.14;
-      const maxHp = Math.round(def.hp * depthScale * diff.hpMult * heatHpMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
+      const maxHp = Math.round(def.hp * depthScale * diff.hpMult * heatHpMult * endlessHpMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
       if (isReinforcement && state.rings) {
         state.rings.push({ x: sx, y: sy, r: 8, maxR: 46, color: '#fb923c', life: 0.35 });
       }
@@ -637,7 +641,7 @@
         x: sx, y: sy,
         vx: 0, vy: 0,
         radius: isElite ? def.radius * 1.18 : def.radius,
-        speed: def.speed * diff.speedMult * heatSpdMult * (isElite ? 1.08 : 1) * (bloodMoon ? 1.15 : 1) * (glassCannon ? 1.12 : 1) * (isSwarm ? 1.1 : 1),
+        speed: def.speed * diff.speedMult * heatSpdMult * endlessSpdMult * (isElite ? 1.08 : 1) * (bloodMoon ? 1.15 : 1) * (glassCannon ? 1.12 : 1) * (isSwarm ? 1.1 : 1),
         hp: maxHp, maxHp,
         damage: def.damage,
         score: def.score,
@@ -3645,7 +3649,14 @@
         room.pickups.push({ id: `sw_s2_${Math.random()}`, kind: 'shard', x: C.CENTER_X + 24, y: C.CENTER_Y + 34, value: 3 });
       }
       if (room.hasExit) {
-        room.portal = { x: C.CENTER_X, y: C.CENTER_Y - 104, isBossVictory: room.type === 'boss', active: true };
+        room.portal = {
+          x: C.CENTER_X,
+          y: C.CENTER_Y - 104,
+          isBossVictory: room.type === 'boss' && !state.isEndless,
+          isEndlessNext: Boolean(state.isEndless),
+          endlessNextFloor: state.isEndless ? ((state.endlessFloor || 1) + 1) : 0,
+          active: true
+        };
       }
       if (p.stats.roomEntropy > 0) {
         gainEntropy(state, p.stats.roomEntropy);

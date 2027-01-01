@@ -229,6 +229,7 @@
       heatLevel: 0,
       bestHeat: {},
       dailyBest: {},
+      endlessBest: { floor: 0, kills: 0, characterId: 'vanguard', updatedAt: null },
       skills: {
         owned: { dragon_slash: 1 },
         equippedPrimary: 'dragon_slash',
@@ -365,6 +366,12 @@
       heatLevel: Math.max(0, Math.min(10, Number(parsed.heatLevel) || 0)),
       bestHeat: { ...(parsed.bestHeat || {}) },
       dailyBest: { ...(parsed.dailyBest || {}) },
+      endlessBest: {
+        floor: Math.max(0, Math.floor(Number(parsed.endlessBest && parsed.endlessBest.floor) || 0)),
+        kills: Math.max(0, Math.floor(Number(parsed.endlessBest && parsed.endlessBest.kills) || 0)),
+        characterId: (parsed.endlessBest && parsed.endlessBest.characterId) || 'vanguard',
+        updatedAt: (parsed.endlessBest && parsed.endlessBest.updatedAt) || null
+      },
       skills: {
         owned: { dragon_slash: 1, ...((parsed.skills && parsed.skills.owned) || {}) },
         equippedPrimary: (parsed.skills && parsed.skills.equippedPrimary) || 'dragon_slash',
@@ -725,6 +732,25 @@
       persistSave(this.data);
       return clamped;
     },
+    recordEndlessProgress(floorNum, kills, charId) {
+      const fl = Math.max(1, Math.floor(Number(floorNum) || 1));
+      const kl = Math.max(0, Math.floor(Number(kills) || 0));
+      if (!this.data.endlessBest || typeof this.data.endlessBest !== 'object') {
+        this.data.endlessBest = { floor: 0, kills: 0, characterId: 'vanguard', updatedAt: null };
+      }
+      const prev = this.data.endlessBest;
+      const isNewRecord = fl > (prev.floor || 0) || (fl === (prev.floor || 0) && kl > (prev.kills || 0));
+      if (isNewRecord) {
+        this.data.endlessBest = {
+          floor: fl,
+          kills: kl,
+          characterId: charId || this.getCharacterId(),
+          updatedAt: Date.now()
+        };
+        persistSave(this.data, activeSlot);
+      }
+      return { isNewRecord, best: this.data.endlessBest };
+    },
     recordCodex(category, id, inc) {
       if (!category || !id) return;
       if (!this.data.codex) this.data.codex = defaultCodex();
@@ -832,7 +858,7 @@
       return true;
     },
     saveActiveRun(state) {
-      if (!state || !state.player || !state.route) return false;
+      if (!state || !state.player || (!state.route && !state.isEndless)) return false;
       const p = state.player;
       const snap = {
         version: 1,
@@ -841,12 +867,14 @@
         difficulty: state.difficulty || 'normal',
         heatLevel: Math.max(0, Math.min(10, Number(state.heatLevel) || 0)),
         isDaily: Boolean(state.isDaily),
+        isEndless: Boolean(state.isEndless),
+        endlessFloor: Math.max(1, Math.floor(Number(state.endlessFloor) || 1)),
         dailyDateKey: state.dailyDateKey || null,
         dailySeed: state.dailySeed || null,
         dailyMutator: state.dailyMutator || null,
         kills: state.kills || 0,
-        mode: state.mode === 'playing' || state.mode === 'pause' || state.mode === 'route_preview' ? 'playing' : 'route',
-        route: state.route,
+        mode: state.isEndless ? 'playing' : (state.mode === 'playing' || state.mode === 'pause' || state.mode === 'route_preview' ? 'playing' : 'route'),
+        route: state.route || null,
         floor: serializeFloor(state.floor),
         player: {
           characterId: p.characterId || this.getCharacterId(),
@@ -887,8 +915,8 @@
         const raw = storage ? storage.getItem(runKeyFor(s)) : (Object.prototype.hasOwnProperty.call(runSlots, s) ? runSlots[s] : null);
         if (!raw) return null;
         const snap = JSON.parse(raw);
-        if (!snap || !snap.biomeId || !snap.route || !snap.player) return null;
-        if (!Array.isArray(snap.route.layers) || snap.route.layers.length === 0) return null;
+        if (!snap || !snap.biomeId || !snap.player) return null;
+        if (!snap.isEndless && (!snap.route || !Array.isArray(snap.route.layers) || snap.route.layers.length === 0)) return null;
         return snap;
       } catch (_) {
         return null;

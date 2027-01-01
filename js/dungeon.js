@@ -1264,12 +1264,36 @@
     };
   }
 
+  function generateEndlessFloor(endlessFloor, prevBiomeId, playerCtx) {
+    const fl = Math.max(1, Math.floor(Number(endlessFloor) || 1));
+    const pool = (XLY.ALL_BIOME_ORDER && XLY.ALL_BIOME_ORDER.length > 0) ? XLY.ALL_BIOME_ORDER : XLY.BIOME_ORDER;
+    const candidates = pool.filter((id) => id !== prevBiomeId);
+    const biomeId = pick(candidates.length > 0 ? candidates : pool);
+
+    let nodeType = 'combat';
+    if (fl % 3 === 0) nodeType = 'boss';
+    else if (fl % 4 === 2) nodeType = 'horde';
+    else if (fl % 5 === 1 && fl > 1) nodeType = 'elite';
+
+    const mutPool = ['blood_moon', 'entropy_storm', 'relic_echo', 'twin_surge', 'volatile_floor', 'glass_cannon', 'gilded'];
+    const forceMutator = fl >= 4 && fl % 2 === 0 ? pick(mutPool) : null;
+    const ctx = {
+      ...(playerCtx || {}),
+      forceMutator
+    };
+    const floor = generateStageFloor(biomeId, nodeType, Math.min(8, fl - 1), ctx);
+    floor.isEndless = true;
+    floor.endlessFloor = fl;
+    return floor;
+  }
+
   const Dungeon = {
     NODE_META,
     roomKey,
     isWalkableTile,
     generateRouteMap,
     generateStageFloor,
+    generateEndlessFloor,
     buildRoomTiles,
     rollMutator,
     pickRelicId,

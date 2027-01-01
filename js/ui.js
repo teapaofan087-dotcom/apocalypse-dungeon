@@ -431,7 +431,9 @@
     const biome = floor.biomeId === 'hub' ? { chapterLabel: '营地', name: '末世避难所' } : (XLY.BIOMES[floor.biomeId] || XLY.BIOMES.vault);
     const typeName = { hub: '互动空间', start: '起点', combat: '战斗区', elite: '精英区', gauntlet: '竞技试炼', horde: '狂潮血战', shop: '黑市商铺', altar: '血之祭坛', campfire: '营地篝火', treasure: '遗物宝库', mystery: '未知裂隙', secret: '隐藏密室', boss: '领主殿堂' }[room.type] || room.type;
     const tagLabel = { bounty: ' · 赏金', volatile: ' · 爆破', sanctified: ' · 圣光', swarm: ' · 虫潮' }[room.roomTag] || '';
-    $('hud-stage-label').textContent = `${biome.chapterLabel} · ${biome.name} · ${typeName}${tagLabel}`;
+    $('hud-stage-label').textContent = state.isEndless
+      ? `♾ 无尽第 ${state.endlessFloor || 1} 层 · ${biome.name} · ${typeName}${tagLabel}`
+      : `${biome.chapterLabel} · ${biome.name} · ${typeName}${tagLabel}`;
 
     const hubBar = $('hub-bar');
     if (hubBar) {
@@ -637,14 +639,25 @@
   }
 
   function renderTitleResume() {
+    const eb = (XLY.Save && XLY.Save.data && XLY.Save.data.endlessBest) || { floor: 0 };
+    const eLabel = (eb.floor || 0) > 0 ? `♾ 无尽模式 · 最高第 ${eb.floor} 层` : '♾ 无尽模式';
+    const tEndBtn = $('btn-title-endless');
+    if (tEndBtn) tEndBtn.textContent = eLabel;
+    const cEndBtn = $('btn-chapters-endless');
+    if (cEndBtn) cEndBtn.textContent = (eb.floor || 0) > 0 ? `♾ 无尽(最高${eb.floor}层)` : '♾ 无尽模式';
+
     const btn = $('btn-continue-run');
     if (!btn) return;
     const saved = XLY.Save && XLY.Save.loadActiveRun ? XLY.Save.loadActiveRun() : null;
     if (saved && XLY.BIOMES[saved.biomeId]) {
       const b = XLY.BIOMES[saved.biomeId];
       const diffLabel = (C.DIFFICULTIES[saved.difficulty] && C.DIFFICULTIES[saved.difficulty].label) || '';
-      const layerNum = saved.floor ? (saved.floor.depth || 0) + 1 : 1;
-      btn.textContent = `继续上次征途（${b.chapterLabel}·${b.name} 第${layerNum}层 ${diffLabel}）`;
+      if (saved.isEndless) {
+        btn.textContent = `继续无尽深渊（第 ${saved.endlessFloor || 1} 层 · ${b.name} ${diffLabel}）`;
+      } else {
+        const layerNum = saved.floor ? (saved.floor.depth || 0) + 1 : 1;
+        btn.textContent = `继续上次征途（${b.chapterLabel}·${b.name} 第${layerNum}层 ${diffLabel}）`;
+      }
       btn.classList.remove('hidden');
     } else {
       btn.classList.add('hidden');
@@ -756,6 +769,11 @@
       const db = XLY.BIOMES[dc.biomeId];
       const clearedToday = Boolean(data.dailyBest && data.dailyBest[dc.dateKey]);
       dailyBtn.textContent = `📅 每日：${db ? db.name : dc.biomeId}${clearedToday ? ' ✓' : ''}`;
+    }
+    const cEndBtn = $('btn-chapters-endless');
+    if (cEndBtn) {
+      const eb = (data.endlessBest && data.endlessBest.floor) || 0;
+      cEndBtn.textContent = eb > 0 ? `♾ 无尽(最高${eb}层)` : '♾ 无尽模式';
     }
 
     const q = XLY.StoryData && XLY.StoryData.getCurrentQuest ? XLY.StoryData.getCurrentQuest(data) : null;
@@ -1241,14 +1259,22 @@
   function renderEnd(victory, state, nextBiomeId, metaInfo) {
     const meta = metaInfo || {};
     const biome = XLY.BIOMES[state.floor.biomeId];
-    $('end-badge').textContent = state.isDaily
-      ? (victory ? 'DAILY CHALLENGE CLEARED' : 'DAILY CHALLENGE FAILED')
-      : (victory ? 'CHAPTER CLEARED' : 'EXPEDITION FAILED');
+    const isEndless = Boolean(state.isEndless);
+    const eb = (XLY.Save && XLY.Save.data && XLY.Save.data.endlessBest) || { floor: 0, kills: 0 };
+    $('end-badge').textContent = isEndless
+      ? 'ENDLESS ABYSS RECORD'
+      : (state.isDaily
+        ? (victory ? 'DAILY CHALLENGE CLEARED' : 'DAILY CHALLENGE FAILED')
+        : (victory ? 'CHAPTER CLEARED' : 'EXPEDITION FAILED'));
     const hName = XLY.Save.getHeroName ? XLY.Save.getHeroName() : '末世行者';
-    $('end-title').textContent = victory ? `征服「${biome.name}」！` : `${hName}倒下了…`;
-    $('end-subtitle').textContent = victory
-      ? `成功击败${biome.chapterLabel}领主！灵魂碎片已全部带回末世避难所。`
-      : '本局获得的灵魂碎片已安全保留，前往避难所强化后卷土重来吧。';
+    $('end-title').textContent = isEndless
+      ? `无尽深渊 · 止步第 ${state.endlessFloor || 1} 层`
+      : (victory ? `征服「${biome.name}」！` : `${hName}倒下了…`);
+    $('end-subtitle').textContent = isEndless
+      ? `历史最高纪录：第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 层（共斩杀 ${state.kills} 敌）· 灵魂碎片已全部带回避难所。`
+      : (victory
+        ? `成功击败${biome.chapterLabel}领主！灵魂碎片已全部带回末世避难所。`
+        : '本局获得的灵魂碎片已安全保留，前往避难所强化后卷土重来吧。');
     const rankEl = $('end-rank-seal');
     if (rankEl) {
       const rank = meta.rank || (XLY.Progression && XLY.Progression.computeRunRank ? XLY.Progression.computeRunRank(victory, state) : null);
@@ -1281,7 +1307,7 @@
         .filter(Boolean)
         .map((r) => ({ kind: 'relic', id: r.id, name: r.name, icon: r.icon }));
       const candidates = [...weps, ...uniqueRelics];
-      const maxExtract = victory ? 2 : 1;
+      const maxExtract = (victory || (isEndless && (state.endlessFloor || 1) >= 3)) ? 2 : 1;
       if (candidates.length > 0) {
         let picked = 0;
         extractBox.classList.remove('hidden');
@@ -1326,11 +1352,19 @@
       ['激活共鸣', `${state.player.synergies.length} 个`],
       ['剩余金币', `${state.player.coins}`]
     ];
-    if (state.isDaily) summaryRows.unshift(['挑战模式', `每日裂隙 (${state.dailyDateKey || ''})`]);
+    if (state.isEndless) {
+      summaryRows.unshift(['无尽纪录', `第 ${state.endlessFloor || 1} 层（历史最高第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 层）`]);
+      summaryRows.unshift(['挑战模式', '♾ 无尽深渊模式']);
+    } else if (state.isDaily) {
+      summaryRows.unshift(['挑战模式', `每日裂隙 (${state.dailyDateKey || ''})`]);
+    }
     $('end-summary').innerHTML = summaryRows.map(([k, v]) => `<div class="stat-row"><span>${k}</span><b>${v}</b></div>`).join('');
 
+    const retryBtn = $('btn-end-retry');
+    if (retryBtn) retryBtn.textContent = state.isEndless ? '再战无尽深渊' : '再试一次';
+
     const nextBtn = $('btn-end-next-chapter');
-    if (victory && nextBiomeId) {
+    if (!state.isEndless && victory && nextBiomeId) {
       const nSt = XLY.Progression ? XLY.Progression.getChapterUnlockState(nextBiomeId, XLY.Save.data) : { unlocked: true };
       nextBtn.classList.remove('hidden');
       nextBtn.textContent = nSt.unlocked

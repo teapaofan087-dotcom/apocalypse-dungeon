@@ -2162,7 +2162,7 @@
     ctx.save();
     ctx.translate(portal.x, portal.y);
     const pulse = 1 + Math.sin(time * 5) * 0.08;
-    const col = portal.isBossVictory ? '#fbbf24' : '#38bdf8';
+    const col = portal.isEndlessNext ? '#c084fc' : (portal.isBossVictory ? '#fbbf24' : '#38bdf8');
 
     const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 48 * pulse);
     g.addColorStop(0, '#fff');
@@ -2181,7 +2181,9 @@
     const interactKey = (XLY.Save && XLY.Save.getKeybinds && XLY.Save.formatKeyLabel)
       ? XLY.Save.formatKeyLabel(XLY.Save.getKeybinds().interact)
       : 'E';
-    const portalLabel = portal.isBossVictory ? `结算 / 下一章 [${interactKey}]` : `前往下一节点 [${interactKey}]`;
+    const portalLabel = portal.isEndlessNext
+      ? `进入无尽第 ${portal.endlessNextFloor || ''} 层 [${interactKey}]`
+      : (portal.isBossVictory ? `结算 / 下一章 [${interactKey}]` : `前往下一节点 [${interactKey}]`);
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
     ctx.lineJoin = 'round';

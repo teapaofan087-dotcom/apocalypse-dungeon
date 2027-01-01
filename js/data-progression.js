@@ -629,7 +629,9 @@
     { id: 'ach_hell', name: '炼狱行者', icon: '🔥', desc: '在「炼狱」或更高难度通关任意章节。', rewardShards: 220, check: (d) => ((d.stats && d.stats.hellClears) || 0) >= 1 },
     { id: 'ach_abyssal', name: '终末主宰', icon: '💀', desc: '在「终末」难度通关任意章节。', rewardShards: 360, check: (d) => ((d.stats && d.stats.abyssalClears) || 0) >= 1 },
     { id: 'ach_side_1', name: '秘境探险家', icon: '🧭', desc: '通关任意 1 座支线秘境章节。', rewardShards: 95, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 1 },
-    { id: 'ach_side_all', name: '番外全制霸', icon: '🌘', desc: '通关全部 4 座支线秘境章节。', rewardShards: 260, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 4 }
+    { id: 'ach_side_all', name: '番外全制霸', icon: '🌘', desc: '通关全部 4 座支线秘境章节。', rewardShards: 260, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 4 },
+    { id: 'ach_endless_5', name: '无尽初探', icon: '♾', desc: '在无尽模式中突破至第 5 层。', rewardShards: 120, check: (d) => ((d.endlessBest && d.endlessBest.floor) || 0) >= 5 },
+    { id: 'ach_endless_15', name: '无尽深渊主宰', icon: '🌌', desc: '在无尽模式中突破至第 15 层。', rewardShards: 320, check: (d) => ((d.endlessBest && d.endlessBest.floor) || 0) >= 15 }
   ];
 
   const RANK_TITLES = [
