@@ -12,6 +12,7 @@ const JS_FILES = [
   'js/data-items.js',
   'js/data-enemies.js',
   'js/data-progression.js',
+  'js/city.js',
   'js/story-data.js',
   'js/dialogue.js',
   'js/dungeon.js',
@@ -32,8 +33,8 @@ function check(name, fn) {
   console.log(`PASS: ${name}`);
 }
 
-// 1. Syntax check across all 17 JS files
-check('All 17 JS files compile cleanly with zero syntax errors', () => {
+// 1. Syntax check across all 18 JS files
+check('All 18 JS files compile cleanly with zero syntax errors', () => {
   for (const rel of JS_FILES) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     new vm.Script(code, { filename: rel });
@@ -62,7 +63,7 @@ const ctxObj = { console, Math, Date, Set, Map, Array, Object, Number, Boolean, 
 ctxObj.globalThis = ctxObj;
 vm.createContext(ctxObj);
 
-for (const rel of ['js/constants.js', 'js/audio.js', 'js/data-biomes.js', 'js/data-items.js', 'js/data-enemies.js', 'js/data-progression.js', 'js/story-data.js', 'js/dialogue.js', 'js/dungeon.js', 'js/hub.js', 'js/combat.js']) {
+for (const rel of ['js/constants.js', 'js/audio.js', 'js/data-biomes.js', 'js/data-items.js', 'js/data-enemies.js', 'js/data-progression.js', 'js/city.js', 'js/story-data.js', 'js/dialogue.js', 'js/dungeon.js', 'js/hub.js', 'js/combat.js']) {
   const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   vm.runInContext(code, ctxObj, { filename: rel });
 }
@@ -2035,6 +2036,113 @@ check('Weak-early to god-late power curve, shooting VFX, epic intro splash, and 
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   for (const m of ['.intro-screen', '.power-tier-badge', '.tutorial-box']) {
+    assert.ok(css.includes(m), `Missing CSS rule ${m}`);
+  }
+
+  XLY.Save.reset();
+});
+
+// 27. Cult-of-the-Lamb Apocalypse Citadel City Builder, Survivors, Rituals, Boons, Bounties & Weather
+check('Citadel city builder (12 buildings, 18 plots, survivors, expeditions, rituals), Hades boons, bounties & weather', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+  const city = XLY.City.ensureCity(save);
+  assert.equal(Object.keys(XLY.City.BUILDINGS).length, 12, 'Must have 12 unique buildable structures');
+  assert.equal(city.plots.length, 18, 'Citadel blueprint must have 18 plots');
+  assert.equal(city.survivors.length, 2, 'Starter Citadel should begin with 2 survivors');
+  assert.equal(XLY.City.getMaxSurvivors(save), 3, 'Base survivor cap should be 3');
+
+  // 1) Build, upgrade, combat bonus propagation & demolish refund
+  XLY.City.addResources(save, { wood: 300, alloy: 200, crystal: 100, faith: 120 });
+  const beforeDmg = XLY.Combat.createPlayer(save, 'normal').stats.damageMult;
+  assert.equal(XLY.City.buildOnPlot(save, 0, 'war_armory').ok, true, 'Should build war_armory on plot 0');
+  assert.equal(XLY.City.upgradePlot(save, 0).ok, true, 'Should upgrade war_armory to Lv.2');
+  assert.equal(city.plots[0].level, 2);
+  assert.equal(XLY.City.buildOnPlot(save, 1, 'shelter_dorm').ok, true, 'Should build shelter_dorm on plot 1');
+  assert.equal(XLY.City.getMaxSurvivors(save), 5, 'shelter_dorm Lv.1 must raise survivor cap to 5');
+
+  const afterDmg = XLY.Combat.createPlayer(save, 'normal').stats.damageMult;
+  assert.ok(afterDmg > beforeDmg + 0.12, `Citadel war_armory Lv.2 must boost player damage (${beforeDmg} -> ${afterDmg})`);
+
+  // 2) Survivors: recruit, role assignment, inspire, expedition launch & claim
+  const rec = XLY.City.recruitSurvivor(save, false);
+  assert.equal(rec.ok, true, 'Recruiting survivor should succeed');
+  assert.equal(city.survivors.length, 3);
+  assert.equal(XLY.City.assignSurvivorRole(save, rec.survivor.id, 'pray'), true);
+  assert.equal(XLY.City.inspireSurvivor(save, rec.survivor.id).ok, true);
+  const expStart = XLY.City.startExpedition(save, rec.survivor.id);
+  assert.equal(expStart.ok, true, 'Expedition should start cleanly');
+  const shardsBefore = save.shards;
+  const expClaim = XLY.City.claimExpedition(save, true);
+  assert.equal(expClaim.ok, true, 'Claiming ready expedition should succeed');
+  assert.ok(save.shards > shardsBefore, 'Expedition should award soul shards');
+
+  // 3) Citadel Rituals: blood_feast buffs player, celestial_bounty harvests 3x
+  const rCast = XLY.City.enactRitual(save, 'blood_feast');
+  assert.equal(rCast.ok, true, 'blood_feast ritual should activate');
+  const ritualP = XLY.Combat.createPlayer(save, 'normal');
+  assert.ok(ritualP.stats.damageMult >= afterDmg + 0.3, 'blood_feast ritual must boost next-run damage by +35%');
+  const celCast = XLY.City.enactRitual(save, 'celestial_bounty');
+  assert.equal(celCast.ok, true, 'celestial_bounty instant ritual should succeed');
+  assert.ok(celCast.gain.wood > 0, 'celestial_bounty must grant immediate resource harvest');
+
+  // 4) Demolish returns 60% resources
+  const wBefore = city.resources.wood;
+  assert.equal(XLY.City.demolishPlot(save, 1).ok, true);
+  assert.equal(city.plots[1], null);
+  assert.ok(city.resources.wood > wBefore, 'Demolishing must refund wood');
+
+  // 5) Hades-style Boons, Dynamic Bounties & Dynamic Weather + Living Hub Canvas Render
+  const boons = XLY.City.rollBoonChoices(3, 2);
+  assert.equal(boons.length, 3, 'Should roll 3 distinct Abyssal Boons');
+  assert.equal(new Set(boons.map((b) => b.id)).size, 3, 'Rolled boons must be unique');
+  const bP = XLY.Combat.createPlayer(save, 'normal');
+  const dmgPreBoon = bP.stats.damageMult;
+  XLY.City.ABYSS_BOONS.find((b) => b.id === 'boon_execution_oath').apply(bP);
+  XLY.Combat.recomputeStats(bP, save);
+  assert.ok(bP.stats.damageMult > dmgPreBoon && bP.stats.executeThreshold >= 0.15, 'Applying boon must update player combat stats');
+
+  const bounty = XLY.City.rollFloorBounty();
+  assert.ok(bounty && bounty.id && bounty.target >= 1, 'Floor bounty must roll cleanly');
+
+  const hubRoom = XLY.Hub.createHubRoom(false);
+  assert.ok(hubRoom.pedestals.some((pd) => pd.id === 'hub_city'), 'Hub must include interactive hub_city planning station');
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {},
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  for (const wid of Object.keys(XLY.City.WEATHERS)) {
+    const st = {
+      mode: 'hub', difficulty: 'normal', time: 2.0, shake: 0, camKickX: 0, camKickY: 0,
+      floor: { biomeId: 'hub', mutator: null, rooms: { hub: hubRoom }, currentKey: 'hub' },
+      currentRoom: hubRoom, player: bP, weather: XLY.City.WEATHERS[wid],
+      floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+      fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+    };
+    XLY.Renderer.renderGame(mockCtx, st, 2.0);
+  }
+
+  // 6) Base64 export/import preserves Citadel state
+  const code = XLY.Save.exportCode();
+  XLY.Save.reset();
+  assert.equal(XLY.Save.importCode(code).ok, true);
+  const restoredCity = XLY.City.ensureCity(XLY.Save.data);
+  assert.equal(restoredCity.plots[0] && restoredCity.plots[0].id, 'war_armory', 'Built Citadel buildings must survive export/import');
+  assert.equal(restoredCity.plots[0].level, 2);
+  assert.equal(restoredCity.survivors.length, 3, 'Recruited survivors must survive export/import');
+
+  // 7) HTML & CSS markers
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['js/city.js', 'id="screen-city"', 'id="screen-boon"', 'id="hud-bounty"', 'id="btn-open-city"', 'id="btn-hub-city"']) {
+    assert.ok(html.includes(m), `Missing HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['.city-plot-grid', '.boon-cards', '.bounty-badge']) {
     assert.ok(css.includes(m), `Missing CSS rule ${m}`);
   }
 

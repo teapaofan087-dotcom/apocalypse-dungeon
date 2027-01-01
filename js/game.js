@@ -70,7 +70,14 @@
       XLY.Audio.startBgm(state.biomeId, 'boss_p2');
     },
     onHubInteract: (ped) => handleHubInteract(ped),
-    onCheckAchievements: () => checkAchievements()
+    onCheckAchievements: () => checkAchievements(),
+    onRoomCleared: (room) => handleRoomCleared(room),
+    onBountyEvent: (type, val) => handleBountyEvent(type, val),
+    weather: null,
+    floorBounty: null,
+    runCityLoot: { wood: 0, alloy: 0, crystal: 0 },
+    boonChoices: [],
+    boonRerollsLeft: 1
   };
 
   const RANDOM_NAMES = ['星火', '夜枭', '赤鸦', '霜刃', '灰狼', '铁心', '零号', '逆光', '烬影', '孤辰'];
@@ -81,6 +88,128 @@
   let capturingKeyAction = null;
   let layoutReturnMode = 'title';
   let profileReturnTarget = 'hub';
+  let cityReturnTarget = 'hub';
+
+  function openCityModal(returnTarget) {
+    cityReturnTarget = returnTarget || 'hub';
+    state.mode = 'city';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    XLY.UI.renderCityModal({
+      onChanged: () => {
+        if (state.player && XLY.Combat) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+      }
+    });
+    XLY.UI.showScreen('screen-city');
+  }
+
+  function initRunCitadelSystems(biomeId) {
+    const save = XLY.Save.data;
+    state.runCityLoot = { wood: 0, alloy: 0, crystal: 0 };
+    if (XLY.City) {
+      const bon = XLY.City.getCitadelBonuses(save);
+      state.boonRerollsLeft = bon.boonRerolls || 1;
+      state.weather = XLY.City.pickWeatherForBiome(biomeId);
+      state.floorBounty = XLY.City.rollFloorBounty();
+      const city = XLY.City.ensureCity(save);
+      if (city.activeRitual) {
+        const rName = city.activeRitual.name;
+        city.activeRitual = null;
+        XLY.Save.persist(save);
+        if (XLY.UI && XLY.UI.showPickupBanner) {
+          XLY.UI.showPickupBanner('CITADEL RITUAL', `仪式生效：${rName}`, '聚落信念化为本局强力赐福！', 'legendary');
+        }
+      }
+    }
+  }
+
+  function handleBountyEvent(type, val) {
+    const bt = state.floorBounty;
+    if (!bt || bt.completed || bt.id !== type) return;
+    if (type === 'combo_6') bt.progress = Math.max(bt.progress, Number(val) || 0);
+    else bt.progress += (Number(val) || 1);
+    if (bt.progress >= bt.target) {
+      bt.completed = true;
+      const rw = bt.reward || { shards: 15, wood: 12, alloy: 8, crystal: 3 };
+      if (state.player) state.player.runShards = (state.player.runShards || 0) + (rw.shards || 0);
+      if (XLY.City && XLY.Save && XLY.Save.data) {
+        XLY.City.addResources(XLY.Save.data, rw);
+      }
+      state.runCityLoot.wood += rw.wood || 0;
+      state.runCityLoot.alloy += rw.alloy || 0;
+      state.runCityLoot.crystal += rw.crystal || 0;
+      if (XLY.Audio && XLY.Audio.playPowerAscend) XLY.Audio.playPowerAscend(2);
+      if (XLY.UI && XLY.UI.showPickupBanner) {
+        XLY.UI.showPickupBanner('BOUNTY CLEAR', `🎯 悬赏完成：${bt.title}`, `获赠 ✦${rw.shards} 碎片 + 🪵${rw.wood} 🔩${rw.alloy} ⚡${rw.crystal}！`, 'legendary');
+      }
+    }
+  }
+
+  function openBoonDraft() {
+    if (!XLY.City || !state.player) return;
+    const bon = XLY.City.getCitadelBonuses(XLY.Save.data);
+    state.boonChoices = XLY.City.rollBoonChoices(3, bon.boonLuck || 0);
+    state.mode = 'boon';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    XLY.UI.renderBoonModal(state.boonChoices, state.boonRerollsLeft, {
+      onPick: (boon) => {
+        if (!boon) return;
+        if (!state.player.boonMods) state.player.boonMods = {};
+        if (!state.player.boonList) state.player.boonList = [];
+        const prevTier = state.player.powerTier || 0;
+        boon.apply(state.player, state);
+        state.player.boonList.push(boon.id);
+        XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+        if (XLY.Audio) XLY.Audio.playPowerAscend(state.player.powerTier || 1);
+        state.mode = 'playing';
+        XLY.UI.showScreen(null);
+        XLY.UI.showPickupBanner('ABYSSAL BOON', `${boon.icon} ${boon.name}`, boon.desc, boon.rarity || 'epic');
+        if ((state.player.powerTier || 0) > prevTier && XLY.Combat.addFloat) {
+          XLY.Combat.addFloat(state, state.player.x, state.player.y - 54, `⚡ 战力跃迁：${state.player.powerTierInfo.name}!`, state.player.powerTierInfo.color, 21);
+        }
+        XLY.Save.saveActiveRun(state);
+      }
+    });
+    XLY.UI.showScreen('screen-boon');
+  }
+
+  function handleRoomCleared(room) {
+    if (!XLY.City || !XLY.Save || !XLY.Save.data || !room) return;
+    const save = XLY.Save.data;
+    const bon = XLY.City.getCitadelBonuses(save);
+    const mult = bon.lootMult || 1;
+    const isBig = room.type === 'boss' || room.type === 'elite' || room.type === 'gauntlet' || room.type === 'horde';
+    const gain = {
+      wood: Math.round((isBig ? 14 : 7) * (bon.woodDropMult || 1) * mult),
+      alloy: Math.round((isBig ? 10 : 4) * mult),
+      crystal: Math.round((room.type === 'boss' ? 8 : (isBig ? 4 : 1)) * mult),
+      faith: isBig ? 6 : 2
+    };
+    XLY.City.addResources(save, gain);
+    XLY.City.tickProduction(save, 1);
+    const city = XLY.City.ensureCity(save);
+    if (city.expedition) city.expedition.startedAt -= 20000;
+    state.runCityLoot.wood += gain.wood;
+    state.runCityLoot.alloy += gain.alloy;
+    state.runCityLoot.crystal += gain.crystal;
+    if (state.player && XLY.Combat.addFloat) {
+      XLY.Combat.addFloat(state, C.CENTER_X, C.CENTER_Y - 34, `+🪵${gain.wood} +🔩${gain.alloy}${gain.crystal ? ` +⚡${gain.crystal}` : ''}`, '#fde68a', 13);
+    }
+
+    // Chance to rescue a stranded wasteland survivor in Elite / Boss rooms!
+    if ((room.type === 'boss' || ((room.type === 'elite' || room.type === 'gauntlet') && Math.random() < 0.45)) && city.survivors.length < XLY.City.getMaxSurvivors(save)) {
+      const rRes = XLY.City.recruitSurvivor(save, true);
+      if (rRes.ok && XLY.UI && XLY.UI.showPickupBanner) {
+        XLY.UI.showPickupBanner('SURVIVOR RESCUED', `🎉 救出幸存者：${rRes.survivor.name}`, '已安全护送回你的末世之城，可指派采集、祈祷或远征！', 'legendary');
+      }
+    }
+
+    // Hades-Style 3-Card Abyssal Boon Draft after Elite/Gauntlet/Horde or every 2nd Combat room!
+    if (state.mode === 'playing' && room.type !== 'boss' && (room.type === 'elite' || room.type === 'gauntlet' || room.type === 'horde' || (room.type === 'combat' && state.player && state.player.roomsClearedCount % 2 === 0))) {
+      openBoonDraft();
+    }
+  }
 
   function applySaveSlotRefresh() {
     state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
@@ -296,6 +425,10 @@
     const hubRoom = XLY.Hub.createHubRoom(Boolean(XLY.Save.loadActiveRun()));
     state.floor = { biomeId: 'hub', nodeType: 'hub', depth: 0, mutator: null, rooms: { hub: hubRoom }, currentKey: 'hub', exitRoomKey: 'hub' };
     state.currentRoom = hubRoom;
+    if (XLY.City) {
+      XLY.City.tickProduction(XLY.Save.data, 0);
+      state.weather = XLY.City.pickWeatherForBiome('hub');
+    }
     XLY.Audio.startBgm('hub', 'hub');
     XLY.UI.syncHeroName();
     XLY.UI.syncQuestBanner();
@@ -617,6 +750,8 @@
       state.mode = 'chapters';
       XLY.UI.renderChapters((id) => startChapter(id));
       XLY.UI.showScreen('screen-chapters');
+    } else if (ped.id === 'hub_city') {
+      openCityModal('hub');
     } else if (ped.id === 'hub_continue') {
       resumeSavedRun();
     } else if (ped.id === 'hub_armory') {
@@ -687,6 +822,7 @@
     state.heatLevel = XLY.Save.data.heatLevel || 0;
     state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
     state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    initRunCitadelSystems(biomeId);
     if (XLY.Save.data.activeBlessing) {
       XLY.Save.data.activeBlessing = null;
       XLY.Save.persist(XLY.Save.data);
@@ -714,6 +850,7 @@
     state.heatLevel = dc.heatLevel;
     state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
     state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    initRunCitadelSystems(dc.biomeId);
     if (dc.weaponId && XLY.WEAPONS[dc.weaponId]) {
       const wep = XLY.WEAPONS[dc.weaponId];
       if (!state.player.weapons.some((w) => w.id === wep.id)) {
@@ -748,6 +885,7 @@
     state.heatLevel = XLY.Save.data.heatLevel || 0;
     state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
     state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    initRunCitadelSystems(state.biomeId || 'vault');
     if (XLY.Save.data.activeBlessing) {
       XLY.Save.data.activeBlessing = null;
       XLY.Save.persist(XLY.Save.data);
@@ -901,6 +1039,12 @@
     if (state.floor.mutator) {
       XLY.Save.recordCodex('mutators', state.floor.mutator);
     }
+    if (XLY.City) {
+      state.weather = XLY.City.pickWeatherForBiome(state.biomeId);
+      if (!state.floorBounty || state.floorBounty.completed) {
+        state.floorBounty = XLY.City.rollFloorBounty();
+      }
+    }
 
     enterRoom(state.floor.currentKey, null, true);
     state.mode = 'playing';
@@ -941,6 +1085,7 @@
     state.player.vx = 0;
     state.player.vy = 0;
     state.player.dodgeTimer = 0;
+    state.player.roomHitTaken = false;
     state.player.afterimages = [];
     state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
     state.transitionCooldown = 0.35;
@@ -1233,6 +1378,66 @@
       } else {
         enterHub();
       }
+    });
+
+    // City Builder & Abyssal Boon Draft controls
+    $('btn-open-city').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openCityModal('title');
+    });
+    $('btn-hub-city').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openCityModal('hub');
+    });
+    $('btn-city-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (cityReturnTarget === 'title') {
+        state.mode = 'title';
+        XLY.UI.renderTitleResume();
+        XLY.UI.showScreen('screen-title');
+      } else {
+        enterHub();
+      }
+    });
+    $('btn-city-harvest').addEventListener('click', () => {
+      if (!XLY.City) return;
+      const r = XLY.City.harvestProduction(XLY.Save.data);
+      const m = $('city-msg');
+      if (r.ok) {
+        XLY.Audio.playVictoryFanfare();
+        if (m) {
+          m.style.color = '#6ee7b7';
+          m.textContent = `收获 ${r.cycles} 轮产出：🪵+${r.gain.wood} 🔩+${r.gain.alloy} ⚡+${r.gain.crystal} 🙏+${r.gain.faith}！`;
+        }
+        XLY.UI.renderCityModal({});
+      } else if (m) {
+        XLY.Audio.playUiClick();
+        m.style.color = '#fb7185';
+        m.textContent = r.error;
+      }
+    });
+    ['build', 'folk', 'ritual'].forEach((tab) => {
+      $(`city-tab-${tab}`).addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        XLY.UI.setCityTab(tab);
+        XLY.UI.renderCityModal({
+          onChanged: () => {
+            if (state.player && XLY.Combat) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+          }
+        });
+      });
+    });
+    $('btn-boon-reroll').addEventListener('click', () => {
+      if (state.mode !== 'boon' || (state.boonRerollsLeft || 0) <= 0) return;
+      XLY.Audio.playUiClick();
+      state.boonRerollsLeft--;
+      openBoonDraft();
+    });
+    $('btn-boon-skip').addEventListener('click', () => {
+      if (state.mode !== 'boon') return;
+      XLY.Audio.playUiClick();
+      state.mode = 'playing';
+      XLY.UI.showScreen(null);
     });
 
     // Intro skip & replay, Tutorial triggers
@@ -2092,5 +2297,5 @@
     document.addEventListener('DOMContentLoaded', init);
   }
 
-  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, init };
+  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, handleRoomCleared, handleBountyEvent, init };
 })(globalThis);

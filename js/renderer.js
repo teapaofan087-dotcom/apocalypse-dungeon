@@ -500,6 +500,97 @@
       }
     }
 
+    // Living Cult-of-the-Lamb Citadel structures & walking Survivors rendered right inside Hub Sanctuary!
+    if (room.type === 'hub' && XLY.City && XLY.Save && XLY.Save.data) {
+      const city = XLY.City.ensureCity(XLY.Save.data);
+      const bSpots = [
+        { x: 132, y: 120 }, { x: 244, y: 120 }, { x: 432, y: 112 },
+        { x: 644, y: 112 }, { x: 842, y: 120 }, { x: 954, y: 120 },
+        { x: 124, y: 242 }, { x: 124, y: 416 }, { x: 124, y: 582 },
+        { x: 964, y: 242 }, { x: 964, y: 382 }, { x: 964, y: 582 },
+        { x: 266, y: 598 }, { x: 544, y: 598 }, { x: 814, y: 598 },
+        { x: 454, y: 240 }, { x: 632, y: 240 }, { x: 544, y: 222 }
+      ];
+      for (let i = 0; i < city.plots.length; i++) {
+        const plot = city.plots[i];
+        if (!plot || !XLY.City.BUILDINGS[plot.id]) continue;
+        const def = XLY.City.BUILDINGS[plot.id];
+        const sp = bSpots[i % bSpots.length];
+        ctx.save();
+        ctx.translate(sp.x, sp.y);
+        // Ground foundation pad
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.beginPath(); ctx.ellipse(0, 12, 26, 11, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#181c28';
+        ctx.strokeStyle = def.color || '#fbbf24';
+        ctx.lineWidth = 1.6 + plot.level * 0.4;
+        if (ctx.roundRect) {
+          ctx.beginPath(); ctx.roundRect(-20, -14, 40, 26, 6);
+          ctx.fill(); ctx.stroke();
+        } else {
+          ctx.fillRect(-20, -14, 40, 26);
+          ctx.strokeRect(-20, -14, 40, 26);
+        }
+        // Animated building accent (glowing spire / pulse)
+        const pulse = 0.55 + 0.45 * Math.sin(time * 3.5 + i);
+        ctx.fillStyle = def.color || '#fbbf24';
+        ctx.globalAlpha = 0.22 * pulse;
+        ctx.beginPath(); ctx.arc(0, -4, 16 + plot.level * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.font = '18px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(def.icon, 0, -2);
+        // Stars for level
+        ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('★'.repeat(plot.level), 0, 19);
+        ctx.restore();
+      }
+
+      // Cute animated Survivor villagers patrolling & cheering around the Hub!
+      const survs = city.survivors || [];
+      for (let i = 0; i < survs.length; i++) {
+        const s = survs[i];
+        const orbitR = 92 + (i % 3) * 34;
+        const speed = s.role === 'scout' ? 0.65 : (s.role === 'pray' ? 0.22 : 0.42);
+        const ang = time * speed + i * ((Math.PI * 2) / Math.max(1, survs.length));
+        const sx = C.CENTER_X + Math.cos(ang) * orbitR * 1.25;
+        const sy = C.CENTER_Y + 18 + Math.sin(ang) * orbitR * 0.65;
+        const bob = Math.abs(Math.sin(time * 6 + i)) * 3.2;
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)';
+        ctx.beginPath(); ctx.ellipse(0, 10, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
+        // Little cloaked follower body
+        ctx.fillStyle = s.color || '#fbbf24';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, -10 - bob);
+        ctx.lineTo(9, 8 - bob);
+        ctx.lineTo(-9, 8 - bob);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        // Cute round hood head + glowing eyes
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.arc(0, -12 - bob, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-3, -13 - bob, 2, 2.2);
+        ctx.fillRect(1.5, -13 - bob, 2, 2.2);
+        // Role icon & name tag
+        ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+        ctx.lineWidth = 2.5;
+        const roleTag = s.role === 'pray' ? '🙏' : (s.role === 'scout' ? '🧭' : '🪵');
+        ctx.strokeText(`${roleTag}${s.name}`, 0, -23 - bob);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(`${roleTag}${s.name}`, 0, -23 - bob);
+        ctx.restore();
+      }
+    }
+
     // Subtle tactical laser sight for precision weapons
     if ((state.mode === 'playing' || state.mode === 'hub') && state.player) {
       const p = state.player;
@@ -1096,7 +1187,8 @@
 
     renderRoom(ctx, room, floor.biomeId, state, time);
 
-    // Biome atmospheric ambient particles
+    // Biome atmospheric ambient particles + Dynamic AAA Weather Overlay
+    const weather = state.weather || (XLY.City && XLY.City.pickWeatherForBiome ? XLY.City.pickWeatherForBiome(floor.biomeId) : null);
     ctx.save();
     for (let i = 0; i < 20; i++) {
       const pt = ambientParticles[i];
@@ -1107,6 +1199,48 @@
       const x = (pt.x + driftX + C.CANVAS_W) % C.CANVAS_W;
       ctx.fillStyle = biome.palette.particleColor;
       ctx.beginPath(); ctx.arc(x, y, pt.r * 0.85, 0, Math.PI * 2); ctx.fill();
+    }
+    if (weather && weather.id !== 'clear') {
+      if (weather.tint) {
+        ctx.fillStyle = weather.tint;
+        ctx.fillRect(0, 0, C.CANVAS_W, C.CANVAS_H);
+      }
+      if (weather.id === 'blood_rain' || weather.id === 'cyber_rain') {
+        ctx.strokeStyle = weather.id === 'blood_rain' ? 'rgba(251, 113, 133, 0.36)' : 'rgba(56, 189, 248, 0.34)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let i = 0; i < 34; i++) {
+          const rx = ((i * 97 + time * 190) % (C.CANVAS_W + 120)) - 60;
+          const ry = ((i * 63 + time * 520) % (C.CANVAS_H + 80)) - 40;
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - 9, ry + 22);
+        }
+        ctx.stroke();
+      } else if (weather.id === 'ember_storm') {
+        for (let i = 0; i < 24; i++) {
+          const ex = ((i * 113 + time * 95) % C.CANVAS_W);
+          const ey = C.CANVAS_H - ((i * 71 + time * 110) % C.CANVAS_H);
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(251, 146, 60, 0.6)' : 'rgba(253, 224, 71, 0.55)';
+          ctx.beginPath(); ctx.arc(ex, ey, 1.8 + (i % 3) * 0.7, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (weather.id === 'aurora_pulse') {
+        const ag = ctx.createLinearGradient(0, 0, C.CANVAS_W, 180);
+        ag.addColorStop(0, 'rgba(56, 189, 248, 0.08)');
+        ag.addColorStop(0.5, `rgba(192, 132, 252, ${0.09 + 0.05 * Math.sin(time * 2)})`);
+        ag.addColorStop(1, 'rgba(251, 113, 133, 0.07)');
+        ctx.fillStyle = ag;
+        ctx.fillRect(0, 0, C.CANVAS_W, 180);
+      } else if (weather.id === 'acid_mist') {
+        for (let i = 0; i < 6; i++) {
+          const mx = ((i * 220 + time * 26) % (C.CANVAS_W + 240)) - 120;
+          const my = 120 + (i % 3) * 210;
+          const fg = ctx.createRadialGradient(mx, my, 10, mx, my, 130);
+          fg.addColorStop(0, 'rgba(74, 222, 128, 0.09)');
+          fg.addColorStop(1, 'rgba(74, 222, 128, 0)');
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(mx, my, 130, 0, Math.PI * 2); ctx.fill();
+        }
+      }
     }
     ctx.restore();
 

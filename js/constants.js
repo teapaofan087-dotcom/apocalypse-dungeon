@@ -267,6 +267,7 @@
       codex: defaultCodex(),
       story: { seen: {} },
       tutorialDone: false,
+      city: null,
       lastSavedAt: null,
       totalKills: 0,
       totalRuns: 0,
@@ -398,6 +399,7 @@
       codex: mergeCodex(parsed.codex),
       story: { seen: { ...((parsed.story && parsed.story.seen) || {}) } },
       tutorialDone: Boolean(parsed.tutorialDone),
+      city: parsed.city ? (XLY.City && XLY.City.hydrateCityData ? XLY.City.hydrateCityData(parsed.city) : JSON.parse(JSON.stringify(parsed.city))) : null,
       settings: {
         ...base.settings,
         ...(parsed.settings || {}),

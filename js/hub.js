@@ -26,9 +26,21 @@
         x: C.CENTER_X,
         y: 148,
         label: '出征裂隙门',
-        desc: '选择十座末世地下城章节并开启新的远征',
+        desc: '选择二十座末世地下城章节并开启新的远征',
         speech: '裂隙稳定，随时可以选关出征！',
         color: '#f59e0b',
+        taken: false
+      },
+      {
+        id: 'hub_city',
+        isHubStation: true,
+        npcType: 'architect',
+        x: C.CENTER_X + 188,
+        y: 162,
+        label: '聚落规划台 · 城市建造',
+        desc: '建造与升级 12 种末世建筑、指派幸存者采集/远征、举行末世仪式！',
+        speech: '来规划你的末世之城吧！建筑与仪式都能直接强化战斗力！',
+        color: '#fde047',
         taken: false
       },
       {

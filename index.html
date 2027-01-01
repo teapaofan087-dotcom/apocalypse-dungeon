@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270101g" />
+  <link rel="stylesheet" href="css/style.css?v=20270101h" />
 </head>
 <body>
   <div id="game-shell">
@@ -44,7 +44,8 @@
 
         <div class="hud-tc">
           <div id="hud-stage-label" class="stage-label">锈蚀避难所 · 起点</div>
-          <div id="hud-power-tier" class="power-tier-badge">残火 · 凡躯 · 战力×0.7</div>
+          <div id="hud-power-tier" class="power-tier-badge">残火 · 凡躯 · 火力×0.7</div>
+          <div id="hud-bounty" class="bounty-badge hidden"></div>
           <div id="hud-mutator" class="mutator-badge hidden"></div>
           <div id="hud-synergies" class="synergy-strip"></div>
           <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
@@ -77,6 +78,7 @@
         <div class="hub-bar-top">
           <span class="hub-bar-title">✦ <b id="hub-shards-val">0</b></span>
           <span id="hub-quest-pill" class="hub-quest-pill">主线 0/16</span>
+          <button id="btn-hub-city" class="mini-toggle-btn hub-city-btn" type="button">🏰 建城</button>
           <button id="btn-hub-chapters" class="mini-toggle-btn hub-go" type="button">世界地图</button>
           <button id="btn-hub-menu-toggle" class="mini-toggle-btn" type="button">快捷 ▾</button>
           <button id="btn-hub-title" class="mini-toggle-btn" type="button">标题</button>
@@ -299,6 +301,7 @@
           </div>
           <div class="title-sub-actions">
             <button id="btn-open-sanctuary" class="btn-secondary">避难所</button>
+            <button id="btn-open-city" class="btn-secondary city-cta-btn" type="button">🏰 建造城市</button>
             <button id="btn-start-tutorial" class="btn-secondary" type="button">📖 新手教程</button>
             <button id="btn-open-codex" class="btn-secondary">图鉴</button>
             <button id="btn-open-controls" class="btn-secondary">按键布局</button>
@@ -697,6 +700,51 @@
       </div>
     </div>
 
+    <!-- Cult-of-the-Lamb Style Apocalypse Citadel City Builder Modal -->
+    <div id="screen-city" class="screen">
+      <div class="panel-shell city-shell">
+        <div class="panel-header city-header">
+          <div>
+            <h2>🏰 末世之城 · 聚落建造</h2>
+            <p class="panel-desc">建造与升级 12 种功能建筑、招募并指派幸存者采集/祈祷/远征、举行末世仪式，全面反哺地牢战斗力！</p>
+          </div>
+          <div class="city-head-right">
+            <div id="city-level-badge" class="rank-badge">Lv.1 · 荒原营地</div>
+            <button id="btn-city-harvest" class="btn-accent city-harvest-btn" type="button">📦 收取产出</button>
+          </div>
+        </div>
+        <div id="city-res-bar" class="city-res-bar"></div>
+        <div class="city-tabs">
+          <button id="city-tab-build" class="city-tab-btn active" type="button">🏗 城市蓝图 (18地块)</button>
+          <button id="city-tab-folk" class="city-tab-btn" type="button">👥 幸存者 & 远征</button>
+          <button id="city-tab-ritual" class="city-tab-btn" type="button">🔥 末世仪式</button>
+        </div>
+        <div id="city-buff-strip" class="city-buff-strip"></div>
+        <div id="city-main-body" class="city-main-body"></div>
+        <div id="city-msg" class="profile-msg"></div>
+        <div class="panel-footer">
+          <button id="btn-city-close" class="btn-primary" type="button">返回避难所</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hades-Style 3-Card Abyssal Boon Draft Modal -->
+    <div id="screen-boon" class="screen">
+      <div class="panel-shell boon-shell">
+        <div class="panel-header boon-header">
+          <div>
+            <h2>⚡ 深渊祝福 · 三选一</h2>
+            <p id="boon-subtitle" class="panel-desc">战斗肃清奖励：挑选一项高维祝福立刻强化本局流派！</p>
+          </div>
+        </div>
+        <div id="boon-cards" class="boon-cards"></div>
+        <div class="panel-footer boon-footer">
+          <button id="btn-boon-reroll" class="btn-secondary" type="button">🎲 刷新重抽 (1)</button>
+          <button id="btn-boon-skip" class="mini-toggle-btn" type="button">暂不需要</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Help Modal -->
     <div id="screen-help" class="screen">
       <div class="panel-shell help-shell">
@@ -739,22 +787,23 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270101g"></script>
-  <script src="js/audio.js?v=20270101g"></script>
-  <script src="js/data-biomes.js?v=20270101g"></script>
-  <script src="js/data-items.js?v=20270101g"></script>
-  <script src="js/data-enemies.js?v=20270101g"></script>
-  <script src="js/data-progression.js?v=20270101g"></script>
-  <script src="js/story-data.js?v=20270101g"></script>
-  <script src="js/dialogue.js?v=20270101g"></script>
-  <script src="js/dungeon.js?v=20270101g"></script>
-  <script src="js/hub.js?v=20270101g"></script>
-  <script src="js/sprites.js?v=20270101g"></script>
-  <script src="js/combat.js?v=20270101g"></script>
-  <script src="js/renderer.js?v=20270101g"></script>
-  <script src="js/ui.js?v=20270101g"></script>
-  <script src="js/codex.js?v=20270101g"></script>
-  <script src="js/touch.js?v=20270101g"></script>
-  <script src="js/game.js?v=20270101g"></script>
+  <script src="js/constants.js?v=20270101h"></script>
+  <script src="js/audio.js?v=20270101h"></script>
+  <script src="js/data-biomes.js?v=20270101h"></script>
+  <script src="js/data-items.js?v=20270101h"></script>
+  <script src="js/data-enemies.js?v=20270101h"></script>
+  <script src="js/data-progression.js?v=20270101h"></script>
+  <script src="js/city.js?v=20270101h"></script>
+  <script src="js/story-data.js?v=20270101h"></script>
+  <script src="js/dialogue.js?v=20270101h"></script>
+  <script src="js/dungeon.js?v=20270101h"></script>
+  <script src="js/hub.js?v=20270101h"></script>
+  <script src="js/sprites.js?v=20270101h"></script>
+  <script src="js/combat.js?v=20270101h"></script>
+  <script src="js/renderer.js?v=20270101h"></script>
+  <script src="js/ui.js?v=20270101h"></script>
+  <script src="js/codex.js?v=20270101h"></script>
+  <script src="js/touch.js?v=20270101h"></script>
+  <script src="js/game.js?v=20270101h"></script>
 </body>
 </html>

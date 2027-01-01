@@ -473,6 +473,27 @@
       ptEl.classList.toggle('tier-god', (info.tier || 0) >= 4);
     }
 
+    // Mid-run Dynamic Floor Bounty & Weather pill
+    const bEl = $('hud-bounty');
+    if (bEl) {
+      if (state.mode === 'playing' && state.floorBounty) {
+        const bt = state.floorBounty;
+        const w = state.weather;
+        const wStr = w ? `${w.icon}${w.name} · ` : '';
+        bEl.textContent = bt.completed
+          ? `${wStr}✓ 悬赏「${bt.title}」已完成`
+          : `${wStr}🎯 悬赏：${bt.title} (${Math.min(bt.target, bt.progress)}/${bt.target})`;
+        bEl.classList.toggle('done', Boolean(bt.completed));
+        bEl.classList.remove('hidden');
+      } else if (state.mode === 'hub' && state.weather) {
+        bEl.textContent = `${state.weather.icon} 聚落天象：${state.weather.name}`;
+        bEl.classList.remove('done');
+        bEl.classList.remove('hidden');
+      } else {
+        bEl.classList.add('hidden');
+      }
+    }
+
     // Active synergies
     const sKey = p.synergies.map((s) => s.id).join(',');
     if (sKey !== lastSynKey) {
@@ -1390,6 +1411,9 @@
     } else if (state.isDaily) {
       summaryRows.unshift(['挑战模式', `每日裂隙 (${state.dailyDateKey || ''})`]);
     }
+    if (state.runCityLoot && (state.runCityLoot.wood || state.runCityLoot.alloy || state.runCityLoot.crystal)) {
+      summaryRows.push(['带回建材', `🪵${state.runCityLoot.wood} 🔩${state.runCityLoot.alloy} ⚡${state.runCityLoot.crystal}`]);
+    }
     $('end-summary').innerHTML = summaryRows.map(([k, v]) => `<div class="stat-row"><span>${k}</span><b>${v}</b></div>`).join('');
 
     const retryBtn = $('btn-end-retry');
@@ -1407,12 +1431,374 @@
     }
   }
 
+  let activeCityTab = 'build';
+  let selectedCityPlot = 0;
+
+  function renderCityModal(opts) {
+    if (!XLY.City) return;
+    const cb = opts || {};
+    const save = XLY.Save.data;
+    const city = XLY.City.ensureCity(save);
+    XLY.City.tickProduction(save, 0);
+    const sum = XLY.City.getCitadelSummary(save);
+    const bon = XLY.City.getCitadelBonuses(save);
+
+    const lvlEl = $('city-level-badge');
+    if (lvlEl) lvlEl.textContent = `Lv.${sum.level} · ${sum.title}（繁荣 ${sum.prosperity}）`;
+
+    const hBtn = $('btn-city-harvest');
+    if (hBtn) {
+      const cyc = city.pendingCycles || 0;
+      hBtn.textContent = cyc > 0 ? `📦 收取产出 (${cyc}轮)` : '📦 暂无产出';
+      hBtn.classList.toggle('ready', cyc > 0);
+    }
+
+    const resBar = $('city-res-bar');
+    if (resBar) {
+      resBar.innerHTML = [
+        `<span class="cres">🪵 木材 <b>${city.resources.wood}</b> <small>+${sum.perCycle.wood}/轮</small></span>`,
+        `<span class="cres">🔩 合金 <b>${city.resources.alloy}</b> <small>+${sum.perCycle.alloy}/轮</small></span>`,
+        `<span class="cres">⚡ 晶核 <b>${city.resources.crystal}</b> <small>+${sum.perCycle.crystal}/轮</small></span>`,
+        `<span class="cres">🙏 信念 <b>${city.resources.faith}</b> <small>+${sum.perCycle.faith}/轮</small></span>`,
+        `<span class="cres">👥 幸存者 <b>${sum.survivorCount}/${sum.maxSurvivors}</b> <small>士气 ${sum.avgMood}%</small></span>`
+      ].join('');
+    }
+
+    const buffEl = $('city-buff-strip');
+    if (buffEl) {
+      const items = [];
+      if (bon.dmgMult > 0) items.push(`⚔ 攻击 +${Math.round(bon.dmgMult * 100)}%`);
+      if (bon.critChance > 0) items.push(`🎯 暴击 +${Math.round(bon.critChance * 100)}%`);
+      if (bon.critMult > 0) items.push(`💥 爆伤 +${bon.critMult.toFixed(2)}x`);
+      if (bon.maxHpBonus > 0) items.push(`❤ 生命 +${bon.maxHpBonus}`);
+      if (bon.shieldBonus > 0) items.push(`🛡 蓝盾 +${bon.shieldBonus}`);
+      if (bon.moveSpeedPct > 0) items.push(`💨 移速 +${Math.round(bon.moveSpeedPct * 100)}%`);
+      if (bon.entropyMult > 0) items.push(`⚡ 熵能 +${Math.round(bon.entropyMult * 100)}%`);
+      if (city.activeRitual) items.push(`${city.activeRitual.icon} 生效仪式：${city.activeRitual.name}`);
+      buffEl.innerHTML = items.length > 0
+        ? `<b>聚落实战加成：</b>${items.map((x) => `<span class="cbuff-pill">${x}</span>`).join('')}`
+        : '<b>提示：</b>建造建筑并指派幸存者，永久强化你在地牢中的各项战斗属性！';
+    }
+
+    ['build', 'folk', 'ritual'].forEach((t) => {
+      const tb = $(`city-tab-${t}`);
+      if (tb) tb.classList.toggle('active', activeCityTab === t);
+    });
+
+    const body = $('city-main-body');
+    if (!body) return;
+    body.innerHTML = '';
+
+    const setMsg = (text, ok) => {
+      const m = $('city-msg');
+      if (!m) return;
+      m.style.color = ok ? '#6ee7b7' : '#fb7185';
+      m.textContent = text;
+    };
+
+    if (activeCityTab === 'build') {
+      // 1) Interactive 6x3 Citadel Blueprint Grid
+      const gridWrap = document.createElement('div');
+      gridWrap.className = 'city-grid-section';
+      const gridTitle = document.createElement('div');
+      gridTitle.className = 'city-sub-head';
+      gridTitle.textContent = `聚落蓝图（已建 ${sum.builtCount}/${sum.maxPlots} · 点击空地建造，点击建筑可升级或拆除）`;
+      gridWrap.appendChild(gridTitle);
+
+      const grid = document.createElement('div');
+      grid.className = 'city-plot-grid';
+      for (let i = 0; i < XLY.City.PLOT_COUNT; i++) {
+        const plot = city.plots[i];
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = `city-plot${plot ? ' built' : ' empty'}${selectedCityPlot === i ? ' selected' : ''}`;
+        if (plot && XLY.City.BUILDINGS[plot.id]) {
+          const def = XLY.City.BUILDINGS[plot.id];
+          cell.style.borderColor = selectedCityPlot === i ? '#fde047' : `${def.color}99`;
+          cell.innerHTML = `<span class="cp-icon">${def.icon}</span><span class="cp-name">${def.name}</span><span class="cp-lv">Lv.${plot.level}</span>`;
+        } else {
+          cell.innerHTML = `<span class="cp-plus">+</span><span class="cp-name">空地 #${i + 1}</span>`;
+        }
+        cell.addEventListener('click', () => {
+          selectedCityPlot = i;
+          if (XLY.Audio) XLY.Audio.playUiClick();
+          renderCityModal(opts);
+        });
+        grid.appendChild(cell);
+      }
+      gridWrap.appendChild(grid);
+      body.appendChild(gridWrap);
+
+      // 2) Inspector / Build Catalog for selected plot
+      const inspector = document.createElement('div');
+      inspector.className = 'city-inspector';
+      const curPlot = city.plots[selectedCityPlot];
+      if (curPlot && XLY.City.BUILDINGS[curPlot.id]) {
+        const def = XLY.City.BUILDINGS[curPlot.id];
+        const isMax = curPlot.level >= def.maxLevel;
+        const nextCost = isMax ? null : XLY.City.getBuildCost(curPlot.id, curPlot.level + 1);
+        const canUp = nextCost ? XLY.City.canAfford(city, nextCost) : false;
+        inspector.innerHTML = `
+          <div class="ci-card">
+            <div class="ci-head">
+              <span class="ci-icon">${def.icon}</span>
+              <div>
+                <div class="ci-title">${def.name} <span class="ci-lv-tag">Lv.${curPlot.level}/${def.maxLevel}</span></div>
+                <div class="ci-desc">${def.desc}</div>
+                <div class="ci-combat">战斗增益：${def.combatDesc}</div>
+              </div>
+            </div>
+            <div class="ci-actions">
+              ${isMax
+                ? '<button class="btn-secondary" type="button" disabled>已达满级 ★</button>'
+                : `<button class="btn-primary ci-up-btn" type="button"${canUp ? '' : ' disabled'}>⬆ 升级至 Lv.${curPlot.level + 1} (🪵${nextCost.wood} 🔩${nextCost.alloy}${nextCost.crystal ? ` ⚡${nextCost.crystal}` : ''})</button>`}
+              <button class="mini-toggle-btn danger ci-del-btn" type="button">拆除（返还60%）</button>
+            </div>
+          </div>
+        `;
+        const upBtn = inspector.querySelector('.ci-up-btn');
+        if (upBtn) {
+          upBtn.addEventListener('click', () => {
+            const res = XLY.City.upgradePlot(save, selectedCityPlot);
+            if (res.ok) {
+              if (XLY.Audio) XLY.Audio.playBuy();
+              setMsg(`${def.name} 已升级至 Lv.${res.plot.level}！`, true);
+              if (cb.onChanged) cb.onChanged();
+              renderCityModal(opts);
+            } else setMsg(res.error, false);
+          });
+        }
+        const delBtn = inspector.querySelector('.ci-del-btn');
+        if (delBtn) {
+          delBtn.addEventListener('click', () => {
+            const res = XLY.City.demolishPlot(save, selectedCityPlot);
+            if (res.ok) {
+              if (XLY.Audio) XLY.Audio.playUiClick();
+              setMsg(`已拆除 ${def.name}，返还 🪵${res.refund.wood} 🔩${res.refund.alloy} ⚡${res.refund.crystal}`, true);
+              if (cb.onChanged) cb.onChanged();
+              renderCityModal(opts);
+            }
+          });
+        }
+      } else {
+        const head = document.createElement('div');
+        head.className = 'city-sub-head';
+        head.textContent = `在「空地 #${selectedCityPlot + 1}」建造新设施：`;
+        inspector.appendChild(head);
+
+        const catalog = document.createElement('div');
+        catalog.className = 'city-catalog-grid';
+        for (const bid of XLY.City.BUILDING_ORDER) {
+          const def = XLY.City.BUILDINGS[bid];
+          const cost = XLY.City.getBuildCost(bid, 1);
+          const ok = XLY.City.canAfford(city, cost);
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `city-bcard${ok ? '' : ' locked'}`;
+          card.style.borderColor = ok ? `${def.color}88` : 'rgba(148,163,184,0.22)';
+          card.innerHTML = `
+            <div class="cb-top"><span class="cb-ico">${def.icon}</span><b class="cb-name">${def.name}</b></div>
+            <div class="cb-buff">${def.combatDesc}</div>
+            <div class="cb-cost">🪵${cost.wood} 🔩${cost.alloy}${cost.crystal ? ` ⚡${cost.crystal}` : ''}</div>
+          `;
+          card.addEventListener('click', () => {
+            const res = XLY.City.buildOnPlot(save, selectedCityPlot, bid);
+            if (res.ok) {
+              if (XLY.Audio) XLY.Audio.playBuy();
+              setMsg(`成功建成「${def.name}」！聚落战力已提升！`, true);
+              if (cb.onChanged) cb.onChanged();
+              renderCityModal(opts);
+            } else {
+              if (XLY.Audio) XLY.Audio.playUiClick();
+              setMsg(res.error, false);
+            }
+          });
+          catalog.appendChild(card);
+        }
+        inspector.appendChild(catalog);
+      }
+      body.appendChild(inspector);
+    } else if (activeCityTab === 'folk') {
+      // Survivors & Expeditions
+      const topRow = document.createElement('div');
+      topRow.className = 'folk-top-row';
+      const recBtn = document.createElement('button');
+      recBtn.type = 'button';
+      recBtn.className = 'btn-primary';
+      recBtn.textContent = `📢 招募幸存者 (🪵16 🔩6) [${sum.survivorCount}/${sum.maxSurvivors}]`;
+      recBtn.addEventListener('click', () => {
+        const res = XLY.City.recruitSurvivor(save, false);
+        if (res.ok) {
+          if (XLY.Audio) XLY.Audio.playRelic();
+          setMsg(`新幸存者「${res.survivor.name}」加入聚落！`, true);
+          if (cb.onChanged) cb.onChanged();
+          renderCityModal(opts);
+        } else {
+          setMsg(res.error, false);
+        }
+      });
+      topRow.appendChild(recBtn);
+
+      // Expedition Panel
+      const expBox = document.createElement('div');
+      expBox.className = 'folk-exp-box';
+      if (city.expedition) {
+        const exp = city.expedition;
+        const left = Math.max(0, Math.ceil(exp.durationSec - (Date.now() - exp.startedAt) / 1000));
+        expBox.innerHTML = `<span>🧭 远征中：<b>${exp.survivorName}</b>（${left > 0 ? `剩余 ${left}s，或通 1 房立即归队` : '已凯旋归来！'}）</span>`;
+        const clBtn = document.createElement('button');
+        clBtn.type = 'button';
+        clBtn.className = left <= 0 ? 'btn-accent' : 'mini-toggle-btn';
+        clBtn.textContent = left <= 0 ? '🎁 领取战利品' : '刷新进度';
+        clBtn.addEventListener('click', () => {
+          const r = XLY.City.claimExpedition(save, false);
+          if (r.ok) {
+            if (XLY.Audio) XLY.Audio.playVictoryFanfare();
+            setMsg(`远征凯旋！获得 🪵${r.reward.wood} 🔩${r.reward.alloy} ⚡${r.reward.crystal} ✦${r.reward.shards}！`, true);
+            if (cb.onChanged) cb.onChanged();
+          } else {
+            setMsg(r.error, false);
+          }
+          renderCityModal(opts);
+        });
+        expBox.appendChild(clBtn);
+      } else {
+        expBox.innerHTML = '<span>🧭 荒原远征队待命中：派遣幸存者外出搜刮大量建材与灵魂碎片</span>';
+        const goBtn = document.createElement('button');
+        goBtn.type = 'button';
+        goBtn.className = 'btn-accent';
+        goBtn.textContent = '🧭 立即派遣远征';
+        goBtn.addEventListener('click', () => {
+          const r = XLY.City.startExpedition(save);
+          if (r.ok) {
+            if (XLY.Audio) XLY.Audio.playUiClick();
+            setMsg(`已派遣「${r.expedition.survivorName}」出发搜刮荒原！`, true);
+            if (cb.onChanged) cb.onChanged();
+            renderCityModal(opts);
+          } else setMsg(r.error, false);
+        });
+        expBox.appendChild(goBtn);
+      }
+      topRow.appendChild(expBox);
+      body.appendChild(topRow);
+
+      const sGrid = document.createElement('div');
+      sGrid.className = 'survivor-grid';
+      for (const s of city.survivors) {
+        const tr = XLY.City.SURVIVOR_TRAITS.find((t) => t.id === s.trait) || XLY.City.SURVIVOR_TRAITS[0];
+        const card = document.createElement('div');
+        card.className = 'survivor-card';
+        card.innerHTML = `
+          <div class="sc-head">
+            <span class="sc-avatar" style="background:${s.color}"></span>
+            <div class="sc-info">
+              <b>${s.name} <small>Lv.${s.level}</small></b>
+              <span>${tr.name} · ${tr.desc}</span>
+            </div>
+            <button class="mini-toggle-btn sc-inspire-btn" type="button">✨ 鼓舞</button>
+          </div>
+          <div class="sc-bars">士气 ${s.mood}% · 忠诚 ${s.loyalty}%</div>
+          <div class="sc-roles">
+            <button type="button" class="mini-toggle-btn${s.role === 'gather' ? ' active' : ''}" data-role="gather">🪵 采集</button>
+            <button type="button" class="mini-toggle-btn${s.role === 'pray' ? ' active' : ''}" data-role="pray">🙏 祈祷</button>
+            <button type="button" class="mini-toggle-btn${s.role === 'scout' ? ' active' : ''}" data-role="scout">🧭 侦察</button>
+          </div>
+        `;
+        card.querySelector('.sc-inspire-btn').addEventListener('click', () => {
+          const r = XLY.City.inspireSurvivor(save, s.id);
+          if (r.ok) {
+            if (XLY.Audio) XLY.Audio.playTutorialStep();
+            setMsg(`鼓舞了「${s.name}」，士气与忠诚上升，获得 🙏+${r.faithGain} 信念！`, true);
+            if (cb.onChanged) cb.onChanged();
+            renderCityModal(opts);
+          }
+        });
+        card.querySelectorAll('[data-role]').forEach((rb) => {
+          rb.addEventListener('click', () => {
+            XLY.City.assignSurvivorRole(save, s.id, rb.dataset.role);
+            if (XLY.Audio) XLY.Audio.playUiClick();
+            setMsg(`已将「${s.name}」指派至新岗位！`, true);
+            if (cb.onChanged) cb.onChanged();
+            renderCityModal(opts);
+          });
+        });
+        sGrid.appendChild(card);
+      }
+      body.appendChild(sGrid);
+    } else {
+      // Citadel Rituals
+      const rGrid = document.createElement('div');
+      rGrid.className = 'ritual-grid';
+      for (const rit of XLY.City.RITUALS) {
+        const isActive = city.activeRitual && city.activeRitual.id === rit.id;
+        const canCast = sum.hasAltar && (city.resources.faith || 0) >= rit.faithCost;
+        const card = document.createElement('div');
+        card.className = `ritual-card${isActive ? ' active' : ''}`;
+        card.style.borderColor = isActive ? '#fde047' : `${rit.color}77`;
+        card.innerHTML = `
+          <div class="rc-head"><span class="rc-ico">${rit.icon}</span><b>${rit.name}</b><span class="rc-cost">🙏 ${rit.faithCost}</span></div>
+          <div class="rc-desc">${rit.desc}</div>
+          <button type="button" class="${isActive ? 'btn-secondary' : 'btn-primary'} rc-cast-btn"${canCast ? '' : ' disabled'}>${isActive ? '✦ 已激活（下局生效）' : '举行仪式'}</button>
+        `;
+        card.querySelector('.rc-cast-btn').addEventListener('click', () => {
+          const r = XLY.City.enactRitual(save, rit.id);
+          if (r.ok) {
+            if (XLY.Audio) XLY.Audio.playPowerAscend(3);
+            setMsg(rit.instant
+              ? `举行「${rit.name}」！立刻丰收 🪵${r.gain.wood} 🔩${r.gain.alloy} ⚡${r.gain.crystal}，全城士气暴涨！`
+              : `仪式「${rit.name}」已生效！下次出征立即获得强力赐福！`, true);
+            if (cb.onChanged) cb.onChanged();
+            renderCityModal(opts);
+          } else setMsg(r.error, false);
+        });
+        rGrid.appendChild(card);
+      }
+      body.appendChild(rGrid);
+    }
+  }
+
+  function setCityTab(tab) {
+    if (tab === 'build' || tab === 'folk' || tab === 'ritual') activeCityTab = tab;
+  }
+
+  function renderBoonModal(choices, rerollsLeft, handlers) {
+    const h = handlers || {};
+    const wrap = $('boon-cards');
+    const rrBtn = $('btn-boon-reroll');
+    if (rrBtn) {
+      rrBtn.textContent = `🎲 刷新重抽 (${Math.max(0, rerollsLeft || 0)})`;
+      rrBtn.disabled = (rerollsLeft || 0) <= 0;
+    }
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    for (const b of (choices || [])) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `boon-card rarity-${b.rarity || 'rare'}`;
+      card.style.borderColor = b.color || '#38bdf8';
+      card.innerHTML = `
+        <div class="boon-rarity" style="color:${b.color}">${XLY.CONST.RARITY_LABEL[b.rarity] || 'BOON'}</div>
+        <div class="boon-icon">${b.icon}</div>
+        <div class="boon-name">${b.name}</div>
+        <div class="boon-desc">${b.desc}</div>
+        <div class="boon-pick-tag">点击装配此祝福</div>
+      `;
+      card.addEventListener('click', () => {
+        if (h.onPick) h.onPick(b);
+      });
+      wrap.appendChild(card);
+    }
+  }
+
   XLY.UI = {
     $,
     showScreen,
     syncHeroName,
     renderCharacterModal,
     renderProfileModal,
+    renderCityModal,
+    setCityTab,
+    renderBoonModal,
     syncQuestBanner,
     syncKeybindLabels,
     renderControlsModal,
