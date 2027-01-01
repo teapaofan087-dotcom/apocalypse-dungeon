@@ -1870,4 +1870,79 @@ check('Character switcher UI renders & switches cleanly, monster/boss attack VFX
   XLY.Save.reset();
 });
 
+// 25. Hit Feel & Weapon Handling (quick-swap, directional squash, cam kick, impact_star, kill_pop, melee lunge, perfect dodge counter)
+check('Hit feel & weapon handling mechanics (switchWeapon, hitSquash, camKick, impact_star, kill_pop, lunge, counter-shot)', () => {
+  XLY.Save.reset();
+  const floor = XLY.Dungeon.generateStageFloor('rust_ruins', 'combat', 0, {});
+  const room = floor.rooms['0,0'];
+  room.enemies = [];
+  room.bullets = [];
+  const p = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+  XLY.Combat.grantWeapon(p, 'railgun');
+  assert.ok(p.weapons.length >= 2, 'Player should hold 2 weapons for swap test');
+
+  const st = {
+    mode: 'playing', difficulty: 'normal', time: 0, shake: 0, hitstop: 0, hitstopCd: 0,
+    camKickX: 0, camKickY: 0, floor, currentRoom: room, player: p,
+    kills: 0, floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [],
+    input: { mouseX: 640, mouseY: 360 }
+  };
+
+  // 1) Quick-swap caps fireCd to <= 0.08, sets recoil & swapFlash
+  p.activeWeaponIdx = 0;
+  p.fireCd = 0.65;
+  const swapped = XLY.Combat.switchWeapon(st, 1);
+  assert.equal(swapped, true, 'switchWeapon should succeed when changing active slot');
+  assert.equal(p.activeWeaponIdx, 1);
+  assert.ok(p.fireCd <= 0.08, `Quick-swap must cap fireCd to <= 0.08s, got ${p.fireCd}`);
+  assert.ok(p.recoil >= 5 && p.swapFlash > 0, 'Quick-swap should trigger recoil & swapFlash');
+  assert.equal(XLY.Combat.switchWeapon(st, 1), false, 'Switching to already active slot returns false');
+
+  // 2) Hit impact sets hitSquash, hitAngle, camKick, impact_star, streak sparks & hitstop
+  const dummyEnemy = {
+    id: 'hf_1', x: p.x + 120, y: p.y, vx: 0, vy: 0, radius: 18,
+    hp: 600, maxHp: 600, color: '#ef4444', accent: '#fb923c', hitFlash: 0, hitSquash: 0
+  };
+  room.enemies.push(dummyEnemy);
+  XLY.Combat.damageEnemy(st, dummyEnemy, 60, { fromX: p.x, fromY: p.y, forceCrit: true });
+  assert.ok(dummyEnemy.hitSquash > 0.5, 'Crit hit must apply directional hitSquash');
+  assert.ok(Number.isFinite(dummyEnemy.hitAngle), 'Hit must record hitAngle');
+  assert.ok(Math.hypot(st.camKickX, st.camKickY) > 1, 'Hit must apply directional camKick');
+  assert.ok(st.fx.some((f) => f.kind === 'impact_star'), 'Hit must spawn impact_star VFX');
+  assert.ok(st.particles.some((pt) => pt.streak === true), 'Hit must spawn directional streak sparks');
+  assert.ok(st.hitstop > 0 && st.hitstopCd > 0, 'Crit hit must trigger gated micro-hitstop');
+
+  // 3) Kill spawns kill_pop VFX & decay works in updateCombat
+  XLY.Combat.damageEnemy(st, dummyEnemy, 9999, { fromX: p.x, fromY: p.y, forceCrit: true });
+  assert.ok(st.fx.some((f) => f.kind === 'kill_pop'), 'Enemy kill must spawn kill_pop VFX');
+  st.hitstop = 0;
+  const prevKick = Math.hypot(st.camKickX, st.camKickY);
+  XLY.Combat.updateCombat(st, 0.05);
+  assert.ok(Math.hypot(st.camKickX, st.camKickY) < prevKick, 'camKick must decay smoothly in updateCombat');
+
+  // 4) Perfect dodge resets fireCd to 0 for snappy counter-shot
+  p.dodgeCd = 0; p.dodgeTimer = 0; p.fireCd = 0.5;
+  room.bullets.push({ fromPlayer: false, x: p.x + 24, y: p.y, vx: -100, vy: 0, radius: 6, color: '#ef4444', life: 1 });
+  XLY.Combat.triggerDodge(st, 0, 1);
+  assert.equal(p.fireCd, 0, 'Perfect dodge must reset fireCd to 0 for instant counter-shot');
+
+  // 5) Audio hooks exist and are callable
+  assert.equal(typeof XLY.Audio.playWeaponSwap, 'function');
+  assert.equal(typeof XLY.Audio.playRicochet, 'function');
+
+  // 6) Renderer draws impact_star, kill_pop, streak sparks, camKick & dynamic crosshair cleanly
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {},
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  XLY.Renderer.renderGame(mockCtx, st, 1.2);
+  XLY.Save.reset();
+});
+
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

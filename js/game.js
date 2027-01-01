@@ -1393,8 +1393,7 @@
       $(`slot-weapon-${idx}`).addEventListener('click', () => {
         if (!isActive() || !state.player || !state.player.weapons[idx]) return;
         XLY.Audio.unlock();
-        state.player.activeWeaponIdx = idx;
-        XLY.Audio.playUiClick();
+        XLY.Combat.switchWeapon(state, idx);
       });
     });
     $('skill-dodge').addEventListener('click', () => {
@@ -1513,8 +1512,8 @@
       else if (k === kb.down) state.input.down = true;
       else if (k === kb.left) state.input.left = true;
       else if (k === kb.right) state.input.right = true;
-      else if (k === kb.weapon1 && state.player.weapons[0]) state.player.activeWeaponIdx = 0;
-      else if (k === kb.weapon2 && state.player.weapons[1]) state.player.activeWeaponIdx = 1;
+      else if (k === kb.weapon1 && state.player.weapons[0]) XLY.Combat.switchWeapon(state, 0);
+      else if (k === kb.weapon2 && state.player.weapons[1]) XLY.Combat.switchWeapon(state, 1);
       else if (k === kb.dodge || (kb.dodge === ' ' && k === 'shift')) {
         e.preventDefault();
         const mx = (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0);
@@ -1575,7 +1574,7 @@
     gameCanvas.addEventListener('wheel', (e) => {
       if ((state.mode !== 'playing' && state.mode !== 'hub') || !state.player || state.player.weapons.length < 2) return;
       e.preventDefault();
-      state.player.activeWeaponIdx = (state.player.activeWeaponIdx + 1) % state.player.weapons.length;
+      XLY.Combat.switchWeapon(state);
     }, { passive: false });
   }
 

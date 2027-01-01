@@ -40,6 +40,34 @@
     state.shake = Math.min(18, Math.max(state.shake || 0, amount));
   }
 
+  function addCamKick(state, angle, mag) {
+    if (!state || !Number.isFinite(angle) || !mag) return;
+    state.camKickX = clamp((state.camKickX || 0) + Math.cos(angle) * mag, -14, 14);
+    state.camKickY = clamp((state.camKickY || 0) + Math.sin(angle) * mag, -14, 14);
+  }
+
+  function triggerHitstop(state, dur, force) {
+    if (!state || dur <= 0) return;
+    if (!force && (state.hitstopCd || 0) > 0) return;
+    state.hitstop = Math.max(state.hitstop || 0, dur);
+    state.hitstopCd = force ? 0.04 : 0.075;
+  }
+
+  function switchWeapon(state, targetIdx) {
+    const p = state && state.player;
+    if (!p || !p.weapons || p.weapons.length < 2) return false;
+    const nextIdx = (typeof targetIdx === 'number')
+      ? targetIdx
+      : (p.activeWeaponIdx + 1) % p.weapons.length;
+    if (nextIdx < 0 || nextIdx >= p.weapons.length || nextIdx === p.activeWeaponIdx) return false;
+    p.activeWeaponIdx = nextIdx;
+    p.fireCd = Math.min(p.fireCd || 0, 0.08);
+    p.recoil = 5.5;
+    p.swapFlash = 0.18;
+    if (XLY.Audio && XLY.Audio.playWeaponSwap) XLY.Audio.playWeaponSwap();
+    return true;
+  }
+
   function spawnFx(state, fxObj) {
     if (!state) return;
     if (!state.fx) state.fx = [];
@@ -930,9 +958,17 @@
     }
     e.hp -= finalDmg;
     e.hitFlash = 0.09;
+    if (!opts.dot) {
+      e.hitSquash = Math.min(1.15, (e.hitSquash || 0) + (isCrit ? 0.92 : 0.58));
+      e.hitAngle = opts.fromX !== undefined
+        ? Math.atan2(e.y - opts.fromY, e.x - opts.fromX)
+        : (p.aimAngle || 0);
+    }
     if (executed) {
       state.rings.push({ x: e.x, y: e.y, r: 8, maxR: 54, color: '#fb7185', life: 0.24 });
       addFloat(state, e.x, e.y - e.radius - 18, '处刑!', '#fb7185', 16);
+      triggerHitstop(state, 0.036, true);
+      addShake(state, 5.5);
       if (p.stats.executeFrenzy) {
         p.frenzyStacks = Math.min(10, (p.frenzyStacks || 0) + 3);
         p.frenzyTimer = 4.5;
@@ -963,25 +999,44 @@
         isCrit ? '#fde047' : (isSixDigit ? '#fed7aa' : '#f8fafc'),
         isCrit ? (isSixDigit ? 19 : 16) : (isSixDigit ? 15 : 13)
       );
-      spawnBurst(state, e.x, e.y, isCrit ? '#fbbf24' : e.accent, isCrit ? 8 : 4, 110);
+      spawnBurst(state, e.x, e.y, isCrit ? '#fbbf24' : e.accent, isCrit ? 9 : 4, isCrit ? 145 : 115);
+      const impactAngle = opts.fromX !== undefined
+        ? Math.atan2(e.y - opts.fromY, e.x - opts.fromX)
+        : (p.aimAngle || 0);
+      spawnFx(state, {
+        kind: 'impact_star',
+        x: e.x - Math.cos(impactAngle) * (e.radius * 0.32),
+        y: e.y - Math.sin(impactAngle) * (e.radius * 0.32),
+        r: isCrit ? 19 : 11,
+        angle: impactAngle + (Math.random() - 0.5) * 0.4,
+        color: isCrit ? '#fde047' : (e.accent || '#fb923c'),
+        life: isCrit ? 0.14 : 0.09,
+        maxLife: isCrit ? 0.14 : 0.09
+      });
+      if (isCrit) {
+        state.rings.push({ x: e.x, y: e.y, r: 6, maxR: 38, color: '#fde047', life: 0.16 });
+      }
       if (opts.fromX !== undefined && state.particles) {
-        const sprayA = Math.atan2(e.y - opts.fromY, e.x - opts.fromX);
-        const sparkCount = isCrit ? 5 : 3;
+        const sparkCount = isCrit ? 7 : 4;
         for (let i = 0; i < sparkCount; i++) {
-          const a = sprayA + (Math.random() - 0.5) * 0.9;
-          const spd = 130 + Math.random() * 140;
+          const a = impactAngle + (Math.random() - 0.5) * (isCrit ? 1.05 : 0.85);
+          const spd = (isCrit ? 185 : 145) + Math.random() * 175;
           state.particles.push({
             x: e.x, y: e.y,
             vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
             color: isCrit ? '#fef08a' : '#ffffff',
-            size: isCrit ? 3.5 : 2.5,
-            life: 0.16 + Math.random() * 0.08,
-            maxLife: 0.24
+            size: isCrit ? 3.5 : 2.6,
+            streak: true,
+            life: 0.14 + Math.random() * 0.08,
+            maxLife: 0.22
           });
         }
       }
-      if (isCrit && finalDmg >= 40 && !e.isDummy) {
-        state.hitstop = Math.max(state.hitstop || 0, 0.018);
+      addCamKick(state, impactAngle, isCrit ? 4.2 : 1.9);
+      if (!e.isDummy) {
+        if (isCrit && finalDmg >= 42) triggerHitstop(state, 0.028, false);
+        else if (isCrit) triggerHitstop(state, 0.018, false);
+        else if (finalDmg >= 55) triggerHitstop(state, 0.014, false);
       }
       gainEntropy(p, e.isBoss ? 2.6 : 4);
     }
@@ -1045,7 +1100,19 @@
     state.kills++;
     XLY.Save.data.totalKills = (XLY.Save.data.totalKills || 0) + 1;
     XLY.Audio.playEnemyDie();
-    spawnBurst(state, e.x, e.y, e.accent || '#fb923c', e.isBoss ? 40 : 14, e.isBoss ? 280 : 160);
+    spawnBurst(state, e.x, e.y, e.accent || '#fb923c', e.isBoss ? 40 : 16, e.isBoss ? 280 : 175);
+    spawnFx(state, {
+      kind: 'kill_pop',
+      x: e.x, y: e.y,
+      r: e.isBoss ? 78 : (e.isElite ? 44 : 28),
+      color: e.accent || '#fb923c',
+      life: e.isBoss ? 0.34 : 0.2,
+      maxLife: e.isBoss ? 0.34 : 0.2
+    });
+    if (!e.isBoss && e.isElite) {
+      triggerHitstop(state, 0.042, true);
+      addShake(state, 7);
+    }
     room.decals.push({ type: 'ichor', x: e.x, y: e.y, r: e.isBoss ? 36 : 16, color: e.color, alpha: 0.35 });
     gainEntropy(state, e.isBoss ? 40 : (9 + ((p.combo || 0) >= 5 ? 2 : 0)));
 
@@ -1309,18 +1376,50 @@
     const isSuper = Boolean(p.stats.superShot && p.shotCount % 5 === 0);
     const sizeScale = (1 + (p.stats.bulletSizeMult || 0)) * (isSuper ? 1.65 : 1);
 
-    // Tactile recoil kickback & micro camera shake
-    if (p.dodgeTimer <= 0 && w.behavior !== 'melee_wave' && w.behavior !== 'gravity_slam') {
-      const kick = Math.min(44, (w.recoil || 4) * 4.5);
-      p.vx -= Math.cos(baseAngle) * kick;
-      p.vy -= Math.sin(baseAngle) * kick;
+    // Tactile recoil kickback, melee lunge & directional camera kick
+    if (p.dodgeTimer <= 0) {
+      if (w.behavior === 'melee_wave') {
+        p.vx += Math.cos(baseAngle) * 95;
+        p.vy += Math.sin(baseAngle) * 95;
+        addCamKick(state, baseAngle, 3.5);
+      } else if (w.behavior === 'gravity_slam') {
+        p.vx += Math.cos(baseAngle) * 125;
+        p.vy += Math.sin(baseAngle) * 125;
+        addCamKick(state, baseAngle, 6.5);
+      } else {
+        const kick = Math.min(46, (w.recoil || 4) * 4.5);
+        p.vx -= Math.cos(baseAngle) * kick;
+        p.vy -= Math.sin(baseAngle) * kick;
+        const camMag = w.behavior === 'rail' ? 7.2
+          : (w.behavior === 'shotgun' || w.behavior === 'solar_meteor') ? 5.2
+          : (w.behavior === 'frost_mortar' ? 3.8 : 1.7);
+        addCamKick(state, baseAngle + Math.PI, camMag);
+      }
     }
     if (w.behavior === 'rail') addShake(state, 6);
     else if (w.behavior === 'shotgun' || w.behavior === 'solar_meteor') addShake(state, 4.2);
     else if (w.behavior === 'frost_mortar') addShake(state, 3.2);
     else if (w.behavior === 'bullet' || w.behavior === 'twin_smg' || w.behavior === 'minigun') addShake(state, 1.4);
 
-    if (w.behavior === 'bullet' || w.behavior === 'shotgun' || w.behavior === 'twin_smg' || w.behavior === 'minigun') {
+    if (state.particles && (w.behavior === 'shotgun' || w.behavior === 'rail' || w.behavior === 'solar_meteor' || w.behavior === 'frost_mortar')) {
+      const mx = p.x + Math.cos(baseAngle) * 20;
+      const my = p.y + Math.sin(baseAngle) * 20;
+      const smokeN = w.behavior === 'shotgun' ? 5 : 4;
+      for (let si = 0; si < smokeN; si++) {
+        const sa = baseAngle + (Math.random() - 0.5) * 0.75;
+        const sSpd = 65 + Math.random() * 110;
+        state.particles.push({
+          x: mx, y: my,
+          vx: Math.cos(sa) * sSpd, vy: Math.sin(sa) * sSpd,
+          color: si === 0 ? (w.color || '#fde047') : '#cbd5e1',
+          size: 3.2 + Math.random() * 2.2,
+          life: 0.16 + Math.random() * 0.08,
+          maxLife: 0.24
+        });
+      }
+    }
+
+    if (w.behavior === 'bullet' || w.behavior === 'shotgun' || w.behavior === 'twin_smg' || w.behavior === 'minigun' || w.behavior === 'ricochet_fan') {
       spawnShell(state, p.x + Math.cos(baseAngle) * 8, p.y + Math.sin(baseAngle) * 8, baseAngle, '#f59e0b');
     } else if (w.behavior === 'rail') {
       spawnShell(state, p.x + Math.cos(baseAngle) * 8, p.y + Math.sin(baseAngle) * 8, baseAngle, '#38bdf8');
@@ -1969,6 +2068,7 @@
     if (grazed) {
       const boost = p.stats.perfectDodgeBoost ? 2 : 1;
       p.perfectCritTimer = 1.6 * boost;
+      p.fireCd = 0;
       state.slowMoTimer = 0.42 * boost;
       gainEntropy(state, 26);
       XLY.Audio.playPerfectDodge();
@@ -3163,6 +3263,12 @@
     const dt = rawDt * timeScale;
     state.time += dt;
     state.shake = Math.max(0, (state.shake || 0) - rawDt * 28);
+    state.hitstopCd = Math.max(0, (state.hitstopCd || 0) - rawDt);
+    const kickDecay = Math.exp(-24 * rawDt);
+    state.camKickX = (state.camKickX || 0) * kickDecay;
+    state.camKickY = (state.camKickY || 0) * kickDecay;
+    if (Math.abs(state.camKickX) < 0.05) state.camKickX = 0;
+    if (Math.abs(state.camKickY) < 0.05) state.camKickY = 0;
 
     const p = state.player;
     const room = state.currentRoom;
@@ -3172,6 +3278,7 @@
     p.fireCd = Math.max(0, p.fireCd - rawDt);
     p.recoil = Math.max(0, p.recoil - rawDt * 32);
     p.muzzleFlash = Math.max(0, (p.muzzleFlash || 0) - rawDt);
+    p.swapFlash = Math.max(0, (p.swapFlash || 0) - rawDt);
     p.slashCd = Math.max(0, p.slashCd - rawDt);
     p.secretCd = Math.max(0, (p.secretCd || 0) - rawDt);
     p.dodgeCd = Math.max(0, p.dodgeCd - rawDt);
@@ -3394,6 +3501,10 @@
           const hitX = tileAt(room, b.x, prevY) === C.TILE.WALL || tileAt(room, b.x, prevY) === C.TILE.ROCK;
           if (hitX) b.vx = -b.vx; else b.vy = -b.vy;
           b.x = prevX; b.y = prevY;
+          if (b.fromPlayer) {
+            spawnBurst(state, prevX, prevY, '#fde047', 4, 130);
+            if (XLY.Audio && XLY.Audio.playRicochet) XLY.Audio.playRicochet();
+          }
           if (!b.fromPlayer && b.mirrorSplit && !b._splitDone) {
             b._splitDone = true;
             const ba = Math.atan2(b.vy, b.vx);
@@ -3517,6 +3628,7 @@
     for (const e of room.enemies) {
       if (e.hp <= 0) continue;
       e.hitFlash = Math.max(0, e.hitFlash - rawDt);
+      if ((e.hitSquash || 0) > 0) e.hitSquash = Math.max(0, e.hitSquash - rawDt * 7.5);
       if (e.spawnTimer > 0) { e.spawnTimer -= dt; continue; }
       if (e.frostTimer > 0) e.frostTimer -= dt;
       if (e.poisonTimer > 0) {
@@ -3790,6 +3902,7 @@
     CHARACTER_DEFEAT_THEMES,
     damagePlayer,
     damageEnemy,
+    switchWeapon,
     triggerExplosion,
     triggerSlash,
     triggerSecretSkill,

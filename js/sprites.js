@@ -451,6 +451,9 @@
     ctx.save();
     ctx.rotate(angle);
     const kick = recoil || 0;
+    const isLeft = Math.cos(angle) < 0;
+    // Crisp recoil kickback + slight upward muzzle kick pitch
+    ctx.rotate((isLeft ? 1 : -1) * Math.min(0.28, kick * 0.022));
     ctx.translate(14 - kick, 4);
 
     if (weapon.behavior === 'melee_wave') {
@@ -548,28 +551,52 @@
       ctx.fillRect(10, -2, 7, 4);
     }
 
-    // Bright star muzzle flash
+    // Class-distinct multi-layered muzzle flash
     if (muzzleFlash > 0 && weapon.behavior !== 'melee_wave' && weapon.behavior !== 'gravity_slam') {
       const f = Math.min(1, muzzleFlash / 0.068);
-      const rOuter = 13 * f + 4;
-      const rInner = 4.5 * f + 1.5;
+      const col = muzzleColor || weapon.color || '#fde047';
       ctx.save();
-      ctx.translate(24, 0);
-      ctx.globalAlpha = 0.9 * f;
-      ctx.fillStyle = muzzleColor || '#fde047';
-      ctx.beginPath();
-      for (let i = 0; i < 8; i++) {
-        const rr = i % 2 === 0 ? rOuter : rInner;
-        const a = (Math.PI / 4) * i;
-        if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
-        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      ctx.translate(25, 0);
+      if (weapon.behavior === 'shotgun' || weapon.behavior === 'flame') {
+        // Wide roaring blast cone
+        ctx.globalAlpha = 0.85 * f;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(24 * f + 6, -13 * f - 3);
+        ctx.lineTo(18 * f + 4, 0);
+        ctx.lineTo(24 * f + 6, 13 * f + 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(4, 0, 5.5 * f + 1.5, 0, Math.PI * 2); ctx.fill();
+      } else if (weapon.behavior === 'rail' || weapon.behavior === 'tesla_orb') {
+        // Crackling energy discharge ring + cross flare
+        ctx.globalAlpha = 0.92 * f;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.ellipse(2, 0, 6 * f + 2, 14 * f + 4, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(2, 0, 5 * f + 2, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const rOuter = 15 * f + 5;
+        const rInner = 5 * f + 1.8;
+        ctx.globalAlpha = 0.92 * f;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const rr = i % 2 === 0 ? rOuter : rInner;
+          const a = (Math.PI / 4) * i + (time * 3);
+          if (i === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(2.2, rInner * 0.95), 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(0, 0, Math.max(2, rInner * 0.9), 0, Math.PI * 2);
-      ctx.fill();
       ctx.restore();
     }
     ctx.restore();
@@ -846,6 +873,13 @@
     const vt = e.visualType || 'hound';
     ctx.save();
     ctx.translate(e.x, e.y);
+    if ((e.hitSquash || 0) > 0.02) {
+      const sq = Math.min(1.2, e.hitSquash);
+      const ha = Number.isFinite(e.hitAngle) ? e.hitAngle : 0;
+      ctx.rotate(ha);
+      ctx.scale(1 - sq * 0.22, 1 + sq * 0.26);
+      ctx.rotate(-ha);
+    }
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
@@ -1293,6 +1327,13 @@
 
     ctx.save();
     ctx.translate(b.x, b.y);
+    if ((b.hitSquash || 0) > 0.02) {
+      const sq = Math.min(1.0, b.hitSquash);
+      const ha = Number.isFinite(b.hitAngle) ? b.hitAngle : 0;
+      ctx.rotate(ha);
+      ctx.scale(1 - sq * 0.14, 1 + sq * 0.16);
+      ctx.rotate(-ha);
+    }
     ctx.scale(pulse, pulse);
 
     // Multi-layered sacred/dread arcane sigil beneath boss

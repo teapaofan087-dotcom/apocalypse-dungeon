@@ -140,45 +140,65 @@
     },
     playShoot(type) {
       if (!ensureContext()) return;
+      const pv = 0.94 + Math.random() * 0.12;
       if (type === 'shotgun') {
-        noise(0.14, 950, 0.22, 'lowpass');
-        tone(170, 55, 0.13, 'sawtooth', 0.15);
+        noise(0.16, 1150 * pv, 0.28, 'lowpass');
+        tone(185 * pv, 44, 0.15, 'sawtooth', 0.2);
+        tone(110, 36, 0.16, 'sine', 0.18);
       } else if (type === 'rail') {
-        tone(860, 140, 0.24, 'sawtooth', 0.17);
-        noise(0.18, 2800, 0.12, 'bandpass');
+        tone(920 * pv, 130, 0.26, 'sawtooth', 0.19);
+        tone(140, 42, 0.22, 'sine', 0.2);
+        noise(0.2, 3100, 0.15, 'bandpass');
       } else if (type === 'minigun') {
-        tone(280 + Math.random() * 60, 100, 0.055, 'square', 0.07);
+        tone(290 * pv, 95, 0.055, 'square', 0.075);
+        noise(0.04, 2200 * pv, 0.07, 'bandpass');
       } else if (type === 'void') {
-        tone(520, 220, 0.14, 'sine', 0.11);
-        tone(780, 310, 0.12, 'triangle', 0.06, 0.02);
+        tone(540 * pv, 210, 0.15, 'sine', 0.13);
+        tone(820 * pv, 300, 0.13, 'triangle', 0.08, 0.015);
       } else if (type === 'frost') {
-        tone(680, 260, 0.16, 'triangle', 0.12);
-        noise(0.1, 3200, 0.08, 'highpass');
+        tone(720 * pv, 240, 0.17, 'triangle', 0.14);
+        noise(0.12, 3600, 0.11, 'highpass');
       } else if (type === 'scythe') {
-        tone(340, 160, 0.14, 'sawtooth', 0.1);
+        noise(0.11, 2400 * pv, 0.11, 'bandpass');
+        tone(380 * pv, 150, 0.15, 'sawtooth', 0.12);
       } else if (type === 'melee') {
-        noise(0.1, 1800, 0.14, 'bandpass');
-        tone(220, 90, 0.11, 'sawtooth', 0.12);
+        noise(0.12, 2100 * pv, 0.18, 'bandpass');
+        tone(250 * pv, 78, 0.13, 'sawtooth', 0.16);
+        tone(120, 45, 0.1, 'sine', 0.14);
       } else if (type === 'flame') {
-        noise(0.09, 680, 0.1, 'bandpass');
-        tone(140, 90, 0.08, 'sawtooth', 0.06);
+        noise(0.1, 740 * pv, 0.12, 'bandpass');
+        tone(150 * pv, 88, 0.085, 'sawtooth', 0.07);
       } else if (type === 'hammer') {
-        tone(130, 38, 0.28, 'sawtooth', 0.22);
-        noise(0.24, 520, 0.18, 'lowpass');
+        tone(140 * pv, 34, 0.32, 'sawtooth', 0.25);
+        tone(90, 28, 0.3, 'sine', 0.24);
+        noise(0.26, 560, 0.22, 'lowpass');
       } else if (type === 'tesla') {
-        tone(760, 320, 0.14, 'square', 0.1);
-        tone(1140, 480, 0.1, 'sawtooth', 0.07, 0.02);
+        tone(800 * pv, 300, 0.15, 'square', 0.11);
+        tone(1200 * pv, 460, 0.11, 'sawtooth', 0.08, 0.018);
       } else if (type === 'solar') {
-        tone(440, 160, 0.22, 'sine', 0.15);
-        noise(0.18, 1500, 0.12, 'bandpass');
+        tone(460 * pv, 130, 0.24, 'sine', 0.18);
+        tone(125, 42, 0.22, 'triangle', 0.16);
+        noise(0.2, 1650, 0.15, 'bandpass');
       } else if (type === 'bow') {
-        tone(620, 240, 0.1, 'triangle', 0.12);
-        noise(0.07, 2600, 0.09, 'highpass');
+        tone(660 * pv, 220, 0.11, 'triangle', 0.14);
+        noise(0.08, 3000, 0.12, 'highpass');
       } else if (type === 'smg') {
-        tone(360 + Math.random() * 80, 140, 0.055, 'square', 0.065);
+        tone(370 * pv, 135, 0.055, 'square', 0.07);
+        noise(0.04, 2600 * pv, 0.06, 'highpass');
       } else {
-        tone(500 + Math.random() * 50, 190, 0.085, 'triangle', 0.1);
+        tone(520 * pv, 175, 0.09, 'triangle', 0.12);
+        noise(0.045, 2200 * pv, 0.08, 'bandpass');
       }
+    },
+    playWeaponSwap() {
+      if (!ensureContext()) return;
+      tone(520, 880, 0.055, 'triangle', 0.09);
+      noise(0.045, 3400, 0.08, 'highpass', 0.015);
+    },
+    playRicochet() {
+      if (!ensureContext()) return;
+      const pv = 0.9 + Math.random() * 0.24;
+      tone(1320 * pv, 760 * pv, 0.075, 'sine', 0.075);
     },
     playSlash() {
       if (!ensureContext()) return;
@@ -202,11 +222,16 @@
     },
     playHit(isCrit) {
       if (!ensureContext()) return;
+      const pv = 0.92 + Math.random() * 0.16;
       if (isCrit) {
-        tone(420, 140, 0.11, 'sawtooth', 0.14);
-        tone(980, 1480, 0.08, 'triangle', 0.1);
+        tone(150, 46, 0.12, 'sine', 0.2);
+        tone(460 * pv, 150, 0.11, 'sawtooth', 0.15);
+        tone(1040 * pv, 1680 * pv, 0.09, 'triangle', 0.13);
+        noise(0.07, 2800, 0.12, 'bandpass');
       } else {
-        tone(190 + Math.random() * 40, 85, 0.06, 'square', 0.06);
+        tone(140 * pv, 54, 0.065, 'sine', 0.11);
+        tone(220 * pv, 92, 0.055, 'square', 0.065);
+        noise(0.04, 1900 * pv, 0.07, 'bandpass');
       }
     },
     playPlayerHurt() {
@@ -216,8 +241,10 @@
     },
     playEnemyDie() {
       if (!ensureContext()) return;
-      noise(0.15, 900, 0.12, 'lowpass');
-      tone(260, 60, 0.18, 'triangle', 0.11);
+      const pv = 0.9 + Math.random() * 0.2;
+      noise(0.16, 1100 * pv, 0.16, 'lowpass');
+      tone(290 * pv, 52, 0.19, 'triangle', 0.15);
+      tone(110, 38, 0.15, 'sine', 0.16);
     },
     playCoin() {
       if (!ensureContext()) return;

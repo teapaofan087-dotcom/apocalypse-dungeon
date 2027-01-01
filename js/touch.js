@@ -618,8 +618,7 @@
     });
     bindActionBtn(elBtnSwap, () => {
       if ((state.mode !== 'playing' && state.mode !== 'hub') || !state.player || state.player.weapons.length < 2) return;
-      state.player.activeWeaponIdx = (state.player.activeWeaponIdx + 1) % state.player.weapons.length;
-      XLY.Audio.playUiClick();
+      XLY.Combat.switchWeapon(state);
     });
     if (elBtnInteract) {
       elBtnInteract.addEventListener('pointerdown', (e) => {

@@ -395,6 +395,36 @@
           ctx.beginPath();
           ctx.moveTo(0, 0); ctx.lineTo(fx.r, -fx.r * 0.45); ctx.lineTo(fx.r, fx.r * 0.45); ctx.closePath();
           ctx.fill();
+        } else if (fx.kind === 'impact_star') {
+          ctx.rotate(fx.angle || 0);
+          ctx.globalAlpha = Math.min(1, frac * 1.4);
+          const rr = fx.r * (1.2 - frac * 0.3);
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = fx.color || '#fde047';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const rad = i % 2 === 0 ? rr : rr * 0.28;
+            const a = (Math.PI / 4) * i;
+            if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+            else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          }
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+        } else if (fx.kind === 'kill_pop') {
+          const expand = 1 - frac * 0.72;
+          ctx.globalAlpha = frac * 0.92;
+          ctx.strokeStyle = '#07080d';
+          ctx.lineWidth = 6 * frac + 2;
+          ctx.beginPath(); ctx.arc(0, 0, fx.r * expand, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = fx.color || '#fb923c';
+          ctx.lineWidth = 3.2 * frac + 1;
+          ctx.beginPath(); ctx.arc(0, 0, fx.r * expand, 0, Math.PI * 2); ctx.stroke();
+          if (frac > 0.55) {
+            ctx.fillStyle = '#ffffff';
+            ctx.globalAlpha = (frac - 0.55) * 1.6;
+            ctx.beginPath(); ctx.arc(0, 0, fx.r * 0.28 * frac, 0, Math.PI * 2); ctx.fill();
+          }
         } else if (fx.kind === 'defeat_ground') {
           const expand = 1 - frac * 0.35;
           ctx.globalAlpha = Math.min(0.88, frac * 1.3);
@@ -820,12 +850,26 @@
       ctx.restore();
     }
 
-    // Burst particles
+    // Burst particles (velocity-stretched glowing streaks for crisp hit sparks)
     for (const pt of state.particles) {
+      const a = Math.max(0, pt.life / (pt.maxLife || 0.3));
       ctx.save();
-      ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      ctx.globalAlpha = a;
+      const spd = Math.hypot(pt.vx || 0, pt.vy || 0);
+      if (pt.streak || spd > 125) {
+        const len = Math.min(20, Math.max(5, spd * 0.048));
+        const ang = Math.atan2(pt.vy || 0, pt.vx || 0);
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = Math.max(1.6, pt.size * 0.72);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y);
+        ctx.lineTo(pt.x - Math.cos(ang) * len, pt.y - Math.sin(ang) * len);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      }
       ctx.restore();
     }
   }
@@ -840,11 +884,13 @@
       : (XLY.BIOMES[floor.biomeId] || XLY.BIOMES.vault);
 
     ctx.save();
-    // Directional screen shake
-    if (state.shake > 0.2) {
-      const sx = (Math.random() - 0.5) * state.shake * 1.4;
-      const sy = (Math.random() - 0.5) * state.shake * 1.4;
-      ctx.translate(sx, sy);
+    // Directional camera kick + micro screen shake
+    const kickX = state.camKickX || 0;
+    const kickY = state.camKickY || 0;
+    const shakeX = state.shake > 0.2 ? (Math.random() - 0.5) * state.shake * 1.4 : 0;
+    const shakeY = state.shake > 0.2 ? (Math.random() - 0.5) * state.shake * 1.4 : 0;
+    if (kickX || kickY || shakeX || shakeY) {
+      ctx.translate(kickX + shakeX, kickY + shakeY);
     }
 
     renderRoom(ctx, room, floor.biomeId, state, time);
@@ -1018,17 +1064,23 @@
     } else if (isActivePlay && state.mouse) {
       const mx = state.mouse.x;
       const my = state.mouse.y;
+      const bloom = Math.min(12, (state.player && state.player.recoil ? state.player.recoil * 1.15 : 0));
+      const isCritHit = Boolean(state.hitMarker && state.hitMarker.timer > 0 && state.hitMarker.crit);
       ctx.save();
       ctx.translate(mx, my);
-      ctx.strokeStyle = state.player.overdriveTimer > 0 ? '#fbbf24' : '#38bdf8';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = isCritHit ? '#fde047' : (state.player.overdriveTimer > 0 ? '#fbbf24' : '#38bdf8');
+      ctx.lineWidth = isCritHit ? 2.4 : 2;
+      ctx.beginPath(); ctx.arc(0, 0, 8 + bloom * 0.55, 0, Math.PI * 2); ctx.stroke();
+      const inner = 5 + bloom * 0.55;
+      const outer = 13 + bloom * 0.9;
       ctx.beginPath();
-      ctx.moveTo(-14, 0); ctx.lineTo(-6, 0);
-      ctx.moveTo(6, 0); ctx.lineTo(14, 0);
-      ctx.moveTo(0, -14); ctx.lineTo(0, -6);
-      ctx.moveTo(0, 6); ctx.lineTo(0, 14);
+      ctx.moveTo(-outer, 0); ctx.lineTo(-inner, 0);
+      ctx.moveTo(inner, 0); ctx.lineTo(outer, 0);
+      ctx.moveTo(0, -outer); ctx.lineTo(0, -inner);
+      ctx.moveTo(0, inner); ctx.lineTo(0, outer);
       ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(0, 0, 1.8, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
 
