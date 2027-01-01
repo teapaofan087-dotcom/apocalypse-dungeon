@@ -1,0 +1,1547 @@
+(function (global) {
+  'use strict';
+
+  const XLY = (global.XLY = global.XLY || {});
+  const C = XLY.CONST;
+
+  const state = {
+    mode: 'title', // title | sanctuary | chapters | route | playing | pause | end | help
+    prevMode: 'title',
+    isTouchMode: false,
+    biomeId: 'vault',
+    difficulty: XLY.Save.data.settings.difficulty || 'normal',
+    heatLevel: XLY.Save.data.heatLevel || 0,
+    isDaily: false,
+    dailyDateKey: null,
+    dailySeed: null,
+    dailyMutator: null,
+    route: null,
+    floor: null,
+    currentRoom: null,
+    player: null,
+    kills: 0,
+    time: 0,
+    shake: 0,
+    hitstop: 0,
+    slowMoTimer: 0,
+    transitionCooldown: 0,
+    particles: [],
+    shells: [],
+    hitMarker: null,
+    lockedEnemyId: null,
+    beams: [],
+    slashes: [],
+    rings: [],
+    bombs: [],
+    hazards: [],
+    telegraphs: [],
+    turrets: [],
+    wells: [],
+    floatingTexts: [],
+    mouse: { x: C.CENTER_X, y: C.CENTER_Y },
+    input: { left: false, right: false, up: false, down: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false, moveX: 0, moveY: 0, firing: false, touchFiring: false, manualAim: false },
+    onBanner: (rLabel, title, sub, rarity) => XLY.UI.showPickupBanner(rLabel, title, sub, rarity),
+    onGameOver: () => finishRun(false),
+    onEnterPortal: (portal) => handleEnterPortal(portal),
+    onAutoSave: () => {
+      if (state.mode === 'playing' || state.mode === 'route') XLY.Save.saveActiveRun(state);
+    },
+    onBossPhase2: () => {
+      XLY.Audio.startBgm(state.biomeId, 'boss_p2');
+    },
+    onHubInteract: (ped) => handleHubInteract(ped),
+    onCheckAchievements: () => checkAchievements()
+  };
+
+  const RANDOM_NAMES = ['星火', '夜枭', '赤鸦', '霜刃', '灰狼', '铁心', '零号', '逆光', '烬影', '孤辰'];
+  let hubArmoryCursor = 0;
+  let progReturnTarget = 'hub';
+  let controlsReturnTarget = 'title';
+  let activeControlsTab = 'touch';
+  let capturingKeyAction = null;
+  let layoutReturnMode = 'title';
+  let profileReturnTarget = 'hub';
+
+  function applySaveSlotRefresh() {
+    state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
+    state.heatLevel = XLY.Save.data.heatLevel || 0;
+    XLY.Audio.configure(XLY.Save.data.settings);
+    XLY.UI.syncDifficultyButtons(state.difficulty);
+    XLY.UI.syncHeroName();
+    XLY.UI.syncKeybindLabels();
+    XLY.UI.renderTitleResume();
+    if (XLY.Touch) XLY.Touch.applyTouchMode(state, XLY.Save.data.settings.touchMode);
+    if (typeof syncCanvasResolutions === 'function') syncCanvasResolutions();
+  }
+
+  function renderProfileView() {
+    const $ = XLY.UI.$;
+    XLY.UI.renderProfileModal({
+      onSwitch: (slot) => {
+        XLY.Audio.playBuy();
+        XLY.Save.switchSlot(slot);
+        applySaveSlotRefresh();
+        renderProfileView();
+        const msg = $('profile-msg');
+        if (msg) {
+          msg.style.color = '#6ee7b7';
+          msg.textContent = `已切换至存档 ${slot}（${XLY.Save.getHeroName()}）`;
+        }
+      },
+      onCopy: (dstSlot) => {
+        XLY.Audio.playBuy();
+        const res = XLY.Save.copySlot(XLY.Save.getActiveSlot(), dstSlot);
+        if (res.ok) {
+          renderProfileView();
+          const msg = $('profile-msg');
+          if (msg) {
+            msg.style.color = '#6ee7b7';
+            msg.textContent = `已将当前存档复制到存档 ${dstSlot}`;
+          }
+        }
+      },
+      onDelete: (slot) => {
+        XLY.Audio.playUiClick();
+        XLY.Save.deleteSlot(slot);
+        applySaveSlotRefresh();
+        renderProfileView();
+        const msg = $('profile-msg');
+        if (msg) {
+          msg.style.color = '#fbbf24';
+          msg.textContent = `存档 ${slot} 已清空`;
+        }
+      }
+    });
+  }
+
+  function openProfileModal(returnTarget) {
+    profileReturnTarget = returnTarget || 'hub';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    state.mode = 'profile';
+    const pm = XLY.UI.$('profile-msg');
+    const rm = XLY.UI.$('redeem-msg');
+    if (pm) pm.textContent = '';
+    if (rm) rm.textContent = '';
+    renderProfileView();
+    XLY.UI.showScreen('screen-profile');
+  }
+
+  function refreshControlsModal() {
+    XLY.UI.renderControlsModal(activeControlsTab, state, capturingKeyAction, (actId) => {
+      capturingKeyAction = actId;
+      refreshControlsModal();
+    });
+  }
+
+  function openControlsModal(returnTarget, defaultTab) {
+    controlsReturnTarget = returnTarget || 'title';
+    activeControlsTab = defaultTab || (state.isTouchMode ? 'touch' : 'keys');
+    capturingKeyAction = null;
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    state.mode = 'controls';
+    refreshControlsModal();
+    XLY.UI.showScreen('screen-controls');
+  }
+
+  function closeControlsModal() {
+    capturingKeyAction = null;
+    if (controlsReturnTarget === 'pause') {
+      state.mode = 'pause';
+      XLY.UI.renderPause(state);
+      XLY.UI.showScreen('screen-pause');
+    } else if (controlsReturnTarget === 'hub') {
+      state.mode = 'hub';
+      XLY.UI.showScreen(null);
+      XLY.UI.updateHud(state);
+    } else {
+      state.mode = 'title';
+      XLY.UI.renderTitleResume();
+      XLY.UI.showScreen('screen-title');
+    }
+  }
+
+  function finishLayoutEdit() {
+    if (layoutReturnMode === 'controls') {
+      state.mode = 'controls';
+      refreshControlsModal();
+      XLY.UI.showScreen('screen-controls');
+    } else if (layoutReturnMode === 'pause') {
+      state.mode = 'pause';
+      XLY.UI.renderPause(state);
+      XLY.UI.showScreen('screen-pause');
+    } else if (layoutReturnMode === 'hub') {
+      state.mode = 'hub';
+      XLY.UI.showScreen(null);
+      XLY.UI.updateHud(state);
+    } else {
+      state.mode = 'title';
+      XLY.UI.renderTitleResume();
+      XLY.UI.showScreen('screen-title');
+    }
+  }
+
+  function startLayoutEdit(returnTarget) {
+    if (!XLY.Touch || !XLY.Touch.enterLayoutEditor) return;
+    layoutReturnMode = returnTarget || 'controls';
+    capturingKeyAction = null;
+    clearInputs();
+    state.mode = 'layout_edit';
+    XLY.UI.showScreen(null);
+    XLY.Touch.enterLayoutEditor(state, () => finishLayoutEdit());
+  }
+
+  function checkAchievements() {
+    if (!XLY.Progression || !XLY.Progression.evaluateAchievements) return [];
+    const news = XLY.Progression.evaluateAchievements(XLY.Save.data);
+    if (news.length > 0) {
+      if (XLY.Audio && XLY.Audio.playRelic) XLY.Audio.playRelic();
+      if (XLY.UI && XLY.UI.showAchievementToast) {
+        news.forEach((a) => XLY.UI.showAchievementToast(a));
+      }
+    }
+    return news;
+  }
+
+  function openProgression(tabId, returnTo) {
+    progReturnTarget = returnTo || 'hub';
+    state.mode = 'progression';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    XLY.UI.renderProgression(tabId || 'skills', () => checkAchievements());
+    XLY.UI.showScreen('screen-progression');
+  }
+
+  function setHubMode(active) {
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('hub-mode', Boolean(active));
+    }
+  }
+
+  function clearInputs() {
+    state.input.firing = false;
+    state.input.left = false;
+    state.input.right = false;
+    state.input.up = false;
+    state.input.down = false;
+    state.input.arrowUp = false;
+    state.input.arrowDown = false;
+    state.input.arrowLeft = false;
+    state.input.arrowRight = false;
+  }
+
+  function enterHub() {
+    clearTempEffects();
+    setHubMode(true);
+    state.mode = 'hub';
+    state.biomeId = 'hub';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    state.player = XLY.Combat.createPlayer(XLY.Save.data, XLY.Save.data.settings.difficulty || 'normal');
+    state.player.x = C.CENTER_X;
+    state.player.y = C.CENTER_Y + 96;
+    state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
+    const hubRoom = XLY.Hub.createHubRoom(Boolean(XLY.Save.loadActiveRun()));
+    state.floor = { biomeId: 'hub', nodeType: 'hub', depth: 0, mutator: null, rooms: { hub: hubRoom }, currentKey: 'hub', exitRoomKey: 'hub' };
+    state.currentRoom = hubRoom;
+    XLY.Audio.startBgm('hub', 'hub');
+    XLY.UI.syncHeroName();
+    XLY.UI.syncQuestBanner();
+    XLY.UI.showScreen(null);
+    XLY.UI.updateHud(state);
+    XLY.UI.showPickupBanner('SANCTUARY HUB', `末世避难所 · ${XLY.Save.getHeroName()}`, '走近 NPC 按 [E] 对话互动，也可随时对着右侧木桩试枪', 'rare');
+    if (XLY.Dialogue && !XLY.Save.hasSeenStory('prologue')) {
+      clearInputs();
+      XLY.Dialogue.startOnce('prologue');
+    }
+  }
+
+  function handleHubInteract(ped, skipDialogue) {
+    XLY.Audio.playUiClick();
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+
+    if (!skipDialogue && XLY.Dialogue && XLY.StoryData && (ped.id === 'hub_upgrade' || ped.id === 'hub_armory' || ped.id === 'hub_codex' || ped.id === 'hub_skills' || ped.id === 'hub_stash')) {
+      const dlg = XLY.StoryData.buildNpcDialogue(ped.id, XLY.Save.data);
+      if (dlg) {
+        XLY.Dialogue.start(dlg, {
+          onAction: (act) => {
+            if (act === 'open_upgrade') handleHubInteract({ id: 'hub_upgrade' }, true);
+            else if (act === 'cycle_armory') handleHubInteract({ id: 'hub_armory' }, true);
+            else if (act === 'open_codex') handleHubInteract({ id: 'hub_codex' }, true);
+            else if (act === 'open_skills') openProgression('skills', 'hub');
+            else if (act === 'open_achievements') openProgression('achievements', 'hub');
+            else if (act === 'open_stash') openProgression('stash', 'hub');
+            else if (act === 'open_lore') {
+              state.prevMode = 'hub';
+              if (XLY.Codex) XLY.Codex.open('hub', 'lore');
+            }
+          }
+        });
+        return;
+      }
+    }
+
+    if (ped.id === 'hub_upgrade') {
+      state.prevMode = 'hub';
+      state.mode = 'sanctuary';
+      XLY.UI.renderSanctuary(() => startChapter('vault'));
+      XLY.UI.showScreen('screen-sanctuary');
+    } else if (ped.id === 'hub_skills') {
+      openProgression('skills', 'hub');
+    } else if (ped.id === 'hub_stash') {
+      openProgression('stash', 'hub');
+    } else if (ped.id === 'hub_codex') {
+      state.prevMode = 'hub';
+      if (XLY.Codex) XLY.Codex.open('hub');
+    } else if (ped.id === 'hub_terminal') {
+      openProfileModal('hub');
+    } else if (ped.id === 'hub_chapters') {
+      state.prevMode = 'hub';
+      state.mode = 'chapters';
+      XLY.UI.renderChapters((id) => startChapter(id));
+      XLY.UI.showScreen('screen-chapters');
+    } else if (ped.id === 'hub_continue') {
+      resumeSavedRun();
+    } else if (ped.id === 'hub_armory') {
+      const cxW = (XLY.Save.data.codex && XLY.Save.data.codex.weapons) || {};
+      const unlocked = Object.keys(XLY.WEAPONS).filter((id) => (cxW[id] || 0) > 0 || id === 'pulse_pistol' || id === 'chainsaw_blade');
+      if (unlocked.length === 0) return;
+      hubArmoryCursor = (hubArmoryCursor + 1) % unlocked.length;
+      const wid = unlocked[hubArmoryCursor];
+      const wep = XLY.WEAPONS[wid];
+      state.player.weapons[state.player.activeWeaponIdx] = wep;
+      XLY.Audio.playRelic();
+      XLY.Combat.addFloat(state, state.player.x, state.player.y - 36, `试装：${wep.name}`, wep.color || '#38bdf8', 15);
+      XLY.UI.updateHud(state);
+    }
+  }
+
+  let gameCanvas = null;
+  let gameCtx = null;
+  let miniCanvas = null;
+  let miniCtx = null;
+  let titleCanvas = null;
+  let titleCtx = null;
+  let lastFrame = 0;
+
+  function clearTempEffects() {
+    state.particles = [];
+    state.shells = [];
+    state.hitMarker = null;
+    state.lockedEnemyId = null;
+    state.beams = [];
+    state.slashes = [];
+    state.rings = [];
+    state.bombs = [];
+    state.hazards = [];
+    state.telegraphs = [];
+    state.turrets = [];
+    state.wells = [];
+    state.floatingTexts = [];
+    state.slowMoTimer = 0;
+    state.hitstop = 0;
+  }
+
+  function startChapter(biomeId) {
+    if (XLY.Progression) {
+      XLY.Progression.syncKeysFromClears(XLY.Save.data);
+      const uSt = XLY.Progression.getChapterUnlockState(biomeId, XLY.Save.data);
+      if (!uSt.unlocked) {
+        XLY.Audio.playUiClick();
+        if (XLY.UI.setSelectedChapter) XLY.UI.setSelectedChapter(biomeId);
+        state.mode = 'chapters';
+        XLY.UI.renderChapters((id) => startChapter(id));
+        XLY.UI.showScreen('screen-chapters');
+        return;
+      }
+    }
+    setHubMode(false);
+    state.biomeId = biomeId;
+    state.isDaily = false;
+    state.dailyDateKey = null;
+    state.dailySeed = null;
+    state.dailyMutator = null;
+    state.heatLevel = XLY.Save.data.heatLevel || 0;
+    state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
+    state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    if (XLY.Save.data.activeBlessing) {
+      XLY.Save.data.activeBlessing = null;
+      XLY.Save.persist(XLY.Save.data);
+    }
+    state.kills = 0;
+    state.route = XLY.Dungeon.generateRouteMap(biomeId);
+    XLY.Save.data.totalRuns = (XLY.Save.data.totalRuns || 0) + 1;
+    XLY.Save.recordCodex('biomes', biomeId);
+    XLY.Save.saveActiveRun(state);
+    XLY.Audio.startBgm(biomeId, 'explore');
+    openRouteSelect(false);
+  }
+
+  function startDailyRun() {
+    if (!XLY.Progression || !XLY.Progression.getDailyChallenge) return;
+    const dc = XLY.Progression.getDailyChallenge();
+    setHubMode(false);
+    state.biomeId = dc.biomeId;
+    state.isDaily = true;
+    state.dailyDateKey = dc.dateKey;
+    state.dailySeed = dc.seed;
+    state.dailyMutator = dc.mutatorId;
+    state.heatLevel = dc.heatLevel;
+    state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
+    state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    if (dc.weaponId && XLY.WEAPONS[dc.weaponId]) {
+      const wep = XLY.WEAPONS[dc.weaponId];
+      if (!state.player.weapons.some((w) => w.id === wep.id)) {
+        state.player.weapons[0] = wep;
+        state.player.activeWeaponIdx = 0;
+      }
+    }
+    if (dc.relicId && XLY.RELICS[dc.relicId] && !state.player.relics.includes(dc.relicId)) {
+      if (XLY.Combat.grantRelic) XLY.Combat.grantRelic(state, dc.relicId, true);
+      else {
+        state.player.relics.push(dc.relicId);
+        XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+      }
+    }
+    state.kills = 0;
+    state.route = XLY.Dungeon.withSeed(`${dc.seed}:route`, () => XLY.Dungeon.generateRouteMap(dc.biomeId));
+    XLY.Save.data.totalRuns = (XLY.Save.data.totalRuns || 0) + 1;
+    XLY.Save.recordCodex('biomes', dc.biomeId);
+    XLY.Save.saveActiveRun(state);
+    XLY.Audio.startBgm(dc.biomeId, 'explore');
+    openRouteSelect(false);
+  }
+
+  function resumeSavedRun() {
+    const snap = XLY.Save.loadActiveRun();
+    if (!snap || !XLY.BIOMES[snap.biomeId]) return false;
+    setHubMode(false);
+    state.biomeId = snap.biomeId;
+    state.difficulty = snap.difficulty || 'normal';
+    state.heatLevel = Number(snap.heatLevel) || 0;
+    state.isDaily = Boolean(snap.isDaily);
+    state.dailyDateKey = snap.dailyDateKey || null;
+    state.dailySeed = snap.dailySeed || null;
+    state.dailyMutator = snap.dailyMutator || null;
+    state.kills = snap.kills || 0;
+    state.route = snap.route;
+    state.floor = snap.floor || null;
+
+    const p = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    const sp = snap.player;
+    p.hp = Math.max(1, Math.min(sp.maxHp || p.maxHp, sp.hp || p.hp));
+    p.maxHp = sp.maxHp || p.maxHp;
+    p.shield = sp.shield || 0;
+    p.coins = sp.coins || 0;
+    p.bombs = sp.bombs || 0;
+    p.keys = sp.keys || 0;
+    p.runShards = sp.runShards || 0;
+    p.entropy = sp.entropy || 0;
+    p.runDamageBonus = sp.runDamageBonus || 0;
+    p.phoenixUsed = Boolean(sp.phoenixUsed);
+    p.relics = Array.isArray(sp.relics) ? sp.relics.slice() : [];
+    const hydrated = (sp.weaponIds || []).map((id) => XLY.WEAPONS[id]).filter(Boolean);
+    if (hydrated.length > 0) p.weapons = hydrated;
+    p.activeWeaponIdx = Math.min(p.weapons.length - 1, Math.max(0, sp.activeWeaponIdx || 0));
+    XLY.Combat.recomputeStats(p, XLY.Save.data);
+    state.player = p;
+
+    XLY.Audio.startBgm(state.biomeId);
+    if (snap.mode === 'playing' && state.floor && state.floor.rooms && state.floor.rooms[state.floor.currentKey]) {
+      const room = state.floor.rooms[state.floor.currentKey];
+      enterRoom(state.floor.currentKey, null, true);
+      if (room.cleared && Number.isFinite(sp.x) && Number.isFinite(sp.y)) {
+        state.player.x = sp.x;
+        state.player.y = sp.y;
+        state.player.scarf.forEach((pt) => { pt.x = p.x; pt.y = p.y; });
+      }
+      state.mode = 'playing';
+      XLY.UI.showScreen(null);
+    } else {
+      openRouteSelect(false);
+    }
+    return true;
+  }
+
+  function openRouteSelect(previewOnly) {
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    clearInputs();
+    state.mode = previewOnly ? 'route_preview' : 'route';
+    XLY.UI.renderRouteMap(state.route, state.player, previewOnly, (node) => enterRouteNode(node));
+    XLY.UI.showScreen('screen-route');
+  }
+
+  function enterRouteNode(node) {
+    // Update route state
+    state.route.layers.forEach((l) => l.forEach((n) => { n.available = false; }));
+    node.visited = true;
+    state.route.currentNodeId = node.id;
+
+    // Aegis battery grants shield on each new node
+    if (state.player.stats.aegisBattery > 0) {
+      state.player.shield += 2 * state.player.stats.aegisBattery;
+    }
+
+    const floorOpts = {
+      ownedRelics: state.player.relics,
+      ownedWeapons: state.player.weapons.map((w) => w.id),
+      fortuneRank: XLY.Save.data.upgrades.fortune || 0,
+      shopDiscount: state.player.stats.shopDiscount || 0
+    };
+    const dailyMutNode = state.isDaily && (node.type === 'combat' || node.type === 'elite' || node.type === 'gauntlet' || node.type === 'horde' || node.type === 'boss' || node.type === 'treasure');
+    if (dailyMutNode && state.dailyMutator) floorOpts.forceMutator = state.dailyMutator;
+    state.floor = (state.isDaily && state.dailySeed && XLY.Dungeon.withSeed)
+      ? XLY.Dungeon.withSeed(`${state.dailySeed}:node:${node.id}`, () => XLY.Dungeon.generateStageFloor(state.biomeId, node.type, node.layer, floorOpts))
+      : XLY.Dungeon.generateStageFloor(state.biomeId, node.type, node.layer, floorOpts);
+    if (state.floor.mutator) {
+      XLY.Save.recordCodex('mutators', state.floor.mutator);
+    }
+
+    enterRoom(state.floor.currentKey, null, true);
+    state.mode = 'playing';
+    XLY.Save.saveActiveRun(state);
+    XLY.UI.showScreen(null);
+    const mutObj = state.floor.mutator && XLY.MUTATORS ? XLY.MUTATORS[state.floor.mutator] : null;
+    XLY.UI.showPickupBanner(
+      `${XLY.BIOMES[state.biomeId].chapterLabel} · 第 ${node.layer + 1} 层${mutObj ? ` · ${mutObj.name}` : ''}`,
+      `${node.icon} ${node.label}`,
+      mutObj ? `${node.desc}｜词缀：${mutObj.desc}` : node.desc,
+      node.type === 'boss' ? 'cursed' : (node.type === 'elite' || mutObj ? 'epic' : 'rare')
+    );
+    if (node.layer === 0 && XLY.Dialogue && XLY.StoryData) {
+      const introId = `ch_${state.biomeId}_intro`;
+      if (!XLY.Save.hasSeenStory(introId)) {
+        clearInputs();
+        XLY.Dialogue.startOnce(introId);
+      }
+    }
+  }
+
+  function enterRoom(roomKey, fromDir, skipAutoSave) {
+    clearTempEffects();
+    state.floor.currentKey = roomKey;
+    const room = state.floor.rooms[roomKey];
+    state.currentRoom = room;
+    room.visited = true;
+
+    if (fromDir && C.DOORS[fromDir]) {
+      state.player.x = C.DOORS[fromDir].spawnX;
+      state.player.y = C.DOORS[fromDir].spawnY;
+    } else {
+      state.player.x = C.CENTER_X;
+      state.player.y = room.type === 'campfire' ? C.CENTER_Y + 120 : C.CENTER_Y;
+      state.input.firing = false;
+      if (XLY.Touch) XLY.Touch.resetInputs(state);
+    }
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.player.dodgeTimer = 0;
+    state.player.afterimages = [];
+    state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
+    state.transitionCooldown = 0.35;
+
+    if (!room.cleared && (room.type === 'combat' || room.type === 'elite' || room.type === 'gauntlet' || room.type === 'horde' || room.type === 'boss')) {
+      XLY.Combat.spawnEnemiesForRoom(state, room);
+      if (room.type === 'boss') {
+        const biome = XLY.BIOMES[state.biomeId] || XLY.BIOMES.vault;
+        const bossDef = XLY.BOSSES[room.bossId || biome.bossId];
+        XLY.Audio.startBgm(state.biomeId, 'boss');
+        XLY.Audio.playBossEntrance();
+        if (bossDef && XLY.UI.showBossIntro) XLY.UI.showBossIntro(bossDef);
+        if (XLY.Dialogue) {
+          const bossSceneId = `boss_${state.biomeId}_pre`;
+          if (!XLY.Save.hasSeenStory(bossSceneId)) {
+            clearInputs();
+            if (XLY.Touch) XLY.Touch.resetInputs(state);
+            XLY.Dialogue.startOnce(bossSceneId);
+          }
+        }
+      } else {
+        XLY.Audio.startBgm(state.biomeId, 'explore');
+      }
+    } else if (state.mode !== 'hub' && state.biomeId !== 'hub') {
+      XLY.Audio.startBgm(state.biomeId, 'explore');
+    }
+    if (!skipAutoSave) XLY.Save.saveActiveRun(state);
+    XLY.UI.updateHud(state);
+    if (miniCtx) XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
+  }
+
+  function checkDoorTransitions() {
+    if (state.transitionCooldown > 0 || !state.currentRoom.cleared) return;
+    const p = state.player;
+    const room = state.currentRoom;
+    Object.keys(room.doors).forEach((dir) => {
+      const info = room.doors[dir];
+      if (!info.revealed) return;
+      const d = C.DOORS[dir];
+      const dx = d.col * C.TILE_SIZE + 32;
+      const dy = d.row * C.TILE_SIZE + 32;
+      if (Math.hypot(p.x - dx, p.y - dy) < 44) {
+        XLY.Audio.playDoorOpen();
+        enterRoom(info.target, dir);
+      }
+    });
+  }
+
+  let retreatConfirmTimer = null;
+
+  function handleEnterPortal(portal) {
+    if (!portal || portal.used) return;
+    portal.used = true;
+    if (portal.isBossVictory) {
+      finishRun(true);
+      return;
+    }
+    // Unlock next connected nodes
+    if (state.route) {
+      const nodeMap = {};
+      state.route.layers.forEach((l) => l.forEach((n) => { nodeMap[n.id] = n; }));
+      const cur = nodeMap[state.route.currentNodeId];
+      if (cur) {
+        let unlocked = 0;
+        cur.nextIds.forEach((id) => {
+          if (nodeMap[id]) {
+            nodeMap[id].available = true;
+            unlocked++;
+          }
+        });
+        if (unlocked === 0 && cur.layer < state.route.layers.length - 1) {
+          state.route.layers[cur.layer + 1].forEach((n) => { n.available = true; });
+        }
+      }
+    }
+    openRouteSelect(false);
+    XLY.Save.saveActiveRun(state);
+  }
+
+  function finishRun(victory) {
+    if (state.mode === 'end') return;
+    state.mode = 'end';
+    state.input.firing = false;
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+
+    const save = XLY.Save.data;
+    save.shards += state.player.runShards;
+    const rank = XLY.Progression && XLY.Progression.computeRunRank ? XLY.Progression.computeRunRank(victory, state) : null;
+    let droppedKey = null;
+    let isNewKey = false;
+    if (victory) {
+      save.clearedBiomes[state.biomeId] = (save.clearedBiomes[state.biomeId] || 0) + 1;
+      if (!save.bestHeat) save.bestHeat = {};
+      save.bestHeat[state.biomeId] = Math.max(save.bestHeat[state.biomeId] || 0, state.heatLevel || 0);
+      if (!save.stats) save.stats = {};
+      save.stats.maxHeatClear = Math.max(save.stats.maxHeatClear || 0, state.heatLevel || 0);
+      if (rank && (rank.grade === 'S' || rank.grade === 'S+')) {
+        XLY.Save.addStat('sRankClears', 1);
+      }
+      if (state.isDaily && state.dailyDateKey) {
+        if (!save.dailyBest) save.dailyBest = {};
+        const prev = save.dailyBest[state.dailyDateKey];
+        const nextScore = rank ? rank.score : 0;
+        if (!prev || nextScore >= (prev.score || 0)) {
+          save.dailyBest[state.dailyDateKey] = { score: nextScore, grade: rank ? rank.grade : 'B', kills: state.kills, clearedAt: Date.now() };
+        }
+        XLY.Save.addStat('dailyClears', 1);
+      }
+      if (state.difficulty === 'nightmare' || state.difficulty === 'hell' || state.difficulty === 'abyssal') {
+        XLY.Save.addStat('nightmareClears', 1);
+      }
+      if (state.difficulty === 'hell' || state.difficulty === 'abyssal') {
+        XLY.Save.addStat('hellClears', 1);
+      }
+      if (state.difficulty === 'abyssal') {
+        XLY.Save.addStat('abyssalClears', 1);
+      }
+      if (XLY.Progression && XLY.Progression.CHAPTER_UNLOCK_RULES) {
+        const rule = XLY.Progression.CHAPTER_UNLOCK_RULES[state.biomeId];
+        if (rule && rule.dropsKey) {
+          isNewKey = XLY.Save.grantKey(rule.dropsKey);
+          droppedKey = XLY.CHAPTER_KEYS ? XLY.CHAPTER_KEYS[rule.dropsKey] : null;
+        }
+      }
+      XLY.Audio.playVictoryFanfare();
+    }
+    XLY.Save.clearActiveRun();
+    XLY.Save.persist(save);
+    checkAchievements();
+
+    const idx = XLY.BIOME_ORDER.indexOf(state.biomeId);
+    const nextBiomeId = idx >= 0 && idx < XLY.BIOME_ORDER.length - 1 ? XLY.BIOME_ORDER[idx + 1] : null;
+    const showEndNow = () => {
+      XLY.UI.renderEnd(victory, state, nextBiomeId, {
+        droppedKey,
+        isNewKey,
+        rank,
+        onExtracted: () => checkAchievements()
+      });
+      XLY.UI.showScreen('screen-end');
+    };
+    const clearSceneId = `ch_${state.biomeId}_clear`;
+    if (victory && XLY.Dialogue && !XLY.Save.hasSeenStory(clearSceneId)) {
+      XLY.Dialogue.startOnce(clearSceneId, { onComplete: showEndNow });
+    } else {
+      showEndNow();
+    }
+  }
+
+  function bindEvents() {
+    const $ = XLY.UI.$;
+
+    // Difficulty buttons (both title & chapter screens)
+    document.querySelectorAll('.diff-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        XLY.Audio.unlock();
+        XLY.Audio.playUiClick();
+        const diff = btn.dataset.diff;
+        XLY.Save.data.settings.difficulty = diff;
+        XLY.Save.persist(XLY.Save.data);
+        state.difficulty = diff;
+        XLY.UI.syncDifficultyButtons(diff);
+      });
+    });
+
+    // Hero Name customizer (Title & Profile)
+    const applyHeroName = (val) => {
+      XLY.Save.setHeroName(val);
+      XLY.UI.syncHeroName();
+    };
+    $('input-hero-name').addEventListener('change', (e) => applyHeroName(e.target.value));
+    $('input-hero-name').addEventListener('blur', (e) => applyHeroName(e.target.value));
+    $('btn-random-name').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      const pick = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+      applyHeroName(pick);
+    });
+    $('btn-profile-random').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const pick = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)];
+      $('profile-hero-name').value = pick;
+    });
+    $('btn-profile-save-name').addEventListener('click', () => {
+      XLY.Audio.playBuy();
+      applyHeroName($('profile-hero-name').value);
+      renderProfileView();
+      $('profile-msg').style.color = '#6ee7b7';
+      $('profile-msg').textContent = `已更名为「${XLY.Save.getHeroName()}」并自动存档！`;
+    });
+    const doRedeemCode = () => {
+      const input = $('redeem-code-input');
+      const msg = $('redeem-msg');
+      if (!input || !msg) return;
+      const res = XLY.Save.redeemCode(input.value);
+      if (res.ok) {
+        XLY.Audio.playVictoryFanfare();
+        msg.style.color = '#6ee7b7';
+        msg.textContent = `${res.title}：${res.message}`;
+        input.value = '';
+        applySaveSlotRefresh();
+        renderProfileView();
+      } else {
+        XLY.Audio.playUiClick();
+        msg.style.color = '#fb7185';
+        msg.textContent = res.error;
+      }
+    };
+    $('btn-redeem-code').addEventListener('click', doRedeemCode);
+    $('redeem-code-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        doRedeemCode();
+      }
+    });
+    $('btn-title-profile').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openProfileModal('title');
+    });
+    $('btn-sanctuary-profile').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      openProfileModal('sanctuary');
+    });
+    $('btn-profile-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (profileReturnTarget === 'title') {
+        state.mode = 'title';
+        XLY.UI.renderTitleResume();
+        XLY.UI.showScreen('screen-title');
+      } else if (profileReturnTarget === 'sanctuary') {
+        state.mode = 'sanctuary';
+        XLY.UI.renderSanctuary(() => startChapter('vault'));
+        XLY.UI.showScreen('screen-sanctuary');
+      } else {
+        enterHub();
+      }
+    });
+
+    // Hub Quick Bar Buttons (instant shortcuts, bypass NPC banter)
+    $('btn-hub-upgrade').addEventListener('click', () => handleHubInteract({ id: 'hub_upgrade' }, true));
+    $('btn-hub-skills').addEventListener('click', () => openProgression('skills', 'hub'));
+    $('btn-hub-stash').addEventListener('click', () => openProgression('stash', 'hub'));
+    $('btn-hub-codex').addEventListener('click', () => handleHubInteract({ id: 'hub_codex' }, true));
+    $('btn-hub-profile').addEventListener('click', () => handleHubInteract({ id: 'hub_terminal' }, true));
+    $('btn-hub-controls').addEventListener('click', () => openControlsModal('hub', state.isTouchMode ? 'touch' : 'keys'));
+    $('btn-hub-menu-toggle').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const wrap = document.querySelector('#hub-bar .hub-bar-btns');
+      const tBtn = $('btn-hub-menu-toggle');
+      if (wrap) {
+        const isCollapsed = wrap.classList.toggle('collapsed');
+        if (tBtn) tBtn.textContent = isCollapsed ? '快捷 ▾' : '收起 ▴';
+      }
+    });
+    $('btn-open-controls').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openControlsModal('title', state.isTouchMode ? 'touch' : 'keys');
+    });
+    $('btn-pause-controls').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      openControlsModal('pause', state.isTouchMode ? 'touch' : 'keys');
+    });
+    document.querySelectorAll('#ctrl-tabs .codex-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        activeControlsTab = btn.dataset.tab || 'touch';
+        capturingKeyAction = null;
+        refreshControlsModal();
+      });
+    });
+    $('ctrl-touch-mode').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const order = ['auto', 'on', 'off'];
+      const cur = XLY.Save.data.settings.touchMode || 'auto';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      XLY.Save.data.settings.touchMode = next;
+      XLY.Save.persist(XLY.Save.data);
+      if (XLY.Touch) XLY.Touch.applyTouchMode(state, next);
+      refreshControlsModal();
+    });
+    $('ctrl-auto-aim').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      XLY.Save.data.settings.autoAim = XLY.Save.data.settings.autoAim === false;
+      XLY.Save.persist(XLY.Save.data);
+      refreshControlsModal();
+    });
+    const cycleRenderQuality = () => {
+      const order = ['ultra', 'high', 'standard'];
+      const cur = (XLY.Save.data.settings && XLY.Save.data.settings.renderQuality) || 'ultra';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      XLY.Save.setRenderQuality(next);
+      syncCanvasResolutions();
+    };
+    $('ctrl-quality').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      cycleRenderQuality();
+      refreshControlsModal();
+    });
+    $('toggle-quality').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      cycleRenderQuality();
+      XLY.UI.renderPause(state);
+    });
+    $('btn-enter-layout-editor').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startLayoutEdit('controls');
+    });
+    document.querySelectorAll('.ctrl-preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!XLY.Touch) return;
+        XLY.Audio.playBuy();
+        const ori = XLY.Touch.getOrientation();
+        const presetLayout = XLY.Touch.getDefaultLayout(ori, btn.dataset.preset);
+        const curRaw = XLY.Save.getTouchLayoutRaw(ori);
+        XLY.Save.setTouchLayout(ori, presetLayout, curRaw.opacity);
+        XLY.Touch.applyTouchLayout();
+        refreshControlsModal();
+      });
+    });
+    $('ctrl-opacity-slider').addEventListener('input', (e) => {
+      if (!XLY.Touch) return;
+      const op = Math.max(0.3, Math.min(1.0, Number(e.target.value) / 100));
+      const ori = XLY.Touch.getOrientation();
+      const eff = XLY.Touch.getEffectiveLayout(ori);
+      XLY.Save.setTouchLayout(ori, eff.layout, op);
+      XLY.Touch.applyTouchLayout();
+      const opVal = $('ctrl-opacity-val');
+      if (opVal) opVal.textContent = `${Math.round(op * 100)}%`;
+    });
+    $('btn-ctrl-reset-layout').addEventListener('click', () => {
+      if (!XLY.Touch) return;
+      XLY.Audio.playUiClick();
+      XLY.Save.resetTouchLayout(XLY.Touch.getOrientation());
+      XLY.Touch.applyTouchLayout();
+      refreshControlsModal();
+    });
+    $('btn-reset-keybinds').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      XLY.Save.resetKeybinds();
+      capturingKeyAction = null;
+      XLY.UI.syncKeybindLabels();
+      refreshControlsModal();
+    });
+    $('btn-controls-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      closeControlsModal();
+    });
+    $('btn-hub-chapters').addEventListener('click', () => handleHubInteract({ id: 'hub_chapters' }, true));
+    $('btn-worldmap-loadout').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      openProgression('skills', 'chapters');
+    });
+    $('btn-heat-minus').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      state.heatLevel = XLY.Save.setHeatLevel((XLY.Save.data.heatLevel || 0) - 1);
+      XLY.UI.renderChapters((id) => startChapter(id));
+    });
+    $('btn-heat-plus').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      state.heatLevel = XLY.Save.setHeatLevel((XLY.Save.data.heatLevel || 0) + 1);
+      XLY.UI.renderChapters((id) => startChapter(id));
+    });
+    $('btn-daily-run').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startDailyRun();
+    });
+    document.querySelectorAll('#prog-tabs .codex-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        XLY.UI.renderProgression(btn.dataset.tab, () => checkAchievements());
+      });
+    });
+    $('btn-prog-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (progReturnTarget === 'chapters') {
+        state.mode = 'chapters';
+        XLY.UI.renderChapters((id) => startChapter(id));
+        XLY.UI.showScreen('screen-chapters');
+      } else if (progReturnTarget === 'hub') {
+        enterHub();
+      } else {
+        state.mode = 'title';
+        XLY.UI.renderTitleResume();
+        XLY.UI.showScreen('screen-title');
+      }
+    });
+    document.querySelectorAll('#sanctuary-cat-tabs .sanctuary-cat-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        if (XLY.UI.setSanctuaryCat) XLY.UI.setSanctuaryCat(btn.dataset.cat);
+        XLY.UI.renderSanctuary(() => startChapter('vault'));
+      });
+    });
+    $('btn-soul-forge').addEventListener('click', () => {
+      if (!XLY.Progression || !XLY.Progression.rollSoulForge) return;
+      const res = XLY.Progression.rollSoulForge(XLY.Save.data);
+      const statusEl = $('soul-forge-status');
+      if (res.ok) {
+        XLY.Audio.playRelic();
+        if (statusEl) {
+          statusEl.textContent = `${res.title} — ${res.desc}`;
+          statusEl.style.color = res.color || '#fde68a';
+        }
+        checkAchievements();
+      } else if (statusEl) {
+        statusEl.textContent = res.error;
+        statusEl.style.color = '#fb7185';
+      }
+      XLY.UI.renderSanctuary(() => startChapter('vault'));
+    });
+    $('btn-hub-title').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      setHubMode(false);
+      XLY.Audio.stopBgm();
+      state.mode = 'title';
+      XLY.UI.renderTitleResume();
+      XLY.UI.showScreen('screen-title');
+    });
+
+    $('btn-continue-run').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      resumeSavedRun();
+    });
+
+    $('btn-open-codex').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      state.prevMode = 'title';
+      if (XLY.Codex) XLY.Codex.open('screen-title');
+    });
+
+    $('btn-open-lore').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      state.prevMode = 'title';
+      if (XLY.Codex) XLY.Codex.open('screen-title', 'lore');
+    });
+
+    $('btn-sanctuary-codex').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (XLY.Codex) XLY.Codex.open('screen-sanctuary');
+    });
+
+    $('btn-pause-codex').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (XLY.Codex) XLY.Codex.open('screen-pause');
+    });
+
+    $('btn-codex-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const target = XLY.Codex ? XLY.Codex.close() : 'screen-title';
+      if (target === 'hub') { enterHub(); return; }
+      if (target === 'screen-sanctuary') { state.mode = 'sanctuary'; XLY.UI.renderSanctuary(); }
+      else if (target === 'screen-pause') { state.mode = 'pause'; XLY.UI.renderPause(state); }
+      else { state.mode = 'title'; XLY.UI.renderTitleResume(); }
+      XLY.UI.showScreen(target);
+    });
+
+    document.querySelectorAll('#codex-tabs .codex-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        if (XLY.Codex) XLY.Codex.setTab(btn.dataset.tab);
+      });
+    });
+
+    // Save tools in Sanctuary
+    let resetArmedTimer = null;
+    $('btn-export-save').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const code = XLY.Save.exportCode();
+      const box = $('save-io-box');
+      const txt = $('save-io-text');
+      const msg = $('save-tools-msg');
+      box.classList.remove('hidden');
+      txt.value = code;
+      txt.select();
+      if (global.navigator && global.navigator.clipboard && global.navigator.clipboard.writeText) {
+        global.navigator.clipboard.writeText(code).then(() => {
+          msg.textContent = '已复制存档码！';
+        }).catch(() => {
+          msg.textContent = '请手动全选复制上方存档码';
+        });
+      } else {
+        msg.textContent = '请全选复制上方存档码';
+      }
+    });
+    $('btn-import-save').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      $('save-io-box').classList.remove('hidden');
+      $('save-io-text').value = '';
+      $('save-tools-msg').textContent = '粘贴 XLY1:... 后点「确认导入」';
+    });
+    $('btn-save-io-apply').addEventListener('click', () => {
+      const res = XLY.Save.importCode($('save-io-text').value);
+      const msg = $('save-tools-msg');
+      if (res.ok) {
+        XLY.Audio.playBuy();
+        msg.style.color = '#6ee7b7';
+        msg.textContent = res.hasRun ? '存档与本局进度已恢复！' : '存档导入成功！';
+        XLY.UI.renderSanctuary();
+        XLY.UI.renderTitleResume();
+      } else {
+        msg.style.color = '#fb7185';
+        msg.textContent = res.error;
+      }
+    });
+    $('btn-save-io-close').addEventListener('click', () => {
+      $('save-io-box').classList.add('hidden');
+    });
+    $('btn-reset-save').addEventListener('click', () => {
+      const btn = $('btn-reset-save');
+      if (!btn.dataset.armed) {
+        btn.dataset.armed = '1';
+        btn.textContent = '确认重置？';
+        if (resetArmedTimer) clearTimeout(resetArmedTimer);
+        resetArmedTimer = setTimeout(() => {
+          delete btn.dataset.armed;
+          btn.textContent = '重置存档';
+        }, 3000);
+        return;
+      }
+      delete btn.dataset.armed;
+      btn.textContent = '重置存档';
+      XLY.Save.reset();
+      XLY.UI.renderSanctuary();
+      XLY.UI.renderTitleResume();
+      $('save-tools-msg').textContent = '已重置全部存档';
+    });
+
+    $('btn-save-now').addEventListener('click', () => {
+      XLY.Audio.playBuy();
+      XLY.Save.saveActiveRun(state);
+      XLY.UI.renderPause(state);
+    });
+
+    $('btn-start-select').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      state.mode = 'chapters';
+      XLY.UI.renderChapters((id) => startChapter(id));
+      XLY.UI.showScreen('screen-chapters');
+    });
+
+    $('btn-quick-start').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      startChapter('vault');
+    });
+
+    $('btn-open-sanctuary').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      enterHub();
+    });
+
+    $('btn-open-help').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      state.prevMode = state.mode;
+      state.mode = 'help';
+      XLY.UI.showScreen('screen-help');
+    });
+
+    $('btn-help-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      state.mode = state.prevMode === 'playing' ? 'playing' : 'title';
+      XLY.UI.showScreen(state.mode === 'title' ? 'screen-title' : null);
+    });
+
+    $('btn-sanctuary-back').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      enterHub();
+    });
+    $('btn-sanctuary-play').addEventListener('click', () => {
+      XLY.Audio.playUiClick(); state.mode = 'chapters';
+      XLY.UI.renderChapters((id) => startChapter(id));
+      XLY.UI.showScreen('screen-chapters');
+    });
+
+    $('btn-chapters-back').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (state.prevMode === 'hub') { enterHub(); return; }
+      state.mode = 'title'; XLY.UI.renderTitleResume(); XLY.UI.showScreen('screen-title');
+    });
+    $('btn-chapters-sanctuary').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      enterHub();
+    });
+
+    $('btn-route-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick(); state.mode = 'playing'; XLY.UI.showScreen(null);
+    });
+    $('btn-route-sanctuary').addEventListener('click', () => {
+      const btn = $('btn-route-sanctuary');
+      if (!btn.dataset.armed) {
+        XLY.Audio.playUiClick();
+        btn.dataset.armed = '1';
+        btn.classList.add('btn-danger-confirm');
+        btn.textContent = '再次点击确认撤离';
+        if (retreatConfirmTimer) clearTimeout(retreatConfirmTimer);
+        retreatConfirmTimer = setTimeout(() => {
+          delete btn.dataset.armed;
+          btn.classList.remove('btn-danger-confirm');
+          btn.textContent = '撤回避难所';
+          retreatConfirmTimer = null;
+        }, 3000);
+        return;
+      }
+      if (retreatConfirmTimer) {
+        clearTimeout(retreatConfirmTimer);
+        retreatConfirmTimer = null;
+      }
+      delete btn.dataset.armed;
+      btn.classList.remove('btn-danger-confirm');
+      btn.textContent = '撤回避难所';
+      XLY.Audio.playUiClick();
+      if (state.player && state.player.runShards > 0) {
+        XLY.Save.data.shards += state.player.runShards;
+        state.player.runShards = 0;
+        XLY.Save.persist(XLY.Save.data);
+      }
+      XLY.Save.clearActiveRun();
+      enterHub();
+    });
+
+    $('btn-open-route').addEventListener('click', () => {
+      if (state.mode === 'playing') openRouteSelect(true);
+    });
+    $('btn-fullscreen').addEventListener('click', () => {
+      XLY.Audio.unlock();
+      if (XLY.Touch) XLY.Touch.toggleFullscreen();
+    });
+    $('btn-mute').addEventListener('click', () => {
+      XLY.Audio.unlock();
+      const muted = XLY.Audio.toggleMute();
+      XLY.Save.data.settings.muted = muted;
+      XLY.Save.persist(XLY.Save.data);
+      XLY.UI.updateHud(state);
+    });
+    $('btn-pause').addEventListener('click', () => togglePause());
+    $('btn-resume').addEventListener('click', () => togglePause());
+    $('btn-restart-run').addEventListener('click', () => startChapter(state.biomeId));
+    $('btn-quit-sanctuary').addEventListener('click', () => {
+      if (state.player && state.player.runShards > 0) {
+        XLY.Save.data.shards += state.player.runShards;
+        XLY.Save.persist(XLY.Save.data);
+      }
+      XLY.Save.clearActiveRun();
+      enterHub();
+    });
+
+    $('vol-sfx').addEventListener('input', (e) => {
+      const v = Number(e.target.value) / 100;
+      XLY.Save.data.settings.sfxVol = v;
+      XLY.Audio.configure(XLY.Save.data.settings);
+      XLY.Save.persist(XLY.Save.data);
+    });
+    $('vol-bgm').addEventListener('input', (e) => {
+      const v = Number(e.target.value) / 100;
+      XLY.Save.data.settings.bgmVol = v;
+      XLY.Audio.configure(XLY.Save.data.settings);
+      XLY.Save.persist(XLY.Save.data);
+    });
+    $('toggle-touch-ui').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const order = ['auto', 'on', 'off'];
+      const cur = XLY.Save.data.settings.touchMode || 'auto';
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      XLY.Save.data.settings.touchMode = next;
+      XLY.Save.persist(XLY.Save.data);
+      if (XLY.Touch) XLY.Touch.applyTouchMode(state, next);
+      XLY.UI.renderPause(state);
+    });
+    $('toggle-auto-aim').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const cur = XLY.Save.data.settings.autoAim !== false;
+      XLY.Save.data.settings.autoAim = !cur;
+      XLY.Save.persist(XLY.Save.data);
+      XLY.UI.renderPause(state);
+    });
+
+    // Clickable/tappable HUD weapon slots, skills, and interact prompt
+    const isActive = () => state.mode === 'playing' || state.mode === 'hub';
+    [0, 1].forEach((idx) => {
+      $(`slot-weapon-${idx}`).addEventListener('click', () => {
+        if (!isActive() || !state.player || !state.player.weapons[idx]) return;
+        XLY.Audio.unlock();
+        state.player.activeWeaponIdx = idx;
+        XLY.Audio.playUiClick();
+      });
+    });
+    $('skill-dodge').addEventListener('click', () => {
+      if (!isActive()) return;
+      XLY.Audio.unlock();
+      const mx = (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0) + (state.input.moveX || 0);
+      const my = (state.input.down ? 1 : 0) - (state.input.up ? 1 : 0) + (state.input.moveY || 0);
+      XLY.Combat.triggerDodge(state, mx, my);
+    });
+    $('skill-slash').addEventListener('click', () => {
+      if (!isActive()) return;
+      XLY.Audio.unlock();
+      XLY.Combat.triggerSlash(state);
+    });
+    $('skill-secret').addEventListener('click', () => {
+      if (!isActive()) return;
+      XLY.Audio.unlock();
+      if (XLY.Combat.triggerSecretSkill) XLY.Combat.triggerSecretSkill(state);
+    });
+    $('skill-overdrive').addEventListener('click', () => {
+      if (!isActive()) return;
+      XLY.Audio.unlock();
+      XLY.Combat.triggerOverdrive(state);
+    });
+    $('skill-bomb').addEventListener('click', () => {
+      if (!isActive()) return;
+      XLY.Audio.unlock();
+      XLY.Combat.triggerBomb(state);
+    });
+    $('interact-prompt').addEventListener('click', () => {
+      if (!isActive()) return;
+      XLY.Audio.unlock();
+      XLY.Combat.interactNearest(state);
+    });
+    document.addEventListener('click', () => {
+      const tt = $('relic-tooltip');
+      if (tt) tt.classList.add('hidden');
+    });
+
+    $('btn-end-sanctuary').addEventListener('click', () => {
+      enterHub();
+    });
+    $('btn-end-retry').addEventListener('click', () => (state.isDaily ? startDailyRun() : startChapter(state.biomeId)));
+    $('btn-end-next-chapter').addEventListener('click', () => {
+      const idx = XLY.BIOME_ORDER.indexOf(state.biomeId);
+      const next = XLY.BIOME_ORDER[idx + 1] || 'vault';
+      if (XLY.Progression && !XLY.Progression.getChapterUnlockState(next, XLY.Save.data).unlocked) {
+        if (XLY.UI.setSelectedChapter) XLY.UI.setSelectedChapter(next);
+        state.mode = 'chapters';
+        XLY.UI.renderChapters((id) => startChapter(id));
+        XLY.UI.showScreen('screen-chapters');
+        return;
+      }
+      startChapter(next);
+    });
+
+    // Keyboard controls
+    global.addEventListener('keydown', (e) => {
+      const tag = e.target && e.target.tagName ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'textarea') return;
+      if (XLY.Dialogue && XLY.Dialogue.isOpen()) {
+        XLY.Dialogue.handleKey(e);
+        return;
+      }
+      const k = e.key.toLowerCase();
+      if (state.mode === 'layout_edit') {
+        if (k === 'escape' && XLY.Touch) {
+          e.preventDefault();
+          XLY.Touch.exitLayoutEditor(false);
+        }
+        return;
+      }
+      if (state.mode === 'controls') {
+        if (capturingKeyAction) {
+          e.preventDefault();
+          if (k === 'escape') {
+            capturingKeyAction = null;
+            refreshControlsModal();
+            return;
+          }
+          const res = XLY.Save.setKeybind(capturingKeyAction, e.key);
+          if (res.ok) {
+            XLY.Audio.playBuy();
+            capturingKeyAction = null;
+            XLY.UI.syncKeybindLabels();
+            refreshControlsModal();
+          } else {
+            const hintEl = $('keybind-hint');
+            if (hintEl) hintEl.textContent = res.error || '该按键不可绑定，请换一个键。';
+          }
+          return;
+        }
+        if (k === 'escape') {
+          e.preventDefault();
+          closeControlsModal();
+        }
+        return;
+      }
+      if (k === 'escape' || k === 'tab') {
+        if (state.mode === 'playing' || state.mode === 'pause') {
+          e.preventDefault();
+          togglePause();
+        } else if (state.mode === 'route_preview') {
+          state.mode = 'playing'; XLY.UI.showScreen(null);
+        }
+        return;
+      }
+      const kb = XLY.Save.getKeybinds();
+      if (k === kb.route && state.mode === 'playing') {
+        openRouteSelect(true);
+        return;
+      }
+      if (state.mode !== 'playing' && state.mode !== 'hub') return;
+
+      if (k === kb.up) state.input.up = true;
+      else if (k === kb.down) state.input.down = true;
+      else if (k === kb.left) state.input.left = true;
+      else if (k === kb.right) state.input.right = true;
+      else if (k === kb.weapon1 && state.player.weapons[0]) state.player.activeWeaponIdx = 0;
+      else if (k === kb.weapon2 && state.player.weapons[1]) state.player.activeWeaponIdx = 1;
+      else if (k === kb.dodge || (kb.dodge === ' ' && k === 'shift')) {
+        e.preventDefault();
+        const mx = (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0);
+        const my = (state.input.down ? 1 : 0) - (state.input.up ? 1 : 0);
+        XLY.Combat.triggerDodge(state, mx, my);
+      } else if (k === kb.overdrive) {
+        XLY.Combat.triggerOverdrive(state);
+      } else if (k === kb.secret) {
+        if (XLY.Combat.triggerSecretSkill) XLY.Combat.triggerSecretSkill(state);
+      } else if (k === kb.bomb) {
+        XLY.Combat.triggerBomb(state);
+      } else if (k === kb.interact) {
+        if (!XLY.Combat.interactNearest(state)) {
+          XLY.Combat.triggerSlash(state);
+        }
+      } else if (k === 'arrowup') { e.preventDefault(); state.input.arrowUp = true; }
+      else if (k === 'arrowdown') { e.preventDefault(); state.input.arrowDown = true; }
+      else if (k === 'arrowleft') { e.preventDefault(); state.input.arrowLeft = true; }
+      else if (k === 'arrowright') { e.preventDefault(); state.input.arrowRight = true; }
+    });
+
+    global.addEventListener('keyup', (e) => {
+      const k = e.key.toLowerCase();
+      const kb = XLY.Save.getKeybinds();
+      if (k === kb.up) state.input.up = false;
+      else if (k === kb.down) state.input.down = false;
+      else if (k === kb.left) state.input.left = false;
+      else if (k === kb.right) state.input.right = false;
+      else if (k === 'arrowup') state.input.arrowUp = false;
+      else if (k === 'arrowdown') state.input.arrowDown = false;
+      else if (k === 'arrowleft') state.input.arrowLeft = false;
+      else if (k === 'arrowright') state.input.arrowRight = false;
+    });
+    global.addEventListener('blur', () => clearInputs());
+
+    // Mouse aiming & combat
+    const updateMousePos = (e) => {
+      const rect = gameCanvas.getBoundingClientRect();
+      state.mouse.x = ((e.clientX - rect.left) / rect.width) * C.CANVAS_W;
+      state.mouse.y = ((e.clientY - rect.top) / rect.height) * C.CANVAS_H;
+      if (state.player) {
+        state.player.aimAngle = Math.atan2(state.mouse.y - state.player.y, state.mouse.x - state.player.x);
+      }
+    };
+
+    gameCanvas.addEventListener('mousemove', updateMousePos);
+    gameCanvas.addEventListener('mousedown', (e) => {
+      XLY.Audio.unlock();
+      updateMousePos(e);
+      if (state.mode !== 'playing' && state.mode !== 'hub') return;
+      if (e.button === 0) state.input.firing = true;
+      else if (e.button === 2) XLY.Combat.triggerSlash(state);
+    });
+    global.addEventListener('mouseup', (e) => {
+      if (e.button === 0) state.input.firing = false;
+    });
+    gameCanvas.addEventListener('contextmenu', (e) => e.preventDefault());
+    gameCanvas.addEventListener('wheel', (e) => {
+      if ((state.mode !== 'playing' && state.mode !== 'hub') || !state.player || state.player.weapons.length < 2) return;
+      e.preventDefault();
+      state.player.activeWeaponIdx = (state.player.activeWeaponIdx + 1) % state.player.weapons.length;
+    }, { passive: false });
+  }
+
+  function togglePause() {
+    if (state.mode === 'playing') {
+      state.mode = 'pause';
+      clearInputs();
+      if (XLY.Touch) XLY.Touch.resetInputs(state);
+      XLY.Save.saveActiveRun(state);
+      XLY.UI.renderPause(state);
+      XLY.UI.showScreen('screen-pause');
+    } else if (state.mode === 'pause') {
+      state.mode = 'playing';
+      XLY.UI.showScreen(null);
+    }
+  }
+
+  function loop(now) {
+    const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+    lastFrame = now;
+    const dlgOpen = Boolean(XLY.Dialogue && XLY.Dialogue.isOpen());
+    if (dlgOpen) XLY.Dialogue.tick(rawDt);
+
+    if (state.mode === 'title' && titleCtx) {
+      XLY.Renderer.drawTitleBackdrop(titleCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
+    } else if (state.mode === 'layout_edit' && gameCtx) {
+      if (state.currentRoom) {
+        XLY.Renderer.renderGame(gameCtx, state, state.time);
+      } else {
+        XLY.Renderer.drawTitleBackdrop(gameCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
+      }
+    } else if (state.mode === 'playing' || state.mode === 'hub') {
+      if (!dlgOpen) {
+        state.transitionCooldown = Math.max(0, state.transitionCooldown - rawDt);
+        if (state.isTouchMode && !state.input.manualAim && XLY.Save.data.settings.autoAim !== false && state.player) {
+          const autoAngle = XLY.Combat.findAutoAimAngle(state);
+          if (autoAngle !== null) {
+            state.player.aimAngle = autoAngle;
+          } else {
+            const mvx = (state.input.moveX || 0) + (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0);
+            const mvy = (state.input.moveY || 0) + (state.input.down ? 1 : 0) - (state.input.up ? 1 : 0);
+            if (Math.hypot(mvx, mvy) > 0.15) {
+              state.player.aimAngle = Math.atan2(mvy, mvx);
+            }
+          }
+        }
+        XLY.Combat.updateCombat(state, rawDt);
+        if (state.mode === 'playing') checkDoorTransitions();
+      }
+      XLY.Renderer.renderGame(gameCtx, state, state.time);
+      if (state.mode === 'playing') XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
+      XLY.UI.updateHud(state);
+    }
+
+    global.requestAnimationFrame(loop);
+  }
+
+  function syncCanvasResolutions() {
+    if (!gameCanvas || !XLY.Renderer || !XLY.Renderer.computeRenderScale) return;
+    const quality = (XLY.Save.data.settings && XLY.Save.data.settings.renderQuality) || 'ultra';
+    const dpr = Math.max(1, Number(global.devicePixelRatio) || 1);
+    const gRect = gameCanvas.getBoundingClientRect();
+    const displayW = gRect.width > 0 ? gRect.width : (global.innerWidth || C.CANVAS_W);
+    const scale = XLY.Renderer.computeRenderScale(displayW, C.CANVAS_W, dpr, quality);
+    const targetW = Math.round(C.CANVAS_W * scale);
+    const targetH = Math.round(C.CANVAS_H * scale);
+
+    if (Math.abs(gameCanvas.width - targetW) >= 2 || Math.abs(gameCanvas.height - targetH) >= 2) {
+      gameCanvas.width = targetW;
+      gameCanvas.height = targetH;
+    }
+    if (titleCanvas && (Math.abs(titleCanvas.width - targetW) >= 2 || Math.abs(titleCanvas.height - targetH) >= 2)) {
+      titleCanvas.width = targetW;
+      titleCanvas.height = targetH;
+    }
+    if (miniCanvas) {
+      const mw = C.MINIMAP_W || 168;
+      const mh = C.MINIMAP_H || 126;
+      const miniScale = quality === 'standard' ? 1 : Math.min(3, Math.max(1.5, dpr));
+      const mtw = Math.round(mw * miniScale);
+      const mth = Math.round(mh * miniScale);
+      if (Math.abs(miniCanvas.width - mtw) >= 2 || Math.abs(miniCanvas.height - mth) >= 2) {
+        miniCanvas.width = mtw;
+        miniCanvas.height = mth;
+      }
+      if (miniCtx && state.mode === 'playing' && state.floor) {
+        XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
+      }
+    }
+    if (XLY.Sprites && XLY.Sprites.setRenderScale) {
+      XLY.Sprites.setRenderScale(scale);
+    }
+  }
+
+  function init() {
+    gameCanvas = document.getElementById('game-canvas');
+    gameCtx = gameCanvas.getContext('2d');
+    miniCanvas = document.getElementById('minimap-canvas');
+    miniCtx = miniCanvas.getContext('2d');
+    titleCanvas = document.getElementById('title-canvas');
+    titleCtx = titleCanvas.getContext('2d');
+
+    syncCanvasResolutions();
+    if (typeof global.addEventListener === 'function') {
+      global.addEventListener('resize', syncCanvasResolutions);
+      global.addEventListener('orientationchange', syncCanvasResolutions);
+    }
+    if (typeof document !== 'undefined') {
+      document.addEventListener('fullscreenchange', syncCanvasResolutions);
+    }
+
+    if (XLY.Progression && XLY.Progression.syncKeysFromClears) {
+      XLY.Progression.syncKeysFromClears(XLY.Save.data);
+    }
+    XLY.Audio.configure(XLY.Save.data.settings);
+    XLY.UI.syncDifficultyButtons(XLY.Save.data.settings.difficulty || 'normal');
+    XLY.UI.syncHeroName();
+    XLY.UI.syncKeybindLabels();
+    XLY.UI.renderTitleResume();
+    if (XLY.Dialogue) XLY.Dialogue.init();
+    if (XLY.Touch) XLY.Touch.init(state);
+    bindEvents();
+    global.addEventListener('beforeunload', () => {
+      if (state.mode === 'playing' || state.mode === 'route' || state.mode === 'pause') {
+        XLY.Save.saveActiveRun(state);
+      }
+    });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden && (state.mode === 'playing' || state.mode === 'route' || state.mode === 'pause')) {
+          XLY.Save.saveActiveRun(state);
+        }
+      });
+    }
+    lastFrame = performance.now();
+    global.requestAnimationFrame(loop);
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('DOMContentLoaded', init);
+  }
+
+  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, init };
+})(globalThis);

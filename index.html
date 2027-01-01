@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#08090e" />
+  <title>末世地牢 — Apocalypse Roguelike</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-shell">
+    <div id="stage-wrap">
+      <canvas id="game-canvas" width="1088" height="704"></canvas>
+    </div>
+
+    <!-- In-Run HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-tl">
+          <div class="hero-card">
+            <div class="hero-badge">
+              <div id="hud-hero-avatar" class="hero-avatar">行</div>
+              <div class="hero-meta">
+                <div id="hud-hero-name" class="hero-name">末世行者</div>
+                <div id="hud-hearts" class="hearts-row"></div>
+              </div>
+            </div>
+            <div class="entropy-wrap">
+              <div class="entropy-bar">
+                <div id="hud-entropy-fill" class="entropy-fill"></div>
+              </div>
+              <span id="hud-entropy-text" class="entropy-text">熵能 0/100</span>
+            </div>
+            <div class="resources-row">
+              <span class="res-item res-coin" title="废土金币">● <b id="hud-coins">0</b></span>
+              <span class="res-item res-bomb" title="战术炸弹 [F]">◈ <b id="hud-bombs">0</b></span>
+              <span class="res-item res-key" title="地牢钥匙">⚷ <b id="hud-keys">0</b></span>
+              <span class="res-item res-shard" title="本局灵魂碎片">✦ <b id="hud-shards">0</b></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-tc">
+          <div id="hud-stage-label" class="stage-label">锈蚀避难所 · 起点</div>
+          <div id="hud-mutator" class="mutator-badge hidden"></div>
+          <div id="hud-synergies" class="synergy-strip"></div>
+          <div id="boss-bar-wrap" class="boss-bar-wrap hidden">
+            <div class="boss-header">
+              <span id="boss-name" class="boss-name">BOSS</span>
+              <span id="boss-subtitle" class="boss-subtitle"></span>
+            </div>
+            <div class="boss-bar-track">
+              <div id="boss-hp-fill" class="boss-hp-fill"></div>
+              <div id="boss-phase-mark" class="boss-phase-mark"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-tr">
+          <div class="minimap-box">
+            <canvas id="minimap-canvas" width="168" height="126"></canvas>
+            <div class="hud-quick-btns">
+              <button id="btn-open-route" class="icon-btn" title="查看路线图 [M]">🗺</button>
+              <button id="btn-fullscreen" class="icon-btn" title="全屏切换">⛶</button>
+              <button id="btn-mute" class="icon-btn" title="静音切换">🔊</button>
+              <button id="btn-pause" class="icon-btn" title="装备与暂停 [Esc/Tab]">⚙</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hub Quick Action Bar (visible only inside playable Sanctuary Hub) -->
+      <div id="hub-bar" class="hub-bar hidden">
+        <div class="hub-bar-top">
+          <span class="hub-bar-title">✦ <b id="hub-shards-val">0</b></span>
+          <span id="hub-quest-pill" class="hub-quest-pill">主线 0/16</span>
+          <button id="btn-hub-chapters" class="mini-toggle-btn hub-go" type="button">世界地图</button>
+          <button id="btn-hub-menu-toggle" class="mini-toggle-btn" type="button">快捷 ▾</button>
+          <button id="btn-hub-title" class="mini-toggle-btn" type="button">标题</button>
+        </div>
+        <div class="hub-bar-btns collapsed">
+          <button id="btn-hub-upgrade" class="mini-toggle-btn" type="button">强化</button>
+          <button id="btn-hub-skills" class="mini-toggle-btn" type="button">技能/成就</button>
+          <button id="btn-hub-stash" class="mini-toggle-btn" type="button">仓库</button>
+          <button id="btn-hub-codex" class="mini-toggle-btn" type="button">图鉴</button>
+          <button id="btn-hub-profile" class="mini-toggle-btn" type="button">档案</button>
+          <button id="btn-hub-controls" class="mini-toggle-btn" type="button">按键布局</button>
+        </div>
+      </div>
+
+      <!-- Pickup Acquisition Banner -->
+      <div id="pickup-banner" class="pickup-banner hidden">
+        <div id="pickup-rarity" class="pickup-rarity">RARE</div>
+        <div id="pickup-title" class="pickup-title">遗物名称</div>
+        <div id="pickup-sub" class="pickup-sub">效果说明</div>
+      </div>
+
+      <!-- Floating Context Prompt -->
+      <div id="interact-prompt" class="interact-prompt hidden"></div>
+
+      <!-- Relic Hover Tooltip -->
+      <div id="relic-tooltip" class="relic-tooltip hidden"></div>
+
+      <div class="hud-bottom">
+        <div class="hud-bl">
+          <div id="slot-weapon-0" class="weapon-slot active">
+            <span class="slot-key">1</span>
+            <div class="slot-icon"></div>
+            <div class="slot-info">
+              <div class="slot-name">武器 1</div>
+              <div class="slot-type">主手</div>
+            </div>
+          </div>
+          <div id="slot-weapon-1" class="weapon-slot">
+            <span class="slot-key">2</span>
+            <div class="slot-icon"></div>
+            <div class="slot-info">
+              <div class="slot-name">武器 2</div>
+              <div class="slot-type">副手</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-bc">
+          <div id="hud-relics" class="relics-strip"></div>
+        </div>
+
+        <div class="hud-br">
+          <div id="skill-dodge" class="skill-box">
+            <div class="skill-cd-overlay"></div>
+            <div class="skill-icon">💨</div>
+            <div class="skill-key">Space</div>
+            <div class="skill-label">闪避</div>
+          </div>
+          <div id="skill-slash" class="skill-box">
+            <div class="skill-cd-overlay"></div>
+            <div class="skill-icon">⚔</div>
+            <div class="skill-key">右键</div>
+            <div class="skill-label">龙炎斩</div>
+          </div>
+          <div id="skill-secret" class="skill-box hidden">
+            <div class="skill-cd-overlay"></div>
+            <div class="skill-icon">🛡</div>
+            <div class="skill-key">R</div>
+            <div class="skill-label">秘技</div>
+          </div>
+          <div id="skill-overdrive" class="skill-box">
+            <div class="skill-cd-overlay"></div>
+            <div class="skill-icon">🔥</div>
+            <div class="skill-key">Q</div>
+            <div class="skill-label">灾变</div>
+          </div>
+          <div id="skill-bomb" class="skill-box">
+            <div class="skill-cd-overlay"></div>
+            <div class="skill-icon">💣</div>
+            <div class="skill-key">F</div>
+            <div class="skill-label">炸弹</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Virtual Multi-Touch Controls (Mobile / Touch Mode) -->
+      <div id="touch-controls" class="touch-controls">
+        <div id="touch-move-zone" class="touch-move-zone">
+          <div id="joy-move-base" class="joy-base">
+            <div id="joy-move-knob" class="joy-knob"></div>
+            <span class="joy-label">移动</span>
+          </div>
+        </div>
+
+        <div id="touch-right-pad" class="touch-right-pad">
+          <button id="touch-btn-interact" class="tbtn tbtn-interact hidden" type="button">
+            <span class="tbtn-icon">✦</span>
+            <span class="tbtn-label">交互</span>
+          </button>
+          <button id="touch-btn-swap" class="tbtn tbtn-swap" type="button">
+            <span class="tbtn-icon">⇄</span>
+            <span class="tbtn-label">切枪</span>
+          </button>
+          <button id="touch-btn-bomb" class="tbtn tbtn-bomb" type="button">
+            <div class="skill-cd-overlay"></div>
+            <span class="tbtn-icon">💣</span>
+            <span class="tbtn-label">炸弹</span>
+            <span id="touch-bomb-count" class="touch-badge">0</span>
+          </button>
+          <button id="touch-btn-overdrive" class="tbtn tbtn-overdrive" type="button">
+            <div class="skill-cd-overlay"></div>
+            <span class="tbtn-icon">🔥</span>
+            <span class="tbtn-label">超载</span>
+          </button>
+          <button id="touch-btn-slash" class="tbtn tbtn-slash" type="button">
+            <div class="skill-cd-overlay"></div>
+            <span class="tbtn-icon">⚔</span>
+            <span class="tbtn-label">龙炎斩</span>
+          </button>
+          <button id="touch-btn-secret" class="tbtn tbtn-secret hidden" type="button">
+            <div class="skill-cd-overlay"></div>
+            <span class="tbtn-icon">🛡</span>
+            <span class="tbtn-label">秘技</span>
+          </button>
+          <button id="touch-btn-dodge" class="tbtn tbtn-dodge" type="button">
+            <div class="skill-cd-overlay"></div>
+            <span class="tbtn-icon">💨</span>
+            <span class="tbtn-label">闪避</span>
+          </button>
+          <div id="touch-aim-zone" class="touch-aim-zone">
+            <div id="joy-aim-base" class="joy-base joy-aim">
+              <div id="joy-aim-knob" class="joy-knob joy-aim-knob"></div>
+              <span class="joy-label">瞄准/开火</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Floating Toolbar for Drag-and-Drop Touch Layout Editor -->
+      <div id="layout-editor-bar" class="layout-editor-bar hidden">
+        <div class="leb-row">
+          <span id="layout-selected-info" class="leb-info">横屏 · 移动摇杆</span>
+          <div class="leb-presets">
+            <button type="button" class="mini-toggle-btn layout-preset-btn" data-preset="default">默认</button>
+            <button type="button" class="mini-toggle-btn layout-preset-btn" data-preset="symmetric">对称</button>
+            <button type="button" class="mini-toggle-btn layout-preset-btn" data-preset="claw">四指</button>
+            <button type="button" class="mini-toggle-btn layout-preset-btn" data-preset="lefthand">左手</button>
+          </div>
+          <div class="leb-actions">
+            <button id="btn-layout-flip" class="mini-toggle-btn" type="button" title="切换工具栏上下位置">上下切换</button>
+            <button id="btn-layout-reset" class="mini-toggle-btn" type="button">重置</button>
+            <button id="btn-layout-cancel" class="mini-toggle-btn" type="button">取消</button>
+            <button id="btn-layout-done" class="btn-primary leb-done-btn" type="button">保存</button>
+          </div>
+        </div>
+        <div class="leb-row leb-sliders">
+          <label class="leb-slider-wrap">大小 <input id="layout-scale-slider" type="range" min="70" max="145" value="100" /> <b id="layout-scale-val">1.00×</b></label>
+          <label class="leb-slider-wrap">透明度 <input id="layout-opacity-slider" type="range" min="30" max="100" value="85" /> <b id="layout-opacity-val">85%</b></label>
+          <span class="leb-tip">直接拖动按钮调整位置</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title Screen -->
+    <div id="screen-title" class="screen active">
+      <canvas id="title-canvas" class="title-canvas" width="1088" height="704"></canvas>
+      <div class="title-overlay">
+        <div class="title-emblem">APOCALYPSE ROGUELIKE</div>
+        <h1 class="title-main">末世地牢</h1>
+        <div class="title-feature-pills">
+          <span class="tf-pill">16 章节 · 4 幕地牢</span>
+          <span class="tf-pill">7 层分支路线</span>
+          <span class="tf-pill">自定义按键布局</span>
+        </div>
+        <div class="hero-name-bar">
+          <span class="hero-name-label">代号</span>
+          <input id="input-hero-name" type="text" maxlength="12" placeholder="输入代号…" />
+          <button id="btn-random-name" class="mini-toggle-btn" type="button" title="随机代号">随机</button>
+          <button id="btn-title-profile" class="mini-toggle-btn" type="button" title="切换存档与制作者兑换码">存档 1</button>
+        </div>
+        <div class="diff-selector" id="title-diff-group">
+          <button class="diff-btn active" data-diff="normal" title="敌血 1.1x · 伤害 1x · 碎片 1x">标准</button>
+          <button class="diff-btn" data-diff="cataclysm" title="敌血 1.5x · 伤害 1.25x · 额外敌群 +1 · 碎片 1.45x">灾变</button>
+          <button class="diff-btn" data-diff="nightmare" title="敌血 2.1x · 伤害 1.5x · 额外敌群 +1 · 碎片 2.1x">噩梦</button>
+          <button class="diff-btn" data-diff="hell" title="敌血 2.85x · 伤害 2x · 额外敌群 +2 · 碎片 2.8x">炼狱</button>
+          <button class="diff-btn" data-diff="abyssal" title="敌血 3.8x · 伤害 2.5x · 额外敌群 +2 · 碎片 3.6x">终末</button>
+        </div>
+        <div class="title-actions">
+          <button id="btn-continue-run" class="btn-resume hidden">继续征途</button>
+          <button id="btn-start-select" class="btn-primary">开始征途</button>
+          <button id="btn-quick-start" class="btn-accent">快速出发</button>
+          <div class="title-sub-actions">
+            <button id="btn-open-sanctuary" class="btn-secondary">避难所</button>
+            <button id="btn-open-codex" class="btn-secondary">图鉴</button>
+            <button id="btn-open-controls" class="btn-secondary">按键布局</button>
+            <button id="btn-open-help" class="btn-secondary">说明</button>
+          </div>
+        </div>
+        <div class="title-footer">
+          <span>WASD / 鼠标 · 触控双摇杆 ·</span>
+          <button id="btn-open-lore" class="title-text-link" type="button">世界观档案</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sanctuary Meta-Progression Screen -->
+    <div id="screen-sanctuary" class="screen">
+      <div class="panel-shell sanctuary-shell">
+        <div class="panel-header">
+          <div>
+            <h2 id="sanctuary-title">强化导师 · 老铁的工坊</h2>
+            <p class="panel-desc">消耗地牢带回的「灵魂碎片」永久强化 14 项基础属性，或在灵魂熔炉淬炼祈愿。</p>
+          </div>
+          <div class="sanctuary-header-right">
+            <div id="sanctuary-rank-badge" class="rank-badge">Lv.1 · 灰烬新兵</div>
+            <div class="shard-pill">✦ 灵魂碎片：<b id="sanctuary-shards">0</b></div>
+          </div>
+        </div>
+        <div id="sanctuary-stats" class="sanctuary-stats"></div>
+        <div id="sanctuary-cat-tabs" class="sanctuary-cat-tabs">
+          <button class="sanctuary-cat-btn active" data-cat="all" type="button">全部 (14)</button>
+          <button class="sanctuary-cat-btn" data-cat="combat" type="button">战斗火力</button>
+          <button class="sanctuary-cat-btn" data-cat="survival" type="button">生存机动</button>
+          <button class="sanctuary-cat-btn" data-cat="growth" type="button">探索成长</button>
+        </div>
+        <div id="sanctuary-upgrades" class="upgrade-grid"></div>
+        <div id="soul-forge-bar" class="soul-forge-bar">
+          <div class="soul-forge-info">
+            <span class="soul-forge-title">🔮 灵魂熔炉</span>
+            <span id="soul-forge-status" class="soul-forge-status">投入 35 碎片淬炼：随机获得下次出征赐福，或直接锻造稀有武器/遗物存入仓库！</span>
+          </div>
+          <button id="btn-soul-forge" class="btn-accent" type="button">淬炼（✦ 35）</button>
+        </div>
+        <div class="codex-section">
+          <div class="codex-title">图鉴概览与存档管理</div>
+          <div id="sanctuary-codex" class="codex-grid"></div>
+          <div class="save-tools-bar">
+            <button id="btn-sanctuary-codex" class="mini-toggle-btn" type="button">打开完整图鉴</button>
+            <button id="btn-sanctuary-profile" class="mini-toggle-btn" type="button">切换存档/兑换码</button>
+            <button id="btn-export-save" class="mini-toggle-btn" type="button">导出存档码</button>
+            <button id="btn-import-save" class="mini-toggle-btn" type="button">导入存档码</button>
+            <button id="btn-reset-save" class="mini-toggle-btn danger" type="button">重置存档</button>
+            <span id="save-tools-msg" class="save-tools-msg"></span>
+          </div>
+          <div id="save-io-box" class="save-io-box hidden">
+            <textarea id="save-io-text" rows="2" placeholder="在此粘贴 XLY1:... 存档码"></textarea>
+            <div class="save-io-actions">
+              <button id="btn-save-io-apply" class="mini-toggle-btn" type="button">确认导入</button>
+              <button id="btn-save-io-close" class="mini-toggle-btn" type="button">收起</button>
+            </div>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-sanctuary-back" class="btn-secondary">返回营地</button>
+          <button id="btn-sanctuary-play" class="btn-primary">前往选择章节</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chapter Select Screen (4-Act Tabs + Compact List + Spotlight) -->
+    <div id="screen-chapters" class="screen">
+      <div class="panel-shell chapters-shell">
+        <div class="panel-header">
+          <div>
+            <h2>章节选择 · 十六座地下城</h2>
+            <div id="worldmap-keys-summary" class="worldmap-keys-summary"></div>
+          </div>
+          <div class="worldmap-top-actions">
+            <div class="diff-selector" id="chapter-difficulty">
+              <button class="diff-btn active" data-diff="normal" title="敌血 1.1x · 伤害 1x · 碎片 1x">标准</button>
+              <button class="diff-btn" data-diff="cataclysm" title="敌血 1.5x · 伤害 1.25x · 额外敌群 +1 · 碎片 1.45x">灾变</button>
+              <button class="diff-btn" data-diff="nightmare" title="敌血 2.1x · 伤害 1.5x · 额外敌群 +1 · 碎片 2.1x">噩梦</button>
+              <button class="diff-btn" data-diff="hell" title="敌血 2.85x · 伤害 2x · 额外敌群 +2 · 碎片 2.8x">炼狱</button>
+              <button class="diff-btn" data-diff="abyssal" title="敌血 3.8x · 伤害 2.5x · 额外敌群 +2 · 碎片 3.6x">终末</button>
+            </div>
+            <div class="heat-stepper" title="灾变热度契约：每级提升怪物血量与速度，同时大幅增加金币与碎片收益">
+              <button id="btn-heat-minus" class="mini-toggle-btn" type="button">−</button>
+              <span id="heat-level-val" class="heat-pill">🔥 热度 0</span>
+              <button id="btn-heat-plus" class="mini-toggle-btn" type="button">+</button>
+            </div>
+            <button id="btn-daily-run" class="mini-toggle-btn daily-btn" type="button">📅 每日裂隙</button>
+            <button id="btn-worldmap-loadout" class="mini-toggle-btn" type="button">技能/仓库</button>
+          </div>
+        </div>
+        <div id="chapter-quest-banner" class="chapter-quest-banner"></div>
+        <div id="chapter-act-tabs" class="chapter-act-tabs"></div>
+        <div class="chapter-browser">
+          <div id="chapter-list" class="chapter-list"></div>
+          <div id="chapter-spotlight" class="chapter-spotlight"></div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-chapters-back" class="btn-secondary" type="button">返回</button>
+          <button id="btn-chapters-sanctuary" class="btn-primary" type="button">避难所营地</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Branching Expedition Route Map Screen -->
+    <div id="screen-route" class="screen">
+      <div class="panel-shell route-shell">
+        <div class="panel-header">
+          <div>
+            <h2 id="route-title">地牢远征路线图</h2>
+            <p id="route-subtitle" class="panel-desc">选择下一处节点推进，击败终层领主即可通关本章。</p>
+          </div>
+          <div id="route-hero-bar" class="route-hero-bar"></div>
+        </div>
+        <div class="route-body">
+          <div class="route-map-stage">
+            <div class="route-map-inner">
+              <div id="route-layer-headers" class="route-layer-headers"></div>
+              <svg id="route-svg" viewBox="0 0 1160 360" preserveAspectRatio="none"></svg>
+              <div id="route-nodes" class="route-nodes"></div>
+            </div>
+          </div>
+          <div id="route-node-info" class="route-node-info">
+            将鼠标悬停或点击高亮节点查看关卡详情与奖励。
+          </div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-route-close" class="btn-secondary hidden">返回当前房间</button>
+          <button id="btn-route-sanctuary" class="btn-secondary">撤回避难所</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause & Build Inspector Screen -->
+    <div id="screen-pause" class="screen">
+      <div class="panel-shell pause-shell">
+        <div class="panel-header">
+          <div>
+            <h2>暂停 · 装备与构筑面板</h2>
+            <p id="pause-hero-desc" class="panel-desc">查看当前属性、双武器配置、遗物效果与协同共鸣。<span id="pause-save-status" class="save-status"></span></p>
+          </div>
+          <div class="audio-controls">
+            <label>音效 <input id="vol-sfx" type="range" min="0" max="100" value="70" /></label>
+            <label>音乐 <input id="vol-bgm" type="range" min="0" max="100" value="35" /></label>
+            <button id="toggle-touch-ui" class="mini-toggle-btn" type="button">触控：自动</button>
+            <button id="toggle-auto-aim" class="mini-toggle-btn" type="button">自动瞄准：开</button>
+            <button id="toggle-quality" class="mini-toggle-btn" type="button">清晰度：超清</button>
+            <button id="btn-pause-controls" class="mini-toggle-btn" type="button">自定义按键</button>
+          </div>
+        </div>
+        <div class="pause-grid">
+          <div class="pause-col">
+            <div class="sub-head">当前属性</div>
+            <div id="pause-stats" class="stat-list"></div>
+            <div class="sub-head" style="margin-top:12px;">当前装备武器</div>
+            <div id="pause-weapons" class="pause-weapons"></div>
+          </div>
+          <div class="pause-col">
+            <div class="sub-head">激活的协同共鸣</div>
+            <div id="pause-synergies" class="pause-synergies"></div>
+            <div class="sub-head" style="margin-top:12px;">已收集遗物</div>
+            <div id="pause-relics" class="pause-relics"></div>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-quit-sanctuary" class="btn-secondary">撤回避难所</button>
+          <button id="btn-pause-codex" class="btn-secondary">查看图鉴</button>
+          <button id="btn-save-now" class="btn-secondary">立即存档</button>
+          <button id="btn-restart-run" class="btn-accent">重开本章</button>
+          <button id="btn-resume" class="btn-primary">继续冒险</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- End Run Screen -->
+    <div id="screen-end" class="screen">
+      <div class="panel-shell end-shell">
+        <div id="end-badge" class="end-badge">EXPEDITION OVER</div>
+        <h2 id="end-title" class="end-title">征途暂歇</h2>
+        <p id="end-subtitle" class="end-subtitle"></p>
+        <div id="end-rank-seal" class="end-rank-seal"></div>
+        <div id="end-shards-earned" class="end-shards">✦ +0 灵魂碎片</div>
+        <div id="end-key-banner" class="end-key-banner hidden"></div>
+        <div id="end-extract-box" class="end-extract-box hidden"></div>
+        <div id="end-summary" class="end-summary"></div>
+        <div class="panel-footer">
+          <button id="btn-end-sanctuary" class="btn-secondary">前往避难所强化</button>
+          <button id="btn-end-retry" class="btn-accent">再次挑战本章</button>
+          <button id="btn-end-next-chapter" class="btn-primary hidden">挑战下一章</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Codex Screen -->
+    <div id="screen-codex" class="screen">
+      <div class="panel-shell codex-shell">
+        <div class="panel-header">
+          <div>
+            <h2>末世档案 · 收集图鉴</h2>
+            <p id="codex-hero-desc" class="panel-desc">记录发现过的武器、遗物、协同共鸣、魔物领主与地下城异变。</p>
+          </div>
+          <div class="codex-progress-wrap">
+            <span id="codex-progress-text" class="codex-progress-text">收集进度 0 / 0（0%）</span>
+            <div class="codex-progress-bar">
+              <div id="codex-progress-fill" class="codex-progress-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div id="codex-tabs" class="codex-tabs">
+          <button class="codex-tab active" data-tab="weapons" type="button">武器库 (14)</button>
+          <button class="codex-tab" data-tab="relics" type="button">遗物 (46)</button>
+          <button class="codex-tab" data-tab="synergies" type="button">共鸣 (14)</button>
+          <button class="codex-tab" data-tab="enemies" type="button">敌群与领主 (57)</button>
+          <button class="codex-tab" data-tab="worlds" type="button">地图与词缀 (26)</button>
+          <button class="codex-tab" data-tab="lore" type="button">世界与主线</button>
+        </div>
+        <div id="codex-grid" class="codex-cards-grid"></div>
+        <div class="panel-footer">
+          <button id="btn-codex-close" class="btn-primary">返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Unified Progression Hub (Skills / Extraction Stash / Achievements) -->
+    <div id="screen-progression" class="screen">
+      <div class="panel-shell prog-shell">
+        <div class="panel-header">
+          <div>
+            <h2>避难所整备中心</h2>
+            <p class="panel-desc">自由购买与升级 10 种技能、管理带出对局的武器与遗物仓库，以及领取 28 项成就奖励。</p>
+          </div>
+          <div class="shard-pill">✦ 灵魂碎片：<b id="prog-shards">0</b></div>
+        </div>
+        <div id="prog-tabs" class="codex-tabs">
+          <button class="codex-tab active" data-tab="skills" type="button">技能工坊 (10)</button>
+          <button class="codex-tab" data-tab="stash" type="button">战利品仓库</button>
+          <button class="codex-tab" data-tab="achievements" type="button">成就殿堂 (28)</button>
+        </div>
+        <div id="prog-content" class="prog-content"></div>
+        <div class="panel-footer">
+          <button id="btn-prog-close" class="btn-primary">返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Floating Achievement Toast -->
+    <div id="ach-toast" class="ach-toast hidden">
+      <div id="ach-toast-icon" class="ach-toast-icon">🏆</div>
+      <div class="ach-toast-body">
+        <div class="ach-toast-kicker">成就解锁</div>
+        <div id="ach-toast-title" class="ach-toast-title"></div>
+        <div id="ach-toast-sub" class="ach-toast-sub"></div>
+      </div>
+    </div>
+
+    <!-- Boss Dramatic Entrance Overlay -->
+    <div id="boss-intro" class="boss-intro hidden">
+      <div id="boss-intro-threat" class="boss-intro-threat">极危级</div>
+      <div id="boss-intro-name" class="boss-intro-name">领主名</div>
+      <div id="boss-intro-sub" class="boss-intro-sub"></div>
+    </div>
+
+    <!-- Interactive Story & NPC Dialogue Overlay -->
+    <div id="dialogue-overlay" class="dialogue-overlay hidden">
+      <div id="dialogue-box" class="dialogue-box">
+        <div class="dlg-top-row">
+          <div class="dlg-speaker-wrap">
+            <div id="dlg-portrait" class="dlg-portrait">墨</div>
+            <div class="dlg-name-block">
+              <div id="dlg-speaker" class="dlg-speaker">档案官 · 墨</div>
+              <div id="dlg-role" class="dlg-role">学院残卷记录员</div>
+            </div>
+          </div>
+          <div class="dlg-meta-actions">
+            <span id="dlg-progress" class="dlg-progress">1 / 4</span>
+            <button id="dlg-skip-btn" class="dlg-skip-btn" type="button">跳过 [Esc]</button>
+          </div>
+        </div>
+        <div id="dlg-text" class="dlg-text"></div>
+        <div id="dlg-choices" class="dlg-choices hidden"></div>
+        <div class="dlg-footer">
+          <span class="dlg-hint">点击对话框或按 Space / E 继续</span>
+          <button id="dlg-next-btn" class="dlg-next-btn" type="button">继续 ▸</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hero Profile / Multi-Slot Save Switcher / Creator Redeem Modal -->
+    <div id="screen-profile" class="screen">
+      <div class="panel-shell profile-shell">
+        <div class="panel-header">
+          <div>
+            <h2>档案终端 · 存档与兑换码</h2>
+            <p class="panel-desc">修改勇者名称、在 4 个独立存档间自由切换，或输入制作者专属兑换码。</p>
+          </div>
+        </div>
+        <div class="profile-form">
+          <div class="profile-section">
+            <label class="profile-label" for="profile-hero-name">勇者名称（最多 12 字）</label>
+            <div class="profile-input-row">
+              <input id="profile-hero-name" type="text" maxlength="12" placeholder="输入自定义名称…" />
+              <button id="btn-profile-random" class="btn-secondary" type="button">随机代号</button>
+              <button id="btn-profile-save-name" class="btn-primary" type="button">确认改名</button>
+            </div>
+            <div id="profile-msg" class="save-tools-msg"></div>
+          </div>
+
+          <div class="profile-section">
+            <div class="sub-head">存档槽位（4 个独立存档）</div>
+            <div id="save-slots-grid" class="save-slots-grid"></div>
+          </div>
+
+          <div class="profile-section">
+            <div class="sub-head">制作者专属兑换码</div>
+            <div class="profile-input-row">
+              <input id="redeem-code-input" type="text" maxlength="32" placeholder="输入制作者兑换码…" />
+              <button id="btn-redeem-code" class="btn-accent" type="button">兑换</button>
+            </div>
+            <div id="redeem-msg" class="save-tools-msg"></div>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-profile-close" class="btn-primary" type="button">返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls & Keybinds Modal -->
+    <div id="screen-controls" class="screen">
+      <div class="panel-shell controls-shell">
+        <div class="panel-header">
+          <div>
+            <h2>按键与布局</h2>
+            <p class="panel-desc">拖拽自定义触控按键位置、大小与透明度，或重新绑定 PC 键盘键位（自动保存）。</p>
+          </div>
+        </div>
+        <div id="ctrl-tabs" class="codex-tabs">
+          <button class="codex-tab active" data-tab="touch" type="button">触控按键位置</button>
+          <button class="codex-tab" data-tab="keys" type="button">键盘键位</button>
+        </div>
+        <div id="ctrl-pane-touch" class="ctrl-pane">
+          <div class="ctrl-row">
+            <button id="ctrl-touch-mode" class="mini-toggle-btn" type="button">触控：自动</button>
+            <button id="ctrl-auto-aim" class="mini-toggle-btn" type="button">自动瞄准：开</button>
+            <button id="ctrl-quality" class="mini-toggle-btn" type="button">清晰度：超清</button>
+            <label class="leb-slider-wrap">透明度 <input id="ctrl-opacity-slider" type="range" min="30" max="100" value="85" /> <b id="ctrl-opacity-val">85%</b></label>
+          </div>
+          <button id="btn-enter-layout-editor" class="btn-primary ctrl-editor-launch" type="button">进入拖拽布局编辑</button>
+          <div class="ctrl-preset-block">
+            <div class="sub-head">快速预设（按当前横竖屏独立保存）</div>
+            <div class="ctrl-preset-row">
+              <button type="button" class="btn-secondary ctrl-preset-btn" data-preset="default">默认布局</button>
+              <button type="button" class="btn-secondary ctrl-preset-btn" data-preset="symmetric">左右对称</button>
+              <button type="button" class="btn-secondary ctrl-preset-btn" data-preset="claw">四指操控</button>
+              <button type="button" class="btn-secondary ctrl-preset-btn" data-preset="lefthand">左手镜像</button>
+            </div>
+          </div>
+          <div class="ctrl-row ctrl-row-end">
+            <button id="btn-ctrl-reset-layout" class="mini-toggle-btn danger" type="button">恢复默认位置</button>
+          </div>
+        </div>
+        <div id="ctrl-pane-keys" class="ctrl-pane hidden">
+          <div id="keybind-hint" class="keybind-hint">点击右侧键帽重新绑定；若键位冲突将自动对调。</div>
+          <div id="keybind-list" class="keybind-grid"></div>
+          <div class="ctrl-row ctrl-row-end">
+            <button id="btn-reset-keybinds" class="mini-toggle-btn danger" type="button">恢复默认键位</button>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-controls-close" class="btn-primary" type="button">返回</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="screen-help" class="screen">
+      <div class="panel-shell help-shell">
+        <div class="panel-header">
+          <div>
+            <h2>操作说明与核心机制</h2>
+            <p class="panel-desc">结合房间探索与分支远征养成的动作肉鸽体验，支持自定义键位与触控按键位置。</p>
+          </div>
+        </div>
+        <div class="help-grid">
+          <div class="help-card">
+            <h3>基础操作</h3>
+            <ul>
+              <li><b>W A S D</b>：八向移动（支持斜向贴墙顺滑滑动，可在「按键布局」自定义）</li>
+              <li><b>鼠标瞄准 + 左键</b>：使用当前武器攻击（也支持方向键瞄准）</li>
+              <li><b>1 / 2 或 滚轮</b>：随时切换主/副双武器</li>
+              <li><b>鼠标右键</b>：龙炎斩 / 主动技（劈碎普通敌弹，配反击拳套可弹反）</li>
+              <li><b>Space / Shift</b>：翻滚闪避（擦弹触发极限闪避子弹时间）</li>
+              <li><b>Q / R / F / E</b>：灾变超载 / 秘技 / 炸弹 / 交互</li>
+              <li><b>M</b>：预览路线图 · <b>Esc / Tab</b>：暂停与设置</li>
+              <li><b>触控与自定义布局</b>：打开「按键布局」可拖拽调整全部 9 个按钮的位置、大小与透明度</li>
+            </ul>
+          </div>
+          <div class="help-card">
+            <h3>地牢特色</h3>
+            <ul>
+              <li><b>十六座地下城</b>：横跨四幕地层，每章独立机关机制与多阶段压迫感领主。</li>
+              <li><b>7 层分支路线</b>：战斗、精英、试炼、狂潮血战、黑市、祭坛、篝火、宝库、裂隙 → 领主。</li>
+              <li><b>隐藏房间</b>：部分墙壁有微弱裂纹，用炸弹炸开即可进入隐藏宝库。</li>
+              <li><b>遗物协同</b>：46 件可叠加遗物，特定组合自动激活 14 种协同共鸣。</li>
+              <li><b>互动避难所</b>：可在营地自由走动强化属性、装配技能、管理仓库或挑战每日裂隙。</li>
+            </ul>
+          </div>
+        </div>
+        <div class="panel-footer">
+          <button id="btn-help-close" class="btn-primary">我知道了</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts in strict dependency order -->
+  <script src="js/constants.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/data-biomes.js"></script>
+  <script src="js/data-items.js"></script>
+  <script src="js/data-enemies.js"></script>
+  <script src="js/data-progression.js"></script>
+  <script src="js/story-data.js"></script>
+  <script src="js/dialogue.js"></script>
+  <script src="js/dungeon.js"></script>
+  <script src="js/hub.js"></script>
+  <script src="js/sprites.js"></script>
+  <script src="js/combat.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/codex.js"></script>
+  <script src="js/touch.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
