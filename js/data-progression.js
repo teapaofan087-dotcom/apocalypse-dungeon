@@ -869,6 +869,244 @@
     return { grade: 'C', score, color: '#94a3b8', title: '灰烬初试' };
   }
 
+  // ==================== Weapon Upgrade System (Permanent Lv.0-5 + In-Run Refine +0-3) ====================
+  const WEAPON_UPGRADE_MAX_LEVEL = 5;
+  const WEAPON_RUN_REFINE_MAX = 3;
+  const WEAPON_LEVEL_TABLE = [
+    { level: 0, dmgMult: 1.00, fireRateMult: 1.00, rangeMult: 1.00, critChance: 0, critMult: 0, label: '制式' },
+    { level: 1, dmgMult: 1.07, fireRateMult: 1.03, rangeMult: 1.04, critChance: 0, critMult: 0, label: '精校 +1' },
+    { level: 2, dmgMult: 1.14, fireRateMult: 1.06, rangeMult: 1.08, critChance: 0.02, critMult: 0, label: '淬火 +2' },
+    { level: 3, dmgMult: 1.22, fireRateMult: 1.09, rangeMult: 1.14, critChance: 0.04, critMult: 0.08, label: '突破 +3' },
+    { level: 4, dmgMult: 1.30, fireRateMult: 1.12, rangeMult: 1.20, critChance: 0.06, critMult: 0.15, label: '超载 +4' },
+    { level: 5, dmgMult: 1.40, fireRateMult: 1.15, rangeMult: 1.26, critChance: 0.09, critMult: 0.25, label: '传奇满改 ✦' }
+  ];
+  const WEAPON_UPGRADE_COSTS = [
+    { shards: 18, alloy: 6, crystal: 0 },
+    { shards: 32, alloy: 12, crystal: 0 },
+    { shards: 50, alloy: 20, crystal: 4 },
+    { shards: 75, alloy: 30, crystal: 8 },
+    { shards: 110, alloy: 45, crystal: 14 }
+  ];
+  const WEAPON_RUN_REFINE_COSTS = [25, 45, 70];
+  const EVOLVED_TO_BASE = {
+    starlight_twin_pistol: 'pulse_pistol',
+    dragonbreath_cannon: 'scrap_shotgun',
+    starbreaker_greatsword: 'chainsaw_blade',
+    divine_singularity_rail: 'arc_railgun',
+    reaper_twin_chakram: 'rad_scythe'
+  };
+
+  function getBaseWeaponId(weaponOrId) {
+    if (!weaponOrId) return '';
+    if (typeof weaponOrId === 'object') {
+      if (weaponOrId.baseId) return String(weaponOrId.baseId);
+      return getBaseWeaponId(weaponOrId.id || '');
+    }
+    const id = String(weaponOrId);
+    if (EVOLVED_TO_BASE[id]) return EVOLVED_TO_BASE[id];
+    if (id.endsWith('_mythic')) return id.slice(0, -7);
+    return id;
+  }
+
+  function getWeaponLevel(saveData, weaponOrId) {
+    const baseId = getBaseWeaponId(weaponOrId);
+    if (!baseId) return 0;
+    const map = (saveData && saveData.weaponUpgrades) || {};
+    return Math.max(0, Math.min(WEAPON_UPGRADE_MAX_LEVEL, Math.floor(Number(map[baseId]) || 0)));
+  }
+
+  function isWeaponUnlocked(saveData, weaponId) {
+    const baseId = getBaseWeaponId(weaponId);
+    if (!baseId) return false;
+    if (baseId === 'pulse_pistol' || baseId === 'chainsaw_blade') return true;
+    if (!saveData) return false;
+    if (saveData.creatorUnlocked) return true;
+    if (saveData.codex && saveData.codex.weapons && saveData.codex.weapons[baseId] > 0) return true;
+    if (saveData.stash && Array.isArray(saveData.stash.weapons) && saveData.stash.weapons.includes(baseId)) return true;
+    return false;
+  }
+
+  function getUpgradeCost(curLevel) {
+    const lv = Math.floor(Number(curLevel) || 0);
+    if (lv < 0 || lv >= WEAPON_UPGRADE_MAX_LEVEL) return null;
+    const c = WEAPON_UPGRADE_COSTS[lv];
+    return c ? { ...c } : null;
+  }
+
+  function getRunRefineCost(curRefine) {
+    const rf = Math.floor(Number(curRefine) || 0);
+    if (rf < 0 || rf >= WEAPON_RUN_REFINE_MAX) return null;
+    return WEAPON_RUN_REFINE_COSTS[rf];
+  }
+
+  function getMilestoneTrait(weapon) {
+    const bh = (weapon && weapon.behavior) || 'bullet';
+    if (bh === 'bullet' || bh === 'twin_smg' || bh === 'minigun') {
+      return { name: '穿甲膛线', desc: '穿透 +1', bonusPierce: 1, bonusBounces: 0, critBonus: 0, critMultBonus: 0, rangeBonus: 0 };
+    }
+    if (bh === 'shotgun' || bh === 'ricochet_fan') {
+      return { name: '跳弹收束', desc: '跳弹 +1', bonusPierce: 0, bonusBounces: 1, critBonus: 0, critMultBonus: 0, rangeBonus: 0 };
+    }
+    if (bh === 'rail' || bh === 'melee_wave' || bh === 'gravity_slam') {
+      return { name: '弱点共振', desc: '暴击率 +10%', bonusPierce: 0, bonusBounces: 0, critBonus: 0.10, critMultBonus: 0, rangeBonus: 0 };
+    }
+    if (bh === 'homing' || bh === 'boomerang' || bh === 'pierce_fan' || bh === 'tesla_orb') {
+      return { name: '超距导引', desc: '射程与弹速 +18%', bonusPierce: 0, bonusBounces: 0, critBonus: 0, critMultBonus: 0, rangeBonus: 0.18 };
+    }
+    return { name: '高能装药', desc: '暴击倍率 +0.18x', bonusPierce: 0, bonusBounces: 0, critBonus: 0, critMultBonus: 0.18, rangeBonus: 0 };
+  }
+
+  function cloneWeapon(weapon, runRefine) {
+    if (!weapon) return null;
+    const rf = runRefine === undefined ? (weapon.runRefine || 0) : runRefine;
+    return {
+      ...weapon,
+      runRefine: Math.max(0, Math.min(WEAPON_RUN_REFINE_MAX, Math.floor(Number(rf) || 0)))
+    };
+  }
+
+  function getEffectiveWeapon(weapon, saveData, overrideLevel) {
+    if (!weapon) return null;
+    const baseId = getBaseWeaponId(weapon);
+    const upgradeLevel = overrideLevel !== undefined
+      ? Math.max(0, Math.min(WEAPON_UPGRADE_MAX_LEVEL, Math.floor(Number(overrideLevel) || 0)))
+      : getWeaponLevel(saveData, baseId);
+    const runRefine = Math.max(0, Math.min(WEAPON_RUN_REFINE_MAX, Math.floor(Number(weapon.runRefine) || 0)));
+    const row = WEAPON_LEVEL_TABLE[upgradeLevel] || WEAPON_LEVEL_TABLE[0];
+    const trait = getMilestoneTrait(weapon);
+    const traitUnlocked = upgradeLevel >= 3;
+
+    const refineDmgMult = 1 + runRefine * 0.10;
+    const refineRateMult = 1 + runRefine * 0.05;
+    const refineRangeMult = 1 + runRefine * 0.06;
+    const traitRangeMult = 1 + (traitUnlocked ? trait.rangeBonus : 0);
+
+    const effectiveDamage = Math.round((weapon.damage || 1) * row.dmgMult * refineDmgMult * 10) / 10;
+    const effectiveFireRate = Math.round((weapon.fireRate || 1) * row.fireRateMult * refineRateMult * 100) / 100;
+    const effectiveRange = Math.round((weapon.range || 300) * row.rangeMult * refineRangeMult * traitRangeMult);
+    const effectiveBulletSpeed = Math.round((weapon.bulletSpeed || 500) * refineRangeMult * traitRangeMult);
+    const bonusPierce = (weapon.bonusPierce || 0) + (traitUnlocked ? trait.bonusPierce : 0);
+    const bonusBounces = traitUnlocked ? trait.bonusBounces : 0;
+    const bonusCritChance = row.critChance + (traitUnlocked ? trait.critBonus : 0);
+    const bonusCritMult = row.critMult + (traitUnlocked ? trait.critMultBonus : 0);
+
+    let badge = '';
+    if (upgradeLevel > 0 && runRefine > 0) badge = `+${upgradeLevel}·精炼+${runRefine}`;
+    else if (upgradeLevel > 0) badge = `+${upgradeLevel}`;
+    else if (runRefine > 0) badge = `精炼+${runRefine}`;
+
+    return {
+      ...weapon,
+      baseId,
+      upgradeLevel,
+      runRefine,
+      totalTier: upgradeLevel + runRefine,
+      levelLabel: row.label,
+      effectiveDamage,
+      effectiveFireRate,
+      effectiveRange,
+      effectiveBulletSpeed,
+      bonusPierce,
+      bonusBounces,
+      bonusCritChance,
+      bonusCritMult,
+      trait,
+      traitUnlocked,
+      displayBadge: badge,
+      displayName: badge ? `${weapon.name} ${badge}` : weapon.name
+    };
+  }
+
+  function canUpgradeWeapon(saveData, weaponId) {
+    const baseId = getBaseWeaponId(weaponId);
+    const w = XLY.WEAPONS && XLY.WEAPONS[baseId];
+    if (!w) return { ok: false, level: 0, nextLevel: 0, cost: null, reason: '未知武器' };
+    const level = getWeaponLevel(saveData, baseId);
+    if (!isWeaponUnlocked(saveData, baseId)) {
+      return { ok: false, level, nextLevel: level + 1, cost: getUpgradeCost(level), reason: '需先在图鉴收集或仓库获得' };
+    }
+    if (level >= WEAPON_UPGRADE_MAX_LEVEL) {
+      return { ok: false, level, nextLevel: WEAPON_UPGRADE_MAX_LEVEL, cost: null, reason: '已达传奇满改上限' };
+    }
+    const cost = getUpgradeCost(level);
+    const shards = (saveData && saveData.shards) || 0;
+    const cityRes = (XLY.City && XLY.City.ensureCity && saveData) ? XLY.City.ensureCity(saveData).resources : { alloy: 0, crystal: 0 };
+    if (shards < cost.shards) return { ok: false, level, nextLevel: level + 1, cost, reason: `灵魂碎片不足（需 ✦${cost.shards}）` };
+    if ((cityRes.alloy || 0) < cost.alloy) return { ok: false, level, nextLevel: level + 1, cost, reason: `精炼合金不足（需 🔩${cost.alloy}）` };
+    if ((cityRes.crystal || 0) < cost.crystal) return { ok: false, level, nextLevel: level + 1, cost, reason: `聚变晶核不足（需 ⚡${cost.crystal}）` };
+    return { ok: true, level, nextLevel: level + 1, cost, reason: '' };
+  }
+
+  function upgradeWeapon(saveData, weaponId) {
+    const baseId = getBaseWeaponId(weaponId);
+    const check = canUpgradeWeapon(saveData, baseId);
+    if (!check.ok) return { ok: false, error: check.reason, level: check.level };
+    const cost = check.cost;
+    saveData.shards = Math.max(0, (saveData.shards || 0) - cost.shards);
+    if (XLY.City && XLY.City.ensureCity) {
+      const res = XLY.City.ensureCity(saveData).resources;
+      res.alloy = Math.max(0, (res.alloy || 0) - cost.alloy);
+      res.crystal = Math.max(0, (res.crystal || 0) - cost.crystal);
+    }
+    if (!saveData.weaponUpgrades || typeof saveData.weaponUpgrades !== 'object') saveData.weaponUpgrades = {};
+    saveData.weaponUpgrades[baseId] = check.nextLevel;
+    if (!saveData.stats || typeof saveData.stats !== 'object') saveData.stats = {};
+    saveData.stats.weaponUpgradesDone = (saveData.stats.weaponUpgradesDone || 0) + 1;
+    if (XLY.Save && XLY.Save.persist && saveData === XLY.Save.data) XLY.Save.persist(saveData);
+    return {
+      ok: true,
+      level: check.nextLevel,
+      baseId,
+      cost,
+      weapon: getEffectiveWeapon(XLY.WEAPONS[baseId], saveData)
+    };
+  }
+
+  function refineRunWeapon(state, slotIdx, free) {
+    const p = state && state.player;
+    if (!p || !Array.isArray(p.weapons)) return { ok: false, error: '无效武器槽' };
+    const w = p.weapons[slotIdx];
+    if (!w) return { ok: false, error: '槽位为空' };
+    const curRefine = Math.max(0, Math.min(WEAPON_RUN_REFINE_MAX, Math.floor(Number(w.runRefine) || 0)));
+    if (curRefine >= WEAPON_RUN_REFINE_MAX) {
+      return { ok: false, error: '已达战地精炼上限 (+3)', runRefine: curRefine };
+    }
+    const cost = free ? 0 : getRunRefineCost(curRefine);
+    if (!free && (p.coins || 0) < cost) {
+      return { ok: false, error: `本局金币不足（需 ●${cost}）`, runRefine: curRefine, cost };
+    }
+    if (!free) p.coins -= cost;
+    const upgraded = cloneWeapon(w, curRefine + 1);
+    p.weapons[slotIdx] = upgraded;
+    if (XLY.Audio && XLY.Audio.playHammer) XLY.Audio.playHammer();
+    else if (XLY.Audio && XLY.Audio.playRelic) XLY.Audio.playRelic();
+    if (XLY.Combat && XLY.Combat.spawnBurst) XLY.Combat.spawnBurst(state, p.x, p.y - 8, '#fde047', 12, 140);
+    if (XLY.Combat && XLY.Combat.addFloat) {
+      XLY.Combat.addFloat(state, p.x, p.y - 38, `⚒ ${w.name} 精炼+${curRefine + 1}！`, '#fde047', 16);
+    }
+    return { ok: true, runRefine: curRefine + 1, cost, weapon: upgraded };
+  }
+
+  XLY.WeaponUpgrade = {
+    MAX_LEVEL: WEAPON_UPGRADE_MAX_LEVEL,
+    MAX_RUN_REFINE: WEAPON_RUN_REFINE_MAX,
+    LEVEL_TABLE: WEAPON_LEVEL_TABLE,
+    UPGRADE_COSTS: WEAPON_UPGRADE_COSTS,
+    RUN_REFINE_COSTS: WEAPON_RUN_REFINE_COSTS,
+    EVOLVED_TO_BASE,
+    getBaseWeaponId,
+    getWeaponLevel,
+    isWeaponUnlocked,
+    getUpgradeCost,
+    getRunRefineCost,
+    getMilestoneTrait,
+    cloneWeapon,
+    getEffectiveWeapon,
+    canUpgradeWeapon,
+    upgradeWeapon,
+    refineRunWeapon
+  };
+
   XLY.CHAPTER_KEYS = CHAPTER_KEYS;
   XLY.CHAPTER_UNLOCK_RULES = CHAPTER_UNLOCK_RULES;
   XLY.WORLD_MAP = WORLD_MAP;

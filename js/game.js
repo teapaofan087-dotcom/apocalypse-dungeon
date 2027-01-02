@@ -176,6 +176,56 @@
   }
 
   let bagReturnMode = 'hub';
+  let armoryReturnMode = 'hub';
+
+  function openArmoryModal(returnMode) {
+    armoryReturnMode = returnMode || (state.mode === 'pause' ? 'pause' : (state.mode === 'title' ? 'title' : (state.mode === 'sanctuary' ? 'sanctuary' : 'hub')));
+    if (armoryReturnMode === 'hub' && state.player && state.player.weapons && state.player.weapons[state.player.activeWeaponIdx] && XLY.UI.setSelectedArmoryWeapon) {
+      const curW = state.player.weapons[state.player.activeWeaponIdx];
+      const baseId = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.getBaseWeaponId) ? XLY.WeaponUpgrade.getBaseWeaponId(curW) : curW.id;
+      XLY.UI.setSelectedArmoryWeapon(baseId);
+    }
+    state.mode = 'armory';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    if (XLY.UI.renderArmoryModal) {
+      XLY.UI.renderArmoryModal(state, {
+        inRun: armoryReturnMode === 'pause',
+        onChanged: () => {
+          if (state.player && XLY.Combat) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+          XLY.UI.updateHud(state);
+        },
+        onEquipHub: (wid) => {
+          const w = XLY.WEAPONS[wid];
+          if (!w || !state.player) return;
+          state.player.weapons[state.player.activeWeaponIdx] = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.cloneWeapon) ? XLY.WeaponUpgrade.cloneWeapon(w, 0) : { ...w, runRefine: 0 };
+          if (XLY.Hub && XLY.Hub.spawnInteractFx) XLY.Hub.spawnInteractFx(state, state.player.x, state.player.y, w.color || '#38bdf8');
+          XLY.Audio.playRelic();
+          XLY.UI.updateHud(state);
+        }
+      });
+    }
+    XLY.UI.showScreen('screen-armory');
+  }
+
+  function closeArmoryModal() {
+    if (XLY.Audio) XLY.Audio.playUiClick();
+    if (armoryReturnMode === 'pause') {
+      state.mode = 'pause';
+      XLY.UI.renderPause(state);
+      XLY.UI.showScreen('screen-pause');
+    } else if (armoryReturnMode === 'title') {
+      state.mode = 'title';
+      XLY.UI.renderTitleResume();
+      XLY.UI.showScreen('screen-title');
+    } else if (armoryReturnMode === 'sanctuary') {
+      state.mode = 'sanctuary';
+      XLY.UI.renderSanctuary(() => startChapter('vault'));
+      XLY.UI.showScreen('screen-sanctuary');
+    } else {
+      enterHub({ preservePos: true, silent: true });
+    }
+  }
 
   function openBagModal(returnMode) {
     bagReturnMode = returnMode || (state.mode === 'playing' || state.mode === 'title' ? state.mode : 'hub');
@@ -1166,6 +1216,7 @@
         XLY.Dialogue.start(dlg, {
           onAction: (act) => {
             if (act === 'open_upgrade') handleHubInteract({ id: 'hub_upgrade' }, true);
+            else if (act === 'open_armory') openArmoryModal('hub');
             else if (act === 'cycle_armory') handleHubInteract({ id: 'hub_armory' }, true);
             else if (act === 'open_codex') handleHubInteract({ id: 'hub_codex' }, true);
             else if (act === 'open_skills') openProgression('skills', 'hub');
@@ -1500,7 +1551,13 @@
     p.runDamageBonus = sp.runDamageBonus || 0;
     p.phoenixUsed = Boolean(sp.phoenixUsed);
     p.relics = Array.isArray(sp.relics) ? sp.relics.slice() : [];
-    const hydrated = (sp.weaponIds || []).map((id) => XLY.WEAPONS[id]).filter(Boolean);
+    const refines = Array.isArray(sp.weaponRefines) ? sp.weaponRefines : [];
+    const hydrated = (sp.weaponIds || []).map((id, idx) => {
+      const base = XLY.WEAPONS[id] || (XLY.Indie && XLY.Indie.EVOLVED_WEAPONS && XLY.Indie.EVOLVED_WEAPONS[id]) || null;
+      if (!base) return null;
+      const rf = Math.max(0, Math.min(3, Math.floor(Number(refines[idx]) || 0)));
+      return (XLY.WeaponUpgrade && XLY.WeaponUpgrade.cloneWeapon) ? XLY.WeaponUpgrade.cloneWeapon(base, rf) : { ...base, runRefine: rf };
+    }).filter(Boolean);
     if (hydrated.length > 0) p.weapons = hydrated;
     p.activeWeaponIdx = Math.min(p.weapons.length - 1, Math.max(0, sp.activeWeaponIdx || 0));
     XLY.Combat.recomputeStats(p, XLY.Save.data);
@@ -2108,6 +2165,33 @@
 
     // Hub Quick Bar Buttons (instant shortcuts, bypass NPC banter)
     $('btn-hub-upgrade').addEventListener('click', () => handleHubInteract({ id: 'hub_upgrade' }, true));
+    $('btn-hub-armory').addEventListener('click', () => { XLY.Audio.unlock(); XLY.Audio.playUiClick(); openArmoryModal('hub'); });
+    $('btn-title-armory').addEventListener('click', () => { XLY.Audio.unlock(); XLY.Audio.playUiClick(); openArmoryModal('title'); });
+    $('btn-sanctuary-armory').addEventListener('click', () => { XLY.Audio.playUiClick(); openArmoryModal('sanctuary'); });
+    $('btn-pause-armory').addEventListener('click', () => { XLY.Audio.playUiClick(); openArmoryModal('pause'); });
+    $('btn-armory-close').addEventListener('click', () => closeArmoryModal());
+    document.querySelectorAll('#armory-filter-tabs .armory-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        if (XLY.UI.setArmoryFilter) XLY.UI.setArmoryFilter(btn.dataset.filter);
+        if (XLY.UI.renderArmoryModal) {
+          XLY.UI.renderArmoryModal(state, {
+            inRun: armoryReturnMode === 'pause',
+            onChanged: () => {
+              if (state.player && XLY.Combat) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+              XLY.UI.updateHud(state);
+            },
+            onEquipHub: (wid) => {
+              const w = XLY.WEAPONS[wid];
+              if (!w || !state.player) return;
+              state.player.weapons[state.player.activeWeaponIdx] = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.cloneWeapon) ? XLY.WeaponUpgrade.cloneWeapon(w, 0) : { ...w, runRefine: 0 };
+              XLY.Audio.playRelic();
+              XLY.UI.updateHud(state);
+            }
+          });
+        }
+      });
+    });
     $('btn-hub-skills').addEventListener('click', () => openProgression('skills', 'hub'));
     $('btn-hub-stash').addEventListener('click', () => openProgression('stash', 'hub'));
     $('btn-hub-codex').addEventListener('click', () => handleHubInteract({ id: 'hub_codex' }, true));
@@ -3015,5 +3099,5 @@
     document.addEventListener('DOMContentLoaded', init);
   }
 
-  XLY.Game = { state, enterHub, startChapter, startEndlessRun, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openEndlessUpgradeDraft, openCitizenDialogue, openLeisureModal, reelFishNow, openNarrativeEvent, openBagModal, closeBagModal, handleRoomCleared, handleBountyEvent, init };
+  XLY.Game = { state, enterHub, startChapter, startEndlessRun, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openEndlessUpgradeDraft, openCitizenDialogue, openLeisureModal, reelFishNow, openNarrativeEvent, openBagModal, closeBagModal, openArmoryModal, closeArmoryModal, handleRoomCleared, handleBountyEvent, init };
 })(globalThis);

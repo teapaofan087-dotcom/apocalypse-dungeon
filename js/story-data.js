@@ -872,6 +872,7 @@
             speaker: 'ling',
             text: `哟，{hero}！刚替你擦亮了几把家伙，想换把武器拿右侧木桩试试准星吗？`,
             choices: [
+              { label: '🔧 打开武器改造工坊（永久升级武器 Lv.1~5）', action: 'open_armory' },
               { label: '切换试装武器（测试木桩）', action: 'cycle_armory' },
               {
                 label: '询问枪械改装与关卡机关',

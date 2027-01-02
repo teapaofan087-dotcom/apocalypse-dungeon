@@ -248,6 +248,7 @@
         equippedWeapon: null,
         equippedRelics: []
       },
+      weaponUpgrades: {},
       achievements: {},
       stats: {
         propsTriggered: 0,
@@ -255,6 +256,7 @@
         perfectDodges: 0,
         extractedItems: 0,
         forgeRolls: 0,
+        weaponUpgradesDone: 0,
         nightmareClears: 0,
         hellClears: 0,
         abyssalClears: 0,
@@ -393,6 +395,17 @@
         equippedWeapon: (parsed.stash && parsed.stash.equippedWeapon) || null,
         equippedRelics: Array.isArray(parsed.stash && parsed.stash.equippedRelics) ? parsed.stash.equippedRelics.slice() : []
       },
+      weaponUpgrades: (() => {
+        const out = {};
+        const raw = parsed.weaponUpgrades;
+        if (raw && typeof raw === 'object') {
+          Object.keys(raw).forEach((k) => {
+            const lv = Math.max(0, Math.min(5, Math.floor(Number(raw[k]) || 0)));
+            if (lv > 0) out[k] = lv;
+          });
+        }
+        return out;
+      })(),
       achievements: { ...(parsed.achievements || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
       activeBlessing: parsed.activeBlessing || null,
@@ -911,6 +924,7 @@
           entropy: p.entropy,
           activeWeaponIdx: p.activeWeaponIdx || 0,
           weaponIds: (p.weapons || []).map((w) => w.id),
+          weaponRefines: (p.weapons || []).map((w) => Math.max(0, Math.min(3, Math.floor((w && w.runRefine) || 0)))),
           relics: (p.relics || []).slice(),
           runDamageBonus: p.runDamageBonus || 0,
           phoenixUsed: Boolean(p.phoenixUsed)

@@ -247,6 +247,7 @@
       const backup = ew.id === startWeapons[1].id ? startWeapons[0] : startWeapons[1];
       startWeapons = [ew, backup];
     }
+    startWeapons = startWeapons.map((w) => (XLY.WeaponUpgrade && XLY.WeaponUpgrade.cloneWeapon) ? XLY.WeaponUpgrade.cloneWeapon(w, 0) : { ...w, runRefine: 0 });
     const maxRelicSlots = 1 + (up.stash_slots || 0);
     const startRelics = [];
     if (Array.isArray(st.equippedRelics) && Array.isArray(st.relics)) {
@@ -724,20 +725,25 @@
     const existingIdx = p.weapons.findIndex((x) => x.id === weaponId);
     if (existingIdx >= 0) {
       p.activeWeaponIdx = existingIdx;
-      p.runDamageBonus += 0.08;
-      recomputeStats(p, XLY.Save.data);
-      addFloat(state, p.x, p.y - 36, `${w.name} 强化 +8% 伤害`, '#fbbf24', 15);
+      const curRf = (p.weapons[existingIdx] && p.weapons[existingIdx].runRefine) || 0;
+      if (XLY.WeaponUpgrade && XLY.WeaponUpgrade.refineRunWeapon && curRf < XLY.WeaponUpgrade.MAX_RUN_REFINE) {
+        XLY.WeaponUpgrade.refineRunWeapon(state, existingIdx, true);
+      } else {
+        p.runDamageBonus += 0.08;
+        recomputeStats(p, XLY.Save.data);
+        addFloat(state, p.x, p.y - 36, `${w.name} 强化 +8% 伤害`, '#fbbf24', 15);
+      }
     } else if (p.weapons.length < 2) {
-      p.weapons.push(w);
+      p.weapons.push(XLY.WeaponUpgrade && XLY.WeaponUpgrade.cloneWeapon ? XLY.WeaponUpgrade.cloneWeapon(w, 0) : { ...w, runRefine: 0 });
       p.activeWeaponIdx = p.weapons.length - 1;
     } else {
       const dropped = p.weapons[p.activeWeaponIdx];
-      p.weapons[p.activeWeaponIdx] = w;
+      p.weapons[p.activeWeaponIdx] = XLY.WeaponUpgrade && XLY.WeaponUpgrade.cloneWeapon ? XLY.WeaponUpgrade.cloneWeapon(w, 0) : { ...w, runRefine: 0 };
       if (state.currentRoom) {
         state.currentRoom.pedestals.push({
           id: `drop_${dropped.id}_${Date.now()}`,
           kind: 'weapon',
-          itemId: dropped.id,
+          itemId: dropped.baseId || dropped.id,
           x: p.x + 28,
           y: p.y + 12,
           taken: false
@@ -1125,10 +1131,10 @@
     if (e.isBoss && p.stats.executeThreshold > 0 && e.hp / e.maxHp <= 0.25) dmg *= 1.4;
 
     const guaranteedCrit = p.perfectCritTimer > 0;
-    const critProb = p.stats.critChance + (floorMut === 'relic_echo' ? 0.12 : 0);
+    const critProb = p.stats.critChance + (opts.extraCritChance || 0) + (floorMut === 'relic_echo' ? 0.12 : 0);
     const isCrit = opts.forceCrit || guaranteedCrit || Math.random() < critProb;
     if (isCrit) {
-      let mult = p.stats.critMult;
+      let mult = p.stats.critMult + (opts.extraCritMult || 0);
       if (p.stats.goldenNova && Math.random() < 0.2) mult *= 2;
       dmg *= mult;
     }
@@ -1734,17 +1740,30 @@
     const w = p.weapons[p.activeWeaponIdx];
     if (!w || p.fireCd > 0) return;
 
-    const rate = w.fireRate * p.stats.fireRateMult;
+    const eff = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.getEffectiveWeapon)
+      ? XLY.WeaponUpgrade.getEffectiveWeapon(w, XLY.Save && XLY.Save.data)
+      : null;
+    const effDmgBase = eff ? eff.effectiveDamage : w.damage;
+    const effRateBase = eff ? eff.effectiveFireRate : w.fireRate;
+    const effRange = eff ? eff.effectiveRange : w.range;
+    const effSpdBase = eff ? eff.effectiveBulletSpeed : w.bulletSpeed;
+    const wPierce = eff ? eff.bonusPierce : (w.bonusPierce || 0);
+    const wBounce = eff ? eff.bonusBounces : 0;
+    const wCritChance = eff ? eff.bonusCritChance : 0;
+    const wCritMult = eff ? eff.bonusCritMult : 0;
+    const isMastered = Boolean(eff && eff.totalTier >= 5);
+
+    const rate = effRateBase * p.stats.fireRateMult;
     p.fireCd = 1 / Math.max(0.5, rate);
     p.recoil = w.recoil || 5;
     p.muzzleFlash = 0.068;
-    p.muzzleColor = w.color || '#fde047';
+    p.muzzleColor = isMastered ? '#fde047' : (w.color || '#fde047');
     p.shotCount++;
     XLY.Audio.playShoot(w.soundType);
 
     const count = Math.max(1, w.count + p.stats.extraProjectiles);
     const pelletScale = count > 4 ? Math.max(0.55, 4 / count + 0.25) : 1;
-    const dmg = w.damage * p.stats.damageMult * pelletScale;
+    const dmg = effDmgBase * p.stats.damageMult * pelletScale;
     const baseAngle = p.aimAngle;
     const isSuper = Boolean(p.stats.superShot && p.shotCount % 5 === 0);
     const sizeScale = (1 + (p.stats.bulletSizeMult || 0)) * (isSuper ? 1.65 : 1);
@@ -1830,7 +1849,7 @@
     }
 
     if (w.behavior === 'rail') {
-      const maxLen = w.range;
+      const maxLen = effRange;
       let ex = p.x + Math.cos(baseAngle) * maxLen;
       let ey = p.y + Math.sin(baseAngle) * maxLen;
       for (let d = 20; d < maxLen; d += 12) {
@@ -1855,6 +1874,7 @@
         if (dist(px, py, e.x, e.y) <= e.radius + 14) {
           damageEnemy(state, e, dmg * (1 + p.stats.extraProjectiles * 0.25) * (isSuper ? 1.55 : 1), {
             fromX: p.x, fromY: p.y, ignoreShield: true, forceCrit: isSuper, superOrbital: isSuper,
+            extraCritChance: wCritChance, extraCritMult: wCritMult,
             frost: Boolean(w.extraFrost), poison: Boolean(w.extraPoison)
           });
         }
@@ -1866,8 +1886,9 @@
             fromPlayer: true, homing: true,
             x: p.x + Math.cos(ha) * 20, y: p.y + Math.sin(ha) * 20,
             vx: Math.cos(ha) * 460, vy: Math.sin(ha) * 460,
-            radius: 7, color: w.color, glow: w.glow,
-            damage: dmg * 0.42, life: 1.7, pierce: 1 + p.stats.pierce, bounces: p.stats.bounces,
+            radius: 7, color: w.color, glow: isMastered ? '#fde047' : w.glow,
+            damage: dmg * 0.42, life: 1.7, pierce: 1 + p.stats.pierce + wPierce, bounces: p.stats.bounces + wBounce,
+            extraCritChance: wCritChance, extraCritMult: wCritMult,
             frostSplash: Boolean(w.extraFrost), extraPoison: Boolean(w.extraPoison), trail: [{ x: p.x, y: p.y }], hitIds: new Set()
           });
         }
@@ -1881,22 +1902,22 @@
         }
       }
     } else if (w.behavior === 'melee_wave') {
-      state.slashes.push({ x: p.x, y: p.y, angle: baseAngle, arc: 1.5, radius: w.range, color: w.color, life: 0.2, maxLife: 0.2 });
+      state.slashes.push({ x: p.x, y: p.y, angle: baseAngle, arc: 1.5, radius: effRange, color: isMastered ? '#fde047' : w.color, life: 0.2, maxLife: 0.2 });
       // Cleave nearby enemies & bullets
       for (const e of room.enemies) {
         if (e.hp <= 0) continue;
-        if (dist(p.x, p.y, e.x, e.y) <= w.range + e.radius) {
+        if (dist(p.x, p.y, e.x, e.y) <= effRange + e.radius) {
           let diff = Math.atan2(e.y - p.y, e.x - p.x) - baseAngle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           if (Math.abs(diff) < 0.95) {
-            damageEnemy(state, e, dmg * (isSuper ? 1.55 : 1), { fromX: p.x, fromY: p.y, knockback: 210, forceCrit: isSuper, superOrbital: isSuper });
+            damageEnemy(state, e, dmg * (isSuper ? 1.55 : 1), { fromX: p.x, fromY: p.y, knockback: 210, forceCrit: isSuper, superOrbital: isSuper, extraCritChance: wCritChance, extraCritMult: wCritMult });
           }
         }
       }
       for (const pr of (room.props || [])) {
         if (!pr.shootable || pr.used || pr.broken || (pr.cooldown || 0) > 0) continue;
-        if (dist(p.x, p.y, pr.x, pr.y) <= w.range + 18) {
+        if (dist(p.x, p.y, pr.x, pr.y) <= effRange + 18) {
           let diff = Math.atan2(pr.y - p.y, pr.x - p.x) - baseAngle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
@@ -1906,7 +1927,7 @@
       // Destroy bullets inside arc
       room.bullets = room.bullets.filter((b) => {
         if (b.fromPlayer) return true;
-        if (dist(p.x, p.y, b.x, b.y) <= w.range) {
+        if (dist(p.x, p.y, b.x, b.y) <= effRange) {
           spawnBurst(state, b.x, b.y, w.color, 3, 70);
           return false;
         }
@@ -1914,20 +1935,21 @@
       });
     } else if (w.behavior === 'gravity_slam') {
       // 360-degree seismic gravity shockwave
-      state.rings.push({ x: p.x, y: p.y, r: 14, maxR: w.range, color: w.color, life: 0.3 });
+      state.rings.push({ x: p.x, y: p.y, r: 14, maxR: effRange, color: isMastered ? '#fde047' : w.color, life: 0.3 });
       addShake(state, 9);
       for (const e of room.enemies) {
         if (e.hp <= 0) continue;
-        if (dist(p.x, p.y, e.x, e.y) <= w.range + e.radius) {
+        if (dist(p.x, p.y, e.x, e.y) <= effRange + e.radius) {
           damageEnemy(state, e, dmg * (isSuper ? 1.55 : 1), {
             fromX: p.x, fromY: p.y, knockback: 310, ignoreShield: true, forceCrit: isSuper, superOrbital: isSuper,
+            extraCritChance: wCritChance, extraCritMult: wCritMult,
             poison: Boolean(w.extraPoison), frost: Boolean(w.extraFrost)
           });
         }
       }
-      room.bullets = room.bullets.filter((b) => b.fromPlayer || dist(p.x, p.y, b.x, b.y) > w.range);
+      room.bullets = room.bullets.filter((b) => b.fromPlayer || dist(p.x, p.y, b.x, b.y) > effRange);
     } else if (w.behavior === 'twin_smg') {
-      const spd = w.bulletSpeed * (1 + (p.stats.bulletSpeedMult || 0));
+      const spd = effSpdBase * (1 + (p.stats.bulletSpeedMult || 0));
       const perpX = -Math.sin(baseAngle);
       const perpY = Math.cos(baseAngle);
       for (let i = 0; i < count; i++) {
@@ -1946,18 +1968,20 @@
           vy: Math.sin(a) * spd,
           radius: w.bulletSize * sizeScale,
           color: isSuper ? '#fde047' : w.color,
-          glow: isSuper ? '#f59e0b' : w.glow,
+          glow: isSuper || isMastered ? '#fde047' : w.glow,
           damage: dmg * (isSuper ? 1.55 : 1),
-          life: w.range / spd,
-          pierce: p.stats.pierce + (isSuper ? 2 : 0),
-          bounces: p.stats.bounces,
+          life: effRange / spd,
+          pierce: p.stats.pierce + wPierce + (isSuper ? 2 : 0),
+          bounces: p.stats.bounces + wBounce,
+          extraCritChance: wCritChance,
+          extraCritMult: wCritMult,
           homing: p.stats.homing,
           trail: [{ x: sx, y: sy }],
           hitIds: new Set()
         });
       }
     } else {
-      const spd = w.bulletSpeed * (1 + (p.stats.bulletSpeedMult || 0));
+      const spd = effSpdBase * (1 + (p.stats.bulletSpeedMult || 0));
       for (let i = 0; i < count; i++) {
         const spreadOffset = count === 1
           ? (Math.random() - 0.5) * w.spread
@@ -1976,11 +2000,13 @@
           vy: Math.sin(a) * spd,
           radius: w.bulletSize * sizeScale,
           color: isSuper ? '#fde047' : w.color,
-          glow: isSuper ? '#f59e0b' : w.glow,
+          glow: isSuper || isMastered ? '#fde047' : w.glow,
           damage: dmg * (isSuper ? 1.55 : 1),
-          life: w.range / spd,
-          pierce: w.behavior === 'boomerang' ? 99 : (w.behavior === 'pierce_fan' ? 3 + p.stats.pierce : (w.behavior === 'ricochet_fan' ? 1 + p.stats.pierce : (w.behavior === 'flame' ? 4 + p.stats.pierce : (w.behavior === 'tesla_orb' ? 99 : p.stats.pierce)))) + (isSuper ? 2 : 0),
-          bounces: w.behavior === 'boomerang' ? 0 : (w.behavior === 'ricochet_fan' ? 2 + p.stats.bounces : p.stats.bounces),
+          life: effRange / spd,
+          pierce: (w.behavior === 'boomerang' ? 99 : (w.behavior === 'pierce_fan' ? 3 + p.stats.pierce : (w.behavior === 'ricochet_fan' ? 1 + p.stats.pierce : (w.behavior === 'flame' ? 4 + p.stats.pierce : (w.behavior === 'tesla_orb' ? 99 : p.stats.pierce))))) + wPierce + (isSuper ? 2 : 0),
+          bounces: (w.behavior === 'boomerang' ? 0 : (w.behavior === 'ricochet_fan' ? 2 + p.stats.bounces : p.stats.bounces)) + wBounce,
+          extraCritChance: wCritChance,
+          extraCritMult: wCritMult,
           homing: w.behavior === 'homing' || Boolean(w.extraHoming) || p.stats.homing,
           boomerang: w.behavior === 'boomerang',
           frostSplash: w.behavior === 'frost_mortar' || Boolean(w.extraFrost),
@@ -3167,11 +3193,15 @@
       XLY.Audio.playHeal();
       addFloat(state, p.x, p.y - 30, '精力充沛!', '#34d399', 18);
     } else if (ped.kind === 'camp_forge') {
-      p.runDamageBonus += 0.15;
+      const curW = p.weapons && p.weapons[p.activeWeaponIdx];
+      if (XLY.WeaponUpgrade && curW && (curW.runRefine || 0) < XLY.WeaponUpgrade.MAX_RUN_REFINE) {
+        XLY.WeaponUpgrade.refineRunWeapon(state, p.activeWeaponIdx, true);
+      }
+      p.runDamageBonus += 0.1;
       p.hp = Math.min(p.maxHp, p.hp + 2);
       recomputeStats(p, XLY.Save.data);
       XLY.Audio.playRelic();
-      addFloat(state, p.x, p.y - 30, '武器淬炼 +15% 伤害!', '#fb923c', 18);
+      addFloat(state, p.x, p.y - 30, '武器淬炼 +10% 伤害 · 精炼提升!', '#fb923c', 17);
     } else if (ped.kind === 'gacha_spin') {
       const roll = Math.random();
       if (roll < 0.45) {
@@ -3192,10 +3222,14 @@
         addFloat(state, p.x, p.y - 30, '扭蛋故障！遭遇伏击!', '#ef4444', 18);
       }
     } else if (ped.kind === 'forge_upgrade') {
-      p.runDamageBonus += 0.2;
+      const curW = p.weapons && p.weapons[p.activeWeaponIdx];
+      if (XLY.WeaponUpgrade && curW && (curW.runRefine || 0) < XLY.WeaponUpgrade.MAX_RUN_REFINE) {
+        XLY.WeaponUpgrade.refineRunWeapon(state, p.activeWeaponIdx, true);
+      }
+      p.runDamageBonus += 0.14;
       p.shield += 2;
       XLY.Audio.playRelic();
-      addFloat(state, p.x, p.y - 30, '千锤百炼 +20% 伤害!', '#fb923c', 18);
+      addFloat(state, p.x, p.y - 30, '千锤百炼 +14% 伤害 · 精炼提升!', '#fb923c', 17);
     } else if (ped.kind === 'forge_reforge') {
       const pool = Object.values(XLY.WEAPONS).filter((w) => w.rarity === 'epic' || w.rarity === 'legendary');
       const pickW = pool[Math.floor(Math.random() * pool.length)];
@@ -4019,7 +4053,12 @@
           if (b.hitIds && b.hitIds.has(e.id)) continue;
           if (dist(b.x, b.y, e.x, e.y) <= e.radius + b.radius) {
             if (b.hitIds) b.hitIds.add(e.id);
-            damageEnemy(state, e, b.damage, { fromX: b.x, fromY: b.y, knockback: 95, frost: b.frostSplash, poison: Boolean(b.extraPoison), superOrbital: b.isSuperShot });
+            damageEnemy(state, e, b.damage, {
+              fromX: b.x, fromY: b.y, knockback: 95,
+              extraCritChance: b.extraCritChance || 0,
+              extraCritMult: b.extraCritMult || 0,
+              frost: b.frostSplash, poison: Boolean(b.extraPoison), superOrbital: b.isSuperShot
+            });
             if (b.isMissile) {
               triggerExplosion(state, b.x, b.y, 78, b.damage * 0.9, false);
               dead = true; break;

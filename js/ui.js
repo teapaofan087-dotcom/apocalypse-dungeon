@@ -21,6 +21,8 @@
   let lastStageKey = '';
   let lastEndlessKey = '';
   let lastComboCount = 0;
+  let armoryFilter = 'all';
+  let selectedArmoryWeaponId = 'pulse_pistol';
   let lastMuteState = null;
   let activeChapterAct = 1;
   let selectedChapterId = 'vault';
@@ -704,10 +706,14 @@
       const w = p.weapons[idx];
       slot.classList.toggle('active', p.activeWeaponIdx === idx);
       if (w) {
+        const eff = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.getEffectiveWeapon)
+          ? XLY.WeaponUpgrade.getEffectiveWeapon(w, XLY.Save && XLY.Save.data)
+          : null;
         slot.querySelector('.slot-icon').textContent = w.icon;
-        slot.querySelector('.slot-name').textContent = w.name;
+        slot.querySelector('.slot-name').textContent = eff ? eff.displayName : w.name;
         slot.querySelector('.slot-type').textContent = w.typeLabel;
-        slot.className = `weapon-slot rarity-${w.rarity}${p.activeWeaponIdx === idx ? ' active' : ''}`;
+        const upgCls = eff && eff.upgradeLevel >= 5 ? ' wep-maxed' : (eff && eff.totalTier >= 1 ? ' wep-upgraded' : '');
+        slot.className = `weapon-slot rarity-${w.rarity}${p.activeWeaponIdx === idx ? ' active' : ''}${upgCls}`;
       } else {
         slot.querySelector('.slot-icon').textContent = '—';
         slot.querySelector('.slot-name').textContent = '空槽位';
@@ -1518,12 +1524,18 @@
       ['自动追踪', p.stats.homing ? '已启用' : '无']
     ].map(([k, v]) => `<div class="stat-row"><span>${k}</span><b>${v}</b></div>`).join('');
 
-    $('pause-weapons').innerHTML = p.weapons.map((w, i) => `
+    $('pause-weapons').innerHTML = p.weapons.map((w, i) => {
+      const eff = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.getEffectiveWeapon)
+        ? XLY.WeaponUpgrade.getEffectiveWeapon(w, XLY.Save && XLY.Save.data)
+        : null;
+      const dName = eff ? eff.displayName : w.name;
+      const statTxt = eff ? ` · 伤害 ${eff.effectiveDamage} / 射速 ${eff.effectiveFireRate}` : '';
+      return `
       <div class="pw-card rarity-${w.rarity}">
-        <b>${w.icon} ${w.name}</b> ${i === p.activeWeaponIdx ? '<span style="color:#fbbf24">（当前）</span>' : ''}
+        <b>${w.icon} ${dName}</b> ${i === p.activeWeaponIdx ? '<span style="color:#fbbf24">（当前）</span>' : ''}<span style="color:#7dd3fc;font-size:11px;">${statTxt}</span>
         <p>${w.desc}</p>
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
 
     $('pause-synergies').innerHTML = p.synergies.length
       ? p.synergies.map((s) => `<div class="syn-row"><b>✦ ${s.name}</b> — ${s.desc}</div>`).join('')
@@ -2369,15 +2381,20 @@
       }
 
       if (p) {
-        const wepItems = (p.weapons || []).map((w, idx) => ({
-          key: `wep_${idx}_${w.id}`,
-          emblem: w.icon || '⚔',
-          name: w.name,
-          cat: w.isEvolved ? '神话武器' : '随身武器',
-          qty: idx === p.activeWeaponIdx ? '主手' : '副手',
-          sub: `伤害 ${w.damage} / 射速 ${w.fireRate}`,
-          desc: w.desc || w.typeLabel || '当前装备武器。'
-        }));
+        const wepItems = (p.weapons || []).map((w, idx) => {
+          const eff = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.getEffectiveWeapon)
+            ? XLY.WeaponUpgrade.getEffectiveWeapon(w, save)
+            : null;
+          return {
+            key: `wep_${idx}_${w.id}`,
+            emblem: w.icon || '⚔',
+            name: eff ? eff.displayName : w.name,
+            cat: w.isEvolved ? '神话武器' : '随身武器',
+            qty: idx === p.activeWeaponIdx ? '主手' : '副手',
+            sub: `伤害 ${eff ? eff.effectiveDamage : w.damage} / 射速 ${eff ? eff.effectiveFireRate : w.fireRate}`,
+            desc: `${w.desc || w.typeLabel || '当前装备武器。'}${eff && eff.traitUnlocked ? `\n已激活突破特性【${eff.trait.name}】：${eff.trait.desc}` : ''}`
+          };
+        });
         firstItem = firstItem || wepItems[0];
         appendSection('⚔ 当前装备武器', wepItems);
 
@@ -2455,6 +2472,239 @@
     }
   }
 
+  function setArmoryFilter(filter) {
+    armoryFilter = ['all', 'unlocked', 'upgraded', 'maxed'].includes(filter) ? filter : 'all';
+  }
+
+  function setSelectedArmoryWeapon(wid) {
+    if (wid && XLY.WEAPONS && XLY.WEAPONS[wid]) selectedArmoryWeaponId = wid;
+  }
+
+  function renderArmoryModal(state, opts) {
+    const o = opts || {};
+    const save = XLY.Save && XLY.Save.data;
+    const WU = XLY.WeaponUpgrade;
+    if (!save || !WU || !XLY.WEAPONS) return;
+    const city = XLY.City ? XLY.City.ensureCity(save) : { resources: { alloy: 0, crystal: 0 } };
+    const p = state && state.player;
+    const inRun = Boolean(o.inRun && p);
+
+    const setMsg = (txt, ok) => {
+      const m = $('armory-msg');
+      if (!m) return;
+      m.style.color = ok ? '#6ee7b7' : '#fb7185';
+      m.textContent = txt || '';
+    };
+
+    // 1) Resource bar
+    const resBar = $('armory-res-bar');
+    if (resBar) {
+      const pills = [
+        `<span class="armory-res-pill" style="color:#c084fc">✦ 碎片 ${save.shards || 0}</span>`,
+        `<span class="armory-res-pill" style="color:#cbd5e1">🔩 合金 ${city.resources.alloy || 0}</span>`,
+        `<span class="armory-res-pill" style="color:#38bdf8">⚡ 晶核 ${city.resources.crystal || 0}</span>`
+      ];
+      if (inRun) pills.push(`<span class="armory-res-pill" style="color:#fde047">● 金币 ${p.coins || 0}</span>`);
+      resBar.innerHTML = pills.join('');
+    }
+
+    // 2) In-run field tempering strip (only when opened during a run from Pause)
+    const runBox = $('armory-run-refine');
+    if (runBox) {
+      runBox.innerHTML = '';
+      if (inRun && Array.isArray(p.weapons) && p.weapons.length > 0) {
+        runBox.classList.remove('hidden');
+        p.weapons.forEach((w, slotIdx) => {
+          if (!w) return;
+          const eff = WU.getEffectiveWeapon(w, save);
+          const rf = eff.runRefine || 0;
+          const cost = WU.getRunRefineCost(rf);
+          const isMaxRf = rf >= WU.MAX_RUN_REFINE;
+          const canPay = !isMaxRf && (p.coins || 0) >= cost;
+          const card = document.createElement('div');
+          card.className = 'armory-run-card';
+          const meta = document.createElement('div');
+          meta.className = 'armory-run-meta';
+          meta.innerHTML = `<b>${w.icon} ${eff.displayName}${slotIdx === p.activeWeaponIdx ? '（主手）' : ''}</b><span>本局战地精炼：+${rf}/${WU.MAX_RUN_REFINE} · 伤害 ${eff.effectiveDamage} · 射速 ${eff.effectiveFireRate}</span>`;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = isMaxRf ? 'mini-toggle-btn' : 'btn-accent';
+          btn.disabled = isMaxRf || !canPay;
+          btn.textContent = isMaxRf ? '已满 +3' : `🔥 精炼 (●${cost})`;
+          btn.addEventListener('click', () => {
+            const res = WU.refineRunWeapon(state, slotIdx, false);
+            if (res.ok) {
+              setMsg(`已将「${w.name}」战地精炼至 +${res.runRefine}！伤害+10% · 射速+5% · 射程+6%`, true);
+              if (o.onChanged) o.onChanged();
+              renderArmoryModal(state, opts);
+            } else {
+              setMsg(res.error || '精炼失败', false);
+            }
+          });
+          card.appendChild(meta);
+          card.appendChild(btn);
+          runBox.appendChild(card);
+        });
+      } else {
+        runBox.classList.add('hidden');
+      }
+    }
+
+    // 3) Filter tabs
+    const tabsEl = $('armory-filter-tabs');
+    if (tabsEl && typeof tabsEl.querySelectorAll === 'function') {
+      tabsEl.querySelectorAll('.armory-filter-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.filter === armoryFilter);
+      });
+    }
+
+    // 4) Build filtered weapon list (unlocked first, then upgraded level desc)
+    const allIds = Object.keys(XLY.WEAPONS);
+    const enriched = allIds.map((wid) => {
+      const unlocked = WU.isWeaponUnlocked(save, wid);
+      const eff = WU.getEffectiveWeapon(XLY.WEAPONS[wid], save);
+      return { wid, unlocked, eff };
+    }).sort((a, b) => {
+      if (a.unlocked !== b.unlocked) return a.unlocked ? -1 : 1;
+      if (b.eff.upgradeLevel !== a.eff.upgradeLevel) return b.eff.upgradeLevel - a.eff.upgradeLevel;
+      return 0;
+    });
+
+    const filtered = enriched.filter((item) => {
+      if (armoryFilter === 'unlocked') return item.unlocked;
+      if (armoryFilter === 'upgraded') return item.eff.upgradeLevel > 0;
+      if (armoryFilter === 'maxed') return item.eff.upgradeLevel >= WU.MAX_LEVEL;
+      return true;
+    });
+
+    if (!filtered.some((x) => x.wid === selectedArmoryWeaponId) && filtered.length > 0) {
+      selectedArmoryWeaponId = filtered[0].wid;
+    }
+
+    // 5) Grid cards
+    const grid = $('armory-grid');
+    if (grid) {
+      grid.innerHTML = '';
+      if (filtered.length === 0) {
+        const empty = document.createElement('div');
+        empty.style.color = '#94a3b8';
+        empty.style.padding = '18px';
+        empty.textContent = '当前筛选暂无武器。';
+        grid.appendChild(empty);
+      } else {
+        filtered.forEach(({ wid, unlocked, eff }) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          const maxed = eff.upgradeLevel >= WU.MAX_LEVEL;
+          card.className = `armory-card rarity-${eff.rarity}${unlocked ? '' : ' locked'}${maxed ? ' maxed' : ''}${wid === selectedArmoryWeaponId ? ' selected' : ''}`;
+          card.innerHTML =
+            (eff.upgradeLevel > 0 ? `<span class="armory-lv-pill">${maxed ? 'MAX ★5' : `Lv.${eff.upgradeLevel}`}</span>` : '') +
+            `<span class="armory-card-icon">${eff.icon}</span>` +
+            `<span class="armory-card-name">${eff.name}</span>` +
+            `<span class="armory-card-sub">${unlocked ? `伤 ${eff.effectiveDamage} · 速 ${eff.effectiveFireRate}` : '🔒 未解锁'}</span>`;
+          card.addEventListener('click', () => {
+            selectedArmoryWeaponId = wid;
+            if (XLY.Audio) XLY.Audio.playUiClick();
+            renderArmoryModal(state, opts);
+          });
+          grid.appendChild(card);
+        });
+      }
+    }
+
+    // 6) Detail panel
+    const detail = $('armory-detail');
+    if (!detail) return;
+    const baseW = XLY.WEAPONS[selectedArmoryWeaponId];
+    if (!baseW) { detail.innerHTML = ''; return; }
+    const unlocked = WU.isWeaponUnlocked(save, selectedArmoryWeaponId);
+    const curLv = WU.getWeaponLevel(save, selectedArmoryWeaponId);
+    const isMax = curLv >= WU.MAX_LEVEL;
+    const curEff = WU.getEffectiveWeapon(baseW, save, curLv);
+    const nextEff = isMax ? curEff : WU.getEffectiveWeapon(baseW, save, curLv + 1);
+    const chk = WU.canUpgradeWeapon(save, selectedArmoryWeaponId);
+    const cost = chk.cost;
+
+    const pipsHtml = Array.from({ length: WU.MAX_LEVEL }, (_, i) =>
+      `<span class="armory-pip${i < curLv ? ' filled' : ''}"></span>`
+    ).join('');
+
+    const fmtCmp = (a, b, suffix) => isMax || a === b ? `<b>${a}${suffix || ''}</b>` : `<b>${a}${suffix || ''} → <em>${b}${suffix || ''}</em></b>`;
+    const rarityLabel = (C.RARITY_LABEL && C.RARITY_LABEL[baseW.rarity]) || baseW.rarity;
+    const traitBoxCls = curLv >= 3 ? 'armory-trait-box unlocked' : 'armory-trait-box';
+    const mythicBoxCls = curLv >= 5 ? 'armory-trait-box mythic' : 'armory-trait-box';
+
+    detail.innerHTML = `
+      <div class="armory-d-head">
+        <div class="armory-d-icon">${baseW.icon}</div>
+        <div>
+          <div class="armory-d-title">${curEff.displayName}</div>
+          <div class="armory-d-meta">${rarityLabel} · ${baseW.typeLabel || ''} · ${curEff.levelLabel}</div>
+        </div>
+      </div>
+      <div class="armory-pips">${pipsHtml}</div>
+      <p class="armory-d-desc">${baseW.desc || ''}</p>
+      <div class="armory-stat-rows">
+        <div class="armory-stat-cell"><span>基础伤害</span>${fmtCmp(curEff.effectiveDamage, nextEff.effectiveDamage, '')}</div>
+        <div class="armory-stat-cell"><span>射击频率</span>${fmtCmp(curEff.effectiveFireRate, nextEff.effectiveFireRate, '/s')}</div>
+        <div class="armory-stat-cell"><span>有效射程</span>${fmtCmp(curEff.effectiveRange, nextEff.effectiveRange, 'px')}</div>
+        <div class="armory-stat-cell"><span>武器暴击加成</span>${fmtCmp(`${Math.round(curEff.bonusCritChance * 100)}%`, `${Math.round(nextEff.bonusCritChance * 100)}%`, '')}</div>
+      </div>
+      <div class="${traitBoxCls}"><b>${curLv >= 3 ? '✓' : '🔒'} Lv.3 突破特性 · 【${curEff.trait.name}】</b><br/>${curEff.trait.desc}（神话进化形态同步继承等级）</div>
+      <div class="${mythicBoxCls}"><b>${curLv >= 5 ? '★' : '◇'} Lv.5 传奇满改光环</b><br/>总伤害 +40% · 射速 +15% · 暴伤 +25% · 专属鎏金弹光特效</div>
+    `;
+
+    if (cost && !isMax) {
+      const costRow = document.createElement('div');
+      costRow.className = 'armory-cost-row';
+      const shShort = (save.shards || 0) < cost.shards ? ' short' : '';
+      const alShort = (city.resources.alloy || 0) < cost.alloy ? ' short' : '';
+      const crShort = (city.resources.crystal || 0) < cost.crystal ? ' short' : '';
+      costRow.innerHTML =
+        `<span class="armory-cost-pill${shShort}">✦ ${cost.shards}</span>` +
+        `<span class="armory-cost-pill${alShort}">🔩 ${cost.alloy}</span>` +
+        (cost.crystal > 0 ? `<span class="armory-cost-pill${crShort}">⚡ ${cost.crystal}</span>` : '');
+      detail.appendChild(costRow);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'armory-actions';
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = isMax ? 'btn-secondary' : 'btn-primary';
+    upBtn.disabled = !chk.ok;
+    upBtn.textContent = isMax
+      ? '★ 已达传奇满改 (Lv.5)'
+      : (!unlocked ? '🔒 请先在图鉴或仓库解锁' : `⚒ 强化至 Lv.${curLv + 1}${chk.ok ? '' : `（${chk.reason}）`}`);
+    upBtn.addEventListener('click', () => {
+      const res = WU.upgradeWeapon(save, selectedArmoryWeaponId);
+      if (res.ok) {
+        if (XLY.Audio && XLY.Audio.playHammer) XLY.Audio.playHammer();
+        if (XLY.Audio && XLY.Audio.playPowerAscend) XLY.Audio.playPowerAscend(res.level >= 5 ? 4 : (res.level >= 3 ? 3 : 1));
+        const extra = res.level === 3 ? ` · 突破特性【${res.weapon.trait.name}】解锁！` : (res.level === 5 ? ' · 传奇满改完成！' : '');
+        setMsg(`「${baseW.name}」成功强化至 Lv.${res.level}${extra}`, true);
+        if (o.onChanged) o.onChanged();
+        renderArmoryModal(state, opts);
+      } else {
+        setMsg(res.error || '强化失败', false);
+      }
+    });
+    actions.appendChild(upBtn);
+
+    if (unlocked && !inRun && typeof o.onEquipHub === 'function') {
+      const eqBtn = document.createElement('button');
+      eqBtn.type = 'button';
+      eqBtn.className = 'btn-accent';
+      eqBtn.textContent = '🎯 装入当前槽位试枪';
+      eqBtn.addEventListener('click', () => {
+        o.onEquipHub(selectedArmoryWeaponId);
+        setMsg(`已装入「${curEff.displayName}」，返回营地可对着木桩试手感！`, true);
+      });
+      actions.appendChild(eqBtn);
+    }
+    detail.appendChild(actions);
+  }
+
   XLY.UI = {
     $,
     showScreen,
@@ -2469,6 +2719,9 @@
     renderEventModal,
     renderBagModal,
     setBagTab,
+    renderArmoryModal,
+    setArmoryFilter,
+    setSelectedArmoryWeapon,
     openWorldActionDock,
     closeWorldActionDock,
     isWorldActionDockOpen,

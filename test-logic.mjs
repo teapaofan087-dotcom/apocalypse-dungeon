@@ -2484,7 +2484,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102h"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102i"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2666,7 +2666,7 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102h"'), 'Missing ?v=20270102h cache-buster');
+  assert.ok(html.includes('?v=20270102i"'), 'Missing ?v=20270102h cache-buster');
 
   XLY.Save.reset();
 });
@@ -2784,6 +2784,128 @@ check('Hub special events, late-game rebalance, juicy kill feedback, freeform ci
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   for (const m of ['.combo-badge', '.hub-freebuild-btn', '.hub-event-pill']) {
+    assert.ok(css.includes(m), `Missing CSS rule ${m}`);
+  }
+
+  XLY.Save.reset();
+});
+
+// 35. Weapon Upgrade System (Permanent Armory Mastery Lv.0-5 + In-Run Field Tempering +0-3)
+check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inheritance, field tempering, combat scaling & UI/save round-trip', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+  const WU = XLY.WeaponUpgrade;
+  assert.ok(WU, 'XLY.WeaponUpgrade must be exported');
+  assert.equal(WU.MAX_LEVEL, 5);
+  assert.equal(WU.MAX_RUN_REFINE, 3);
+
+  // 1) Unlock gating
+  assert.equal(WU.isWeaponUnlocked(save, 'pulse_pistol'), true, 'Starter pulse_pistol must be unlocked');
+  assert.equal(WU.isWeaponUnlocked(save, 'chainsaw_blade'), true, 'Starter chainsaw_blade must be unlocked');
+  const lockedSpec = Object.keys(XLY.WEAPONS).find((id) => XLY.WEAPONS[id].isMapSpecial);
+  assert.ok(lockedSpec && !WU.isWeaponUnlocked(save, lockedSpec), 'Unowned map special weapon should be locked');
+
+  // 2) Permanent upgrade Lv.0 -> Lv.5 with resource deduction & Lv.3 trait breakthrough
+  save.shards = 500;
+  XLY.City.addResources(save, { alloy: 200, crystal: 100 });
+  const baseDmg = XLY.WEAPONS.pulse_pistol.damage;
+  const baseRate = XLY.WEAPONS.pulse_pistol.fireRate;
+  const sh0 = save.shards;
+  for (let lv = 1; lv <= 5; lv++) {
+    const res = WU.upgradeWeapon(save, 'pulse_pistol');
+    assert.equal(res.ok, true, `Upgrade to Lv.${lv} must succeed`);
+    assert.equal(res.level, lv);
+  }
+  assert.ok(save.shards < sh0, 'Upgrades must consume soul shards');
+  assert.equal(save.stats.weaponUpgradesDone, 5);
+  assert.equal(WU.upgradeWeapon(save, 'pulse_pistol').ok, false, 'Cannot upgrade past Lv.5');
+
+  const eff5 = WU.getEffectiveWeapon(XLY.WEAPONS.pulse_pistol, save);
+  assert.equal(eff5.effectiveDamage, Math.round(baseDmg * 1.4 * 10) / 10, 'Lv.5 damage must scale 1.4x');
+  assert.ok(eff5.effectiveFireRate > baseRate * 1.1, 'Lv.5 fireRate must scale >= 1.1x');
+  assert.equal(eff5.traitUnlocked, true, 'Lv.5 must have Lv.3 breakthrough trait unlocked');
+  assert.equal(eff5.bonusPierce, 1, 'pulse_pistol Lv.3 trait must grant +1 pierce');
+  assert.ok(eff5.bonusCritChance > 0.08 && eff5.bonusCritMult >= 0.25);
+
+  // 3) Mythic evolution inherits base weapon upgrade level
+  const evoEff = WU.getEffectiveWeapon(XLY.Indie.EVOLVED_WEAPONS.starlight_twin_pistol, save);
+  assert.equal(evoEff.baseId, 'pulse_pistol');
+  assert.equal(evoEff.upgradeLevel, 5, 'Mythic weapon must inherit base weapon upgradeLevel');
+
+  // 4) Real combat effect: firing Lv.5 weapon produces stronger, piercing, crit-boosted bullets without mutating XLY.WEAPONS
+  const floor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const room = Object.values(floor.rooms).find((rm) => rm.type === 'combat');
+  room.enemies = [];
+  room.bullets = [];
+  const p = XLY.Combat.createPlayer(save, 'normal');
+  p.weapons = [WU.cloneWeapon(XLY.WEAPONS.pulse_pistol, 0), WU.cloneWeapon(XLY.WEAPONS.chainsaw_blade, 0)];
+  p.activeWeaponIdx = 0;
+  p.coins = 200;
+  const st = {
+    mode: 'playing', biomeId: 'vault', route: XLY.Dungeon.generateRouteMap('vault'),
+    difficulty: 'normal', time: 1, shake: 0, hitstop: 0, hitstopCd: 0,
+    camKickX: 0, camKickY: 0, floor, currentRoom: room, player: p, kills: 0,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: { firing: true }
+  };
+  XLY.Combat.updateCombat(st, 0.016);
+  const b5 = room.bullets.find((b) => b.fromPlayer);
+  assert.ok(b5 && b5.pierce >= 1 && b5.extraCritChance > 0, 'Lv.5 pulse_pistol bullets must carry pierce & crit bonuses');
+
+  // 5) In-run Field Tempering (+0 -> +3 via coins, duplicate pickup, never mutating global XLY.WEAPONS)
+  assert.equal(WU.refineRunWeapon(st, 0, false).ok, true);
+  assert.equal(p.coins, 175);
+  assert.equal(p.weapons[0].runRefine, 1);
+  assert.equal(XLY.WEAPONS.pulse_pistol.runRefine, undefined, 'Global weapon template must never be mutated');
+  XLY.Combat.grantWeapon(st, 'pulse_pistol');
+  assert.equal(p.weapons[0].runRefine, 2, 'Duplicate weapon pickup should freely temper runRefine');
+  assert.equal(WU.refineRunWeapon(st, 0, false).ok, true);
+  assert.equal(p.weapons[0].runRefine, 3);
+  assert.equal(WU.refineRunWeapon(st, 0, false).ok, false, 'Cannot temper past +3');
+
+  // 6) Save/Resume weaponRefines + Base64 export/import weaponUpgrades round-trip
+  XLY.Save.saveActiveRun(st);
+  const loadedRun = XLY.Save.loadActiveRun();
+  assert.deepEqual(loadedRun.player.weaponRefines, [3, 0], 'Active run save must persist weaponRefines');
+  const code = XLY.Save.exportCode();
+  XLY.Save.reset();
+  assert.equal(XLY.Save.importCode(code).ok, true);
+  assert.equal(WU.getWeaponLevel(XLY.Save.data, 'pulse_pistol'), 5, 'weaponUpgrades must survive export/import');
+
+  // 7) Stub DOM render of Armory modal + HTML/CSS markers
+  const elMap = {};
+  const makeNode = (id) => {
+    const node = {
+      id: id || '', textContent: '', innerHTML: '', className: '', style: {},
+      children: [], listeners: {}, dataset: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      appendChild(ch) { this.children.push(ch); return ch; },
+      querySelectorAll() { return []; },
+      addEventListener(ev, fn) { this.listeners[ev] = fn; }
+    };
+    if (id) elMap[id] = node;
+    return node;
+  };
+  ['armory-res-bar', 'armory-run-refine', 'armory-filter-tabs', 'armory-grid', 'armory-detail', 'armory-msg'].forEach(makeNode);
+  ctxObj.document = {
+    title: '', activeElement: null,
+    getElementById: (id) => elMap[id] || null,
+    querySelectorAll: () => [],
+    createElement: () => makeNode('')
+  };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8'), ctxObj, { filename: 'js/ui.js' });
+  XLY.UI.setSelectedArmoryWeapon('pulse_pistol');
+  XLY.UI.renderArmoryModal(st, { inRun: true });
+  assert.ok(elMap['armory-grid'].children.length === 34, 'Armory grid must render all 34 weapons');
+  assert.ok(elMap['armory-run-refine'].children.length === 2, 'In-run refine bar must render both equipped weapons');
+  assert.ok(elMap['armory-detail'].innerHTML.includes('穿甲膛线'), 'Detail panel must display breakthrough trait');
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102i"']) {
+    assert.ok(html.includes(m), `Missing HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['.armory-layout', '.armory-card', '.weapon-slot.wep-maxed']) {
     assert.ok(css.includes(m), `Missing CSS rule ${m}`);
   }
 

@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102h" />
+  <link rel="stylesheet" href="css/style.css?v=20270102i" />
 </head>
 <body>
   <div id="game-shell">
@@ -108,6 +108,7 @@
         </div>
         <div class="hub-bar-btns collapsed">
           <button id="btn-hub-upgrade" class="mini-toggle-btn" type="button">强化</button>
+          <button id="btn-hub-armory" class="mini-toggle-btn" type="button">🔧 武器升级</button>
           <button id="btn-hub-character" class="mini-toggle-btn" type="button">角色</button>
           <button id="btn-hub-endless" class="mini-toggle-btn endless-btn" type="button">♾ 无尽</button>
           <button id="btn-hub-skills" class="mini-toggle-btn" type="button">技能/成就</button>
@@ -336,6 +337,7 @@
           </div>
           <div class="title-sub-actions">
             <button id="btn-open-sanctuary" class="btn-secondary">避难所</button>
+            <button id="btn-title-armory" class="btn-secondary" type="button">🔧 武器升级</button>
             <button id="btn-open-city" class="btn-secondary city-cta-btn" type="button">🏰 建造城市</button>
             <button id="btn-title-bag" class="btn-secondary" type="button">🎒 背包</button>
             <button id="btn-start-tutorial" class="btn-secondary" type="button">📖 新手教程</button>
@@ -403,6 +405,7 @@
         </div>
         <div class="panel-footer">
           <button id="btn-sanctuary-back" class="btn-secondary">返回营地</button>
+          <button id="btn-sanctuary-armory" class="btn-secondary" type="button">🔧 武器工坊</button>
           <button id="btn-sanctuary-play" class="btn-primary">前往选择章节</button>
         </div>
       </div>
@@ -513,6 +516,7 @@
         </div>
         <div class="panel-footer">
           <button id="btn-quit-sanctuary" class="btn-secondary">撤回避难所</button>
+          <button id="btn-pause-armory" class="btn-secondary" type="button">🔧 武器精炼</button>
           <button id="btn-pause-codex" class="btn-secondary">查看图鉴</button>
           <button id="btn-save-now" class="btn-secondary">立即存档</button>
           <button id="btn-restart-run" class="btn-accent">重开本章</button>
@@ -744,6 +748,35 @@
       </div>
     </div>
 
+    <!-- Armory Weapon Upgrade & In-Run Field Tempering Modal -->
+    <div id="screen-armory" class="screen">
+      <div class="panel-shell armory-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-armory-close" aria-label="关闭">×</button>
+        <div class="panel-header">
+          <div>
+            <h2>🔧 军械改造工坊 · 武器升级</h2>
+            <p class="panel-desc">永久强化已解锁武器（Lv.1–5，Lv.3 解锁专属突破特性，Lv.5 传奇满改光环），神话进化武器同步继承等级！局内可消耗金币战地精炼（+1~+3）。</p>
+          </div>
+          <div id="armory-res-bar" class="armory-res-bar"></div>
+        </div>
+        <div id="armory-run-refine" class="armory-run-refine hidden"></div>
+        <div id="armory-filter-tabs" class="armory-filter-tabs">
+          <button class="armory-filter-btn active" data-filter="all" type="button">全部武器</button>
+          <button class="armory-filter-btn" data-filter="unlocked" type="button">已解锁</button>
+          <button class="armory-filter-btn" data-filter="upgraded" type="button">已强化</button>
+          <button class="armory-filter-btn" data-filter="maxed" type="button">传奇满改</button>
+        </div>
+        <div class="armory-layout">
+          <div id="armory-grid" class="armory-grid"></div>
+          <div id="armory-detail" class="armory-detail"></div>
+        </div>
+        <div id="armory-msg" class="profile-msg"></div>
+        <div class="panel-footer panel-footer-close-only">
+          <button id="btn-armory-close" class="btn-primary" type="button">返回</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Cult-of-the-Lamb Style Apocalypse Citadel City Builder Modal -->
     <div id="screen-city" class="screen">
       <div class="panel-shell city-shell">
@@ -907,24 +940,24 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102h"></script>
-  <script src="js/audio.js?v=20270102h"></script>
-  <script src="js/data-biomes.js?v=20270102h"></script>
-  <script src="js/data-items.js?v=20270102h"></script>
-  <script src="js/data-enemies.js?v=20270102h"></script>
-  <script src="js/data-progression.js?v=20270102h"></script>
-  <script src="js/city.js?v=20270102h"></script>
-  <script src="js/indie.js?v=20270102h"></script>
-  <script src="js/story-data.js?v=20270102h"></script>
-  <script src="js/dialogue.js?v=20270102h"></script>
-  <script src="js/dungeon.js?v=20270102h"></script>
-  <script src="js/hub.js?v=20270102h"></script>
-  <script src="js/sprites.js?v=20270102h"></script>
-  <script src="js/combat.js?v=20270102h"></script>
-  <script src="js/renderer.js?v=20270102h"></script>
-  <script src="js/ui.js?v=20270102h"></script>
-  <script src="js/codex.js?v=20270102h"></script>
-  <script src="js/touch.js?v=20270102h"></script>
-  <script src="js/game.js?v=20270102h"></script>
+  <script src="js/constants.js?v=20270102i"></script>
+  <script src="js/audio.js?v=20270102i"></script>
+  <script src="js/data-biomes.js?v=20270102i"></script>
+  <script src="js/data-items.js?v=20270102i"></script>
+  <script src="js/data-enemies.js?v=20270102i"></script>
+  <script src="js/data-progression.js?v=20270102i"></script>
+  <script src="js/city.js?v=20270102i"></script>
+  <script src="js/indie.js?v=20270102i"></script>
+  <script src="js/story-data.js?v=20270102i"></script>
+  <script src="js/dialogue.js?v=20270102i"></script>
+  <script src="js/dungeon.js?v=20270102i"></script>
+  <script src="js/hub.js?v=20270102i"></script>
+  <script src="js/sprites.js?v=20270102i"></script>
+  <script src="js/combat.js?v=20270102i"></script>
+  <script src="js/renderer.js?v=20270102i"></script>
+  <script src="js/ui.js?v=20270102i"></script>
+  <script src="js/codex.js?v=20270102i"></script>
+  <script src="js/touch.js?v=20270102i"></script>
+  <script src="js/game.js?v=20270102i"></script>
 </body>
 </html>
