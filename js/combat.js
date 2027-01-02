@@ -12,14 +12,65 @@
     return Math.hypot(bx - ax, by - ay);
   }
 
+  const MAX_PARTICLES = 180;
+  const MAX_SHELLS = 48;
+  const MAX_FLOATING_TEXTS = 48;
+  const MAX_DECALS = 40;
+
+  function compactInPlace(arr, keepFn) {
+    if (!Array.isArray(arr)) return;
+    let w = 0;
+    for (let i = 0; i < arr.length; i++) {
+      const item = arr[i];
+      if (keepFn(item)) arr[w++] = item;
+    }
+    arr.length = w;
+  }
+
+  function mergeExcessXpGems(room) {
+    if (!room || !Array.isArray(room.pickups)) return;
+    let gemCount = 0;
+    for (let i = 0; i < room.pickups.length; i++) {
+      if (room.pickups[i].kind === 'xp_gem') gemCount++;
+    }
+    if (gemCount <= 85) return;
+    let first = -1;
+    let merged = 0;
+    const targetMerges = gemCount - 68;
+    const next = [];
+    for (let i = 0; i < room.pickups.length; i++) {
+      const pk = room.pickups[i];
+      if (pk.kind === 'xp_gem' && !pk.magnetized && merged < targetMerges && (pk.tier || 1) < 3) {
+        if (first === -1) {
+          first = next.length;
+          next.push(pk);
+        } else {
+          const base = next[first];
+          base.value = (base.value || 3) + (pk.value || 3);
+          base.tier = base.value >= 16 ? 3 : (base.value >= 6 ? 2 : 1);
+          first = -1;
+          merged++;
+        }
+      } else {
+        next.push(pk);
+      }
+    }
+    room.pickups = next;
+  }
+
   function addFloat(state, x, y, text, color, size) {
+    if (!state.floatingTexts) state.floatingTexts = [];
+    if (state.floatingTexts.length >= MAX_FLOATING_TEXTS) state.floatingTexts.shift();
     state.floatingTexts.push({
       x, y, text, color: color || '#fff', size: size || 14, life: 0.78, maxLife: 0.78, vy: -42
     });
   }
 
   function spawnBurst(state, x, y, color, count, speed) {
-    const n = count || 8;
+    if (!state.particles) state.particles = [];
+    const avail = MAX_PARTICLES - state.particles.length;
+    if (avail <= 0) return;
+    const n = Math.min(avail, count || 8);
     const sp = speed || 140;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -4066,10 +4117,16 @@
       });
     }
 
-    // VFX decay
-    state.particles = state.particles.filter((pt) => { pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt; pt.vx *= 0.92; pt.vy *= 0.92; pt.life -= rawDt; return pt.life > 0; });
+    // VFX decay (in-place compaction cuts GC churn during dense Endless Swarm waves)
+    compactInPlace(state.particles, (pt) => {
+      pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt;
+      pt.vx *= 0.92; pt.vy *= 0.92;
+      pt.life -= rawDt;
+      return pt.life > 0;
+    });
     if (state.shells) {
-      state.shells = state.shells.filter((sh) => {
+      if (state.shells.length > MAX_SHELLS) state.shells.splice(0, state.shells.length - MAX_SHELLS);
+      compactInPlace(state.shells, (sh) => {
         sh.life -= rawDt;
         sh.x += sh.vx * rawDt;
         sh.y += sh.vy * rawDt;
@@ -4086,17 +4143,23 @@
         return sh.life > 0;
       });
     }
+    if (room.decals && room.decals.length > MAX_DECALS) {
+      room.decals.splice(0, room.decals.length - MAX_DECALS);
+    }
+    if (state.isEndless && room.pickups && room.pickups.length > 90) {
+      mergeExcessXpGems(room);
+    }
     if (state.hitMarker) {
       state.hitMarker.timer -= rawDt;
       if (state.hitMarker.timer <= 0) state.hitMarker = null;
     }
-    state.beams = state.beams.filter((b) => { b.life -= rawDt; return b.life > 0; });
-    state.slashes = state.slashes.filter((s) => { s.life -= rawDt; return s.life > 0; });
-    state.rings = state.rings.filter((r) => { r.life -= rawDt; r.r += (r.maxR - r.r) * Math.min(1, rawDt * 12); return r.life > 0; });
+    compactInPlace(state.beams, (b) => { b.life -= rawDt; return b.life > 0; });
+    compactInPlace(state.slashes, (s) => { s.life -= rawDt; return s.life > 0; });
+    compactInPlace(state.rings, (r) => { r.life -= rawDt; r.r += (r.maxR - r.r) * Math.min(1, rawDt * 12); return r.life > 0; });
     if (state.fx) {
-      state.fx = state.fx.filter((fx) => { fx.life -= rawDt; return fx.life > 0; });
+      compactInPlace(state.fx, (fx) => { fx.life -= rawDt; return fx.life > 0; });
     }
-    state.floatingTexts = state.floatingTexts.filter((f) => { f.y += f.vy * rawDt; f.life -= rawDt; return f.life > 0; });
+    compactInPlace(state.floatingTexts, (f) => { f.y += f.vy * rawDt; f.life -= rawDt; return f.life > 0; });
 
     // Survivor.io Endless Swarm Wave Engine (bypasses room-node portals completely)
     if (state.isEndless && room.type === 'endless_arena') {
@@ -4456,7 +4519,10 @@
     updateCombat,
     addFloat,
     spawnBurst,
-    addShake
+    addShake,
+    mergeExcessXpGems,
+    MAX_PARTICLES,
+    MAX_FLOATING_TEXTS
   };
 
   XLY.Combat = Combat;

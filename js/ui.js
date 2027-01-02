@@ -17,6 +17,10 @@
   let lastHubShards = null;
   let lastActiveWeaponIdx = null;
   let lastSkillReady = {};
+  let lastPromptKey = '';
+  let lastStageKey = '';
+  let lastEndlessKey = '';
+  let lastMuteState = null;
   let activeChapterAct = 1;
   let selectedChapterId = 'vault';
   let sanctuaryCat = 'all';
@@ -535,9 +539,13 @@
     const biome = floor.biomeId === 'hub' ? { chapterLabel: '营地', name: '末世避难所' } : (XLY.BIOMES[floor.biomeId] || XLY.BIOMES.vault);
     const typeName = { hub: '主广场', hub_fishing: '暗河钓港', hub_kitchen: '末世灶坊', hub_citadel: '聚落广场', start: '起点', combat: '战斗区', elite: '精英区', gauntlet: '竞技试炼', horde: '狂潮血战', shop: '黑市商铺', altar: '血之祭坛', campfire: '营地篝火', treasure: '遗物宝库', mystery: '未知裂隙', secret: '隐藏密室', boss: '领主殿堂' }[room.type] || room.type;
     const tagLabel = { bounty: ' · 赏金', volatile: ' · 爆破', sanctified: ' · 圣光', swarm: ' · 虫潮' }[room.roomTag] || '';
-    $('hud-stage-label').textContent = state.isEndless
+    const stageText = state.isEndless
       ? `♾ 无尽狂潮 · 第 ${(state.endless && state.endless.wave) || state.endlessFloor || 1} 波 · ${biome.name}`
       : `${biome.chapterLabel} · ${biome.name} · ${typeName}${tagLabel}`;
+    if (stageText !== lastStageKey) {
+      lastStageKey = stageText;
+      $('hud-stage-label').textContent = stageText;
+    }
 
     const endlessHud = $('endless-hud');
     if (endlessHud) {
@@ -547,16 +555,21 @@
         const secs = Math.floor(ew.totalTime || 0);
         const mm = String(Math.floor(secs / 60)).padStart(2, '0');
         const ss = String(secs % 60).padStart(2, '0');
-        const wl = $('endless-wave-label');
-        const ws = $('endless-wave-sub');
-        const wp = $('endless-stats-pill');
-        const xl = $('endless-xp-lvl');
-        const xf = $('endless-xp-fill');
-        if (wl) wl.textContent = `♾ 第 ${ew.wave} 波`;
-        if (ws) ws.textContent = ew.intermissionTimer > 0 ? `下一波 ${ew.intermissionTimer.toFixed(1)}s` : (ew.bossActive ? '⚠ 领主激战中' : `剩余敌潮 ${left}`);
-        if (wp) wp.textContent = `💀 ${state.kills || 0} · ⏱ ${mm}:${ss}`;
-        if (xl) xl.textContent = `Lv.${ew.level || 1}`;
-        if (xf) xf.style.width = `${Math.min(100, Math.round(((ew.xp || 0) / Math.max(1, ew.xpToNext || 22)) * 100))}%`;
+        const xpPct = Math.min(100, Math.round(((ew.xp || 0) / Math.max(1, ew.xpToNext || 22)) * 100));
+        const eKey = `${ew.wave}|${ew.intermissionTimer > 0 ? ew.intermissionTimer.toFixed(1) : ''}|${ew.bossActive}|${left}|${state.kills}|${mm}:${ss}|${ew.level}|${xpPct}`;
+        if (eKey !== lastEndlessKey) {
+          lastEndlessKey = eKey;
+          const wl = $('endless-wave-label');
+          const ws = $('endless-wave-sub');
+          const wp = $('endless-stats-pill');
+          const xl = $('endless-xp-lvl');
+          const xf = $('endless-xp-fill');
+          if (wl) wl.textContent = `♾ 第 ${ew.wave} 波`;
+          if (ws) ws.textContent = ew.intermissionTimer > 0 ? `下一波 ${ew.intermissionTimer.toFixed(1)}s` : (ew.bossActive ? '⚠ 领主激战中' : `剩余敌潮 ${left}`);
+          if (wp) wp.textContent = `💀 ${state.kills || 0} · ⏱ ${mm}:${ss}`;
+          if (xl) xl.textContent = `Lv.${ew.level || 1}`;
+          if (xf) xf.style.width = `${xpPct}%`;
+        }
         endlessHud.classList.remove('hidden');
       } else {
         endlessHud.classList.add('hidden');
@@ -756,6 +769,9 @@
     const prompt = $('interact-prompt');
     const actHint = state.isTouchMode ? '点击' : fmtKey(kb.interact);
     const renderPrompt = (keyText, titleText, badgeText, descText) => {
+      const pKey = `${keyText}|${titleText}|${badgeText || ''}|${descText || ''}`;
+      if (pKey === lastPromptKey) return;
+      lastPromptKey = pKey;
       const badge = badgeText ? `<span class="ip-badge">${badgeText}</span>` : '';
       const desc = descText ? `<div class="ip-desc">${descText}</div>` : '';
       prompt.innerHTML = `<div class="ip-head"><span class="ip-key">${keyText}</span><span>${titleText}</span>${badge}</div>${desc}`;
@@ -821,12 +837,17 @@
         }
         prompt.classList.remove('hidden');
       } else {
+        lastPromptKey = '';
         prompt.classList.add('hidden');
       }
     }
 
     // Mute button icon & virtual touch button states
-    $('btn-mute').textContent = XLY.Audio.isMuted() ? '🔇' : '🔊';
+    const isMuted = Boolean(XLY.Audio.isMuted());
+    if (isMuted !== lastMuteState) {
+      lastMuteState = isMuted;
+      $('btn-mute').textContent = isMuted ? '🔇' : '🔊';
+    }
     if (XLY.Touch) XLY.Touch.syncButtons(state);
   }
 

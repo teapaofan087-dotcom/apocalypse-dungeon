@@ -13,6 +13,316 @@
     phase: Math.random() * Math.PI * 2
   }));
 
+  // ==================== Lighting & Glow Caches ====================
+  const LIGHT_SCALE = 0.25;
+  const LIGHT_W = Math.round(C.CANVAS_W * LIGHT_SCALE); // 272
+  const LIGHT_H = Math.round(C.CANVAS_H * LIGHT_SCALE); // 176
+  const MAX_GLOW_CACHE = 48;
+  const glowCache = new Map();
+  let lightCanvas = null;
+  let lightCtx = null;
+
+  function clearCaches() {
+    glowCache.clear();
+    lightCanvas = null;
+    lightCtx = null;
+  }
+
+  function getPerfStats() {
+    return {
+      glowCacheSize: glowCache.size,
+      lightMapReady: Boolean(lightCanvas && lightCtx),
+      lightMapSize: [LIGHT_W, LIGHT_H]
+    };
+  }
+
+  function getGlowSprite(color) {
+    if (typeof document === 'undefined') return null;
+    const key = String(color || '#fde047');
+    const cached = glowCache.get(key);
+    if (cached) return cached;
+    if (glowCache.size >= MAX_GLOW_CACHE) {
+      const oldest = glowCache.keys().next().value;
+      glowCache.delete(oldest);
+    }
+    const cv = document.createElement('canvas');
+    if (!cv || typeof cv.getContext !== 'function') return null;
+    cv.width = 64;
+    cv.height = 64;
+    const gctx = cv.getContext('2d');
+    if (gctx) {
+      const g = gctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.28, key);
+      g.addColorStop(0.68, `${key}44`);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      gctx.fillStyle = g;
+      gctx.fillRect(0, 0, 64, 64);
+    }
+    glowCache.set(key, cv);
+    return cv;
+  }
+
+  function drawGlow(ctx, x, y, radius, color, alpha) {
+    if (!ctx || radius <= 1) return;
+    const a = alpha === undefined ? 1 : Math.max(0, Math.min(1, alpha));
+    if (a <= 0.01) return;
+    const sp = getGlowSprite(color);
+    ctx.save();
+    ctx.globalAlpha = a;
+    if (sp && ctx.drawImage) {
+      ctx.drawImage(sp, x - radius, y - radius, radius * 2, radius * 2);
+    } else if (ctx.createRadialGradient) {
+      const g = ctx.createRadialGradient(x, y, 1, x, y, radius);
+      g.addColorStop(0, color || '#fde047');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function ensureLightMap() {
+    if (typeof document === 'undefined') return null;
+    if (!lightCanvas) {
+      const cv = document.createElement('canvas');
+      if (!cv || typeof cv.getContext !== 'function') return null;
+      cv.width = LIGHT_W;
+      cv.height = LIGHT_H;
+      lightCanvas = cv;
+      lightCtx = lightCanvas.getContext('2d');
+    }
+    return lightCtx ? { canvas: lightCanvas, ctx: lightCtx } : null;
+  }
+
+  function getAmbientLightColor(room, biomeId, mutator) {
+    if (mutator === 'darkness') return '#1c2030';
+    if (mutator === 'blood_moon') return '#5c2d3d';
+    if (room.type === 'hub') return '#8b7968';
+    if (room.type === 'hub_kitchen') return '#947864';
+    if (room.type === 'hub_fishing') return '#4b6e87';
+    if (room.type === 'hub_citadel') return '#7f7880';
+    if (room.type === 'boss') return '#543c4c';
+    if (room.type === 'endless_arena') return '#5d5370';
+    if (biomeId === 'cryo') return '#5c758a';
+    if (biomeId === 'cyber') return '#4d5d7a';
+    if (biomeId === 'fungal') return '#476866';
+    if (biomeId === 'foundry' || biomeId === 'core') return '#6e4d42';
+    if (biomeId === 'sanctum' || biomeId === 'astral' || biomeId === 'singularity') return '#554c73';
+    return '#605868';
+  }
+
+  function collectRoomLights(state, room, biome, time) {
+    const lights = [];
+    const p = state.player;
+    const ts = C.TILE_SIZE;
+    const torchCol = (biome && biome.palette && biome.palette.torchColor) || '#fbbf24';
+
+    // 1) Hero lantern aura + gunshot muzzle flash light boost
+    if (p) {
+      const pt = p.powerTier || 0;
+      const mf = p.muzzleFlash > 0 ? p.muzzleFlash * 10 : 0;
+      const heroR = 168 + pt * 18 + (p.overdriveTimer > 0 ? 55 : 0) + mf * 48;
+      lights.push({ x: p.x, y: p.y - 6, r: heroR, color: mf > 0.1 ? (p.muzzleColor || '#fde047') : (p.overdriveTimer > 0 ? '#fbbf24' : '#e0f2fe'), a: 0.72 + (mf > 0.1 ? 0.25 : 0) });
+    }
+
+    // 2) 8 flickering perimeter wall torches
+    const torches = [
+      [ts * 4 + 32, 34], [ts * 12 + 32, 34],
+      [ts * 4 + 32, C.CANVAS_H - 34], [ts * 12 + 32, C.CANVAS_H - 34],
+      [34, ts * 2 + 32], [34, ts * 8 + 32],
+      [C.CANVAS_W - 34, ts * 2 + 32], [C.CANVAS_W - 34, ts * 8 + 32]
+    ];
+    for (let i = 0; i < torches.length; i++) {
+      const flick = 0.9 + 0.1 * Math.sin(time * 8.5 + i * 2.1) + 0.04 * Math.sin(time * 19 + i);
+      lights.push({ x: torches[i][0], y: torches[i][1], r: 165 * flick, color: torchCol, a: 0.52 });
+    }
+
+    // 3) Zone-specific landmark lights
+    if (room.type === 'hub') {
+      const fl = 0.92 + 0.08 * Math.sin(time * 10.5);
+      lights.push({ x: C.CENTER_X, y: C.CENTER_Y + 18, r: 245 * fl, color: '#fb923c', a: 0.85 });
+    } else if (room.type === 'hub_kitchen') {
+      const fl = 0.9 + 0.1 * Math.sin(time * 12);
+      lights.push({ x: 544, y: 348, r: 270 * fl, color: '#fb923c', a: 0.9 });
+      lights.push({ x: 842, y: 348, r: 160, color: '#fde68a', a: 0.55 });
+    } else if (room.type === 'hub_fishing') {
+      lights.push({ x: 294, y: 540, r: 195, color: '#c084fc', a: 0.72 });
+      [160, 352, 544].forEach((py, i) => {
+        lights.push({ x: 424, y: py, r: 145, color: i === 2 ? '#c084fc' : '#fde047', a: 0.62 });
+      });
+      if (state.fishing && state.fishing.bobX !== undefined) {
+        lights.push({ x: state.fishing.bobX, y: state.fishing.bobY, r: 115, color: '#67e8f9', a: 0.75 });
+      }
+    } else if (room.type === 'hub_citadel') {
+      lights.push({ x: 544, y: 108, r: 195, color: '#c084fc', a: 0.72 });
+    }
+
+    // 4) Pedestals, Portals, Boss & Combat lights (capped for 60fps)
+    for (const ped of (room.pedestals || [])) {
+      if (ped.taken) continue;
+      if (ped.npcType === 'gate' || ped.npcType === 'continue_gate' || ped.npcType === 'ritual_altar' || ped.kind === 'relic' || ped.kind === 'weapon' || ped.built) {
+        lights.push({ x: ped.x, y: ped.y - 6, r: ped.npcType === 'gate' ? 165 : 108, color: ped.color || '#fbbf24', a: 0.45 });
+      }
+    }
+    if (room.portal && room.portal.active) {
+      lights.push({ x: room.portal.x, y: room.portal.y, r: 190, color: room.portal.isBossVictory ? '#fbbf24' : '#38bdf8', a: 0.75 });
+    }
+    for (const e of (room.enemies || [])) {
+      if (e.isBoss && e.hp > 0) {
+        lights.push({ x: e.x, y: e.y, r: e.phase === 2 ? 235 : 170, color: e.phase === 2 ? '#ef4444' : (e.accent || '#c084fc'), a: e.phase === 2 ? 0.68 : 0.48 });
+      }
+    }
+    let dynCount = 0;
+    for (const r of (state.rings || [])) {
+      if (dynCount >= 10) break;
+      lights.push({ x: r.x, y: r.y, r: Math.max(60, r.maxR * 1.1), color: r.color || '#fde047', a: Math.min(0.65, r.life * 2.2) });
+      dynCount++;
+    }
+    for (const bm of (state.beams || [])) {
+      if (dynCount >= 14) break;
+      lights.push({ x: (bm.x1 + bm.x2) * 0.5, y: (bm.y1 + bm.y2) * 0.5, r: 150, color: bm.color || '#38bdf8', a: 0.55 });
+      dynCount++;
+    }
+    for (const pk of (room.pickups || [])) {
+      if (dynCount >= 22) break;
+      if (pk.kind === 'xp_gem' || pk.kind === 'magnet' || pk.kind === 'nuke') {
+        lights.push({ x: pk.x, y: pk.y, r: pk.kind === 'xp_gem' ? 56 : 92, color: pk.kind === 'magnet' ? '#38bdf8' : (pk.kind === 'nuke' ? '#fde047' : (pk.tier >= 3 ? '#fde047' : '#34d399')), a: 0.42 });
+        dynCount++;
+      }
+    }
+    return lights;
+  }
+
+  function renderShadowsAndAO(ctx, state, room, time) {
+    const ts = C.TILE_SIZE;
+    // Soft Wall-Edge Ambient Occlusion grounding all 4 inner walls
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+    ctx.fillRect(ts, ts, C.CANVAS_W - ts * 2, 14);
+    ctx.fillRect(ts, C.CANVAS_H - ts - 10, C.CANVAS_W - ts * 2, 10);
+    ctx.fillRect(ts, ts, 12, C.CANVAS_H - ts * 2);
+    ctx.fillRect(C.CANVAS_W - ts - 12, ts, 12, C.CANVAS_H - ts * 2);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.11)';
+    ctx.fillRect(ts, ts + 14, C.CANVAS_W - ts * 2, 18);
+    ctx.fillRect(ts, C.CANVAS_H - ts - 22, C.CANVAS_W - ts * 2, 12);
+
+    // Dynamic directional cast shadows away from the dominant room light source
+    const lx = room.type === 'hub' ? C.CENTER_X : (room.type === 'hub_kitchen' ? 544 : (room.type === 'hub_fishing' ? 320 : C.CENTER_X));
+    const ly = room.type === 'hub' ? C.CENTER_Y + 18 : (room.type === 'hub_kitchen' ? 348 : (room.type === 'hub_fishing' ? 352 : 120));
+    const drawCast = (ex, ey, rad) => {
+      const dx = ex - lx;
+      const dy = ey - ly;
+      const len = Math.hypot(dx, dy) || 1;
+      const lean = Math.min(14, len * 0.032);
+      const sx = ex + (dx / len) * lean;
+      const sy = ey + rad * 0.52 + (dy / len) * lean * 0.35;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rad * 1.15, rad * 0.44, 0, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    if (state.player) drawCast(state.player.x, state.player.y, 16);
+    for (const e of (room.enemies || [])) {
+      if (e.hp > 0 && !e.flying) drawCast(e.x, e.y, e.radius || 18);
+    }
+    if (Array.isArray(room.citadelSurvivors)) {
+      for (const s of room.citadelSurvivors) drawCast(s.x, s.y, 10);
+    }
+    ctx.restore();
+  }
+
+  function renderDynamicLighting(ctx, state, room, biome, time, quality) {
+    if (quality === 'standard') return;
+    const lights = collectRoomLights(state, room, biome, time);
+    const lm = ensureLightMap();
+    if (!lm) {
+      // Headless fallback path so tests exercise lighting cleanly
+      ctx.save();
+      ctx.globalAlpha = 0.08;
+      for (let i = 0; i < Math.min(4, lights.length); i++) {
+        drawGlow(ctx, lights[i].x, lights[i].y, lights[i].r * 0.5, lights[i].color, 0.25);
+      }
+      ctx.restore();
+      return;
+    }
+
+    const lctx = lm.ctx;
+    const amb = getAmbientLightColor(room, state.floor && state.floor.biomeId, state.floor && state.floor.mutator);
+    lctx.globalCompositeOperation = 'source-over';
+    lctx.globalAlpha = 1;
+    lctx.fillStyle = amb;
+    lctx.fillRect(0, 0, LIGHT_W, LIGHT_H);
+
+    // Punch warm & colored dynamic point lights onto the quarter-res lightmap
+    lctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < lights.length; i++) {
+      const lt = lights[i];
+      drawGlow(lctx, lt.x * LIGHT_SCALE, lt.y * LIGHT_SCALE, lt.r * LIGHT_SCALE, lt.color, lt.a);
+    }
+
+    // Multiply soft lightmap across the entire rendered frame
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = (state.floor && state.floor.mutator === 'darkness') ? 0.96 : (quality === 'ultra' ? 0.86 : 0.68);
+    if (ctx.drawImage) ctx.drawImage(lm.canvas, 0, 0, C.CANVAS_W, C.CANVAS_H);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+
+  function renderBloomAndShafts(ctx, state, room, biome, time, quality) {
+    if (quality === 'standard') return;
+    const p = state.player;
+    const isWarm = room.type === 'hub' || room.type === 'hub_kitchen' || room.type === 'hub_citadel';
+    const shaftCol = room.type === 'hub_fishing'
+      ? 'rgba(103, 232, 249, 0.055)'
+      : (isWarm ? 'rgba(253, 224, 71, 0.05)' : (room.type === 'boss' ? 'rgba(244, 63, 94, 0.055)' : 'rgba(192, 132, 252, 0.045)'));
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Volumetric drifting diagonal God-rays
+    if (quality === 'ultra') {
+      const rayCount = 3;
+      for (let i = 0; i < rayCount; i++) {
+        const bx = 160 + i * 320 + Math.sin(time * 0.35 + i * 1.9) * 32;
+        ctx.fillStyle = shaftCol;
+        ctx.beginPath();
+        ctx.moveTo(bx - 42, 0);
+        ctx.lineTo(bx + 68, 0);
+        ctx.lineTo(bx + 240, C.CANVAS_H);
+        ctx.lineTo(bx + 100, C.CANVAS_H);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Additive emissive specular bloom on peak energy emitters
+    if (room.type === 'hub') {
+      drawGlow(ctx, C.CENTER_X, C.CENTER_Y + 18, 92 + Math.sin(time * 9) * 6, '#fb923c', 0.28);
+    } else if (room.type === 'hub_kitchen') {
+      drawGlow(ctx, 544, 348, 108 + Math.sin(time * 11) * 8, '#fb923c', 0.32);
+    } else if (room.type === 'hub_fishing') {
+      drawGlow(ctx, 294, 540, 88, '#c084fc', 0.26);
+    }
+    if (p && p.muzzleFlash > 0) {
+      const mx = p.x + Math.cos(p.aimAngle) * 28;
+      const my = p.y - 4 + Math.sin(p.aimAngle) * 28;
+      drawGlow(ctx, mx, my, 64, p.muzzleColor || '#fde047', 0.42);
+    }
+    if (p && (p.powerTier || 0) >= 3) {
+      drawGlow(ctx, p.x, p.y, 72 + (p.powerTier - 2) * 14, (p.powerTierInfo && p.powerTierInfo.color) || '#fde047', 0.2);
+    }
+    if (room.portal && room.portal.active) {
+      drawGlow(ctx, room.portal.x, room.portal.y, 88, room.portal.isBossVictory ? '#fbbf24' : '#38bdf8', 0.3);
+    }
+    for (const r of (state.rings || []).slice(0, 6)) {
+      drawGlow(ctx, r.x, r.y, Math.min(120, r.r + 22), r.color || '#fde047', Math.min(0.28, r.life));
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+  }
+
   function computeRenderScale(displayW, logicalW, dpr, quality) {
     const q = (quality === 'ultra' || quality === 'high' || quality === 'standard') ? quality : 'ultra';
     const cssScale = displayW > 0 && logicalW > 0 ? displayW / logicalW : 1;
@@ -1507,6 +1817,11 @@
 
     renderRoom(ctx, room, floor.biomeId, state, time);
 
+    const renderQuality = (XLY.Save && XLY.Save.data && XLY.Save.data.settings && XLY.Save.data.settings.renderQuality) || 'ultra';
+    renderShadowsAndAO(ctx, state, room, time);
+    renderDynamicLighting(ctx, state, room, biome, time, renderQuality);
+    renderBloomAndShafts(ctx, state, room, biome, time, renderQuality);
+
     // Biome atmospheric ambient particles + Dynamic AAA Weather Overlay
     const weather = state.weather || (XLY.City && XLY.City.pickWeatherForBiome ? XLY.City.pickWeatherForBiome(floor.biomeId) : null);
     ctx.save();
@@ -1695,8 +2010,10 @@
       ctx.lineJoin = 'round';
       ctx.miterLimit = 2;
       if (f.color === '#fde047' && f.size >= 16) {
-        ctx.shadowColor = 'rgba(250, 204, 21, 0.72)';
-        ctx.shadowBlur = 8;
+        // Fast crisp outer halo replacing expensive per-frame shadowBlur
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.44)';
+        ctx.lineWidth = 7;
+        ctx.strokeText(f.text, 0, 0);
       }
       ctx.strokeStyle = 'rgba(0,0,0,0.92)';
       ctx.lineWidth = f.size >= 16 ? 4 : 3.5;
@@ -2225,6 +2542,8 @@
     drawTitleBackdrop,
     drawIntroSplash,
     renderGame,
-    renderMinimap
+    renderMinimap,
+    clearCaches,
+    getPerfStats
   };
 })(globalThis);

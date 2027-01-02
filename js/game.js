@@ -2862,22 +2862,37 @@
     if (XLY.Sprites && XLY.Sprites.setRenderScale) {
       XLY.Sprites.setRenderScale(scale);
     }
+    if (XLY.Sprites && XLY.Sprites.clearRoomCache) {
+      XLY.Sprites.clearRoomCache();
+    }
+    if (XLY.Renderer && XLY.Renderer.clearCaches) {
+      XLY.Renderer.clearCaches();
+    }
+  }
+
+  let resizeTimer = null;
+  function scheduleResizeSync() {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeTimer = null;
+      syncCanvasResolutions();
+    }, 100);
   }
 
   function init() {
     gameCanvas = document.getElementById('game-canvas');
-    gameCtx = gameCanvas.getContext('2d');
+    gameCtx = gameCanvas.getContext('2d', { alpha: false }) || gameCanvas.getContext('2d');
     miniCanvas = document.getElementById('minimap-canvas');
     miniCtx = miniCanvas.getContext('2d');
     titleCanvas = document.getElementById('title-canvas');
-    titleCtx = titleCanvas.getContext('2d');
+    titleCtx = titleCanvas.getContext('2d', { alpha: false }) || titleCanvas.getContext('2d');
     introCanvas = document.getElementById('intro-canvas');
-    introCtx = introCanvas ? introCanvas.getContext('2d') : null;
+    introCtx = introCanvas ? (introCanvas.getContext('2d', { alpha: false }) || introCanvas.getContext('2d')) : null;
 
     syncCanvasResolutions();
     if (typeof global.addEventListener === 'function') {
-      global.addEventListener('resize', syncCanvasResolutions);
-      global.addEventListener('orientationchange', syncCanvasResolutions);
+      global.addEventListener('resize', scheduleResizeSync);
+      global.addEventListener('orientationchange', scheduleResizeSync);
     }
     if (typeof document !== 'undefined') {
       document.addEventListener('fullscreenchange', syncCanvasResolutions);

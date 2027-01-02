@@ -2483,7 +2483,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102f"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102g"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2581,6 +2581,91 @@ check('Difficulty overhaul, Boss soft-cap, citizen conversations across traits &
   };
   XLY.Renderer.renderGame(mockCtx, stEnd, 2.0);
   XLY.Renderer.renderMinimap(mockCtx, aFloor, 'arena', null, stEnd);
+
+  XLY.Save.reset();
+});
+
+// 33. Dynamic 2D Lighting, AO, Directional Shadows, Volumetric Shafts, Bloom, Room Caching & Performance Optimizations
+check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem merging & cache-busting', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+  const p = XLY.Combat.createPlayer(save, 'normal');
+  p.muzzleFlash = 0.08;
+  p.muzzleColor = '#fde047';
+  p.powerTier = 4;
+  p.powerTierInfo = XLY.CONST.POWER_TIERS[4];
+
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    globalCompositeOperation: 'source-over',
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {}, measureText: (t) => ({ width: String(t || '').length * 10 }),
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+
+  // 1) Dynamic lighting renders cleanly across ultra/high/standard quality & mutators/biomes/hub zones
+  const hubFloor = XLY.Hub.createHubFloor(false);
+  const dFloor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const aFloor = XLY.Dungeon.createEndlessArenaFloor(3);
+  const scenes = [
+    { floor: { ...dFloor, mutator: null }, room: Object.values(dFloor.rooms)[0] },
+    { floor: { ...dFloor, mutator: 'darkness' }, room: Object.values(dFloor.rooms)[0] },
+    { floor: { ...dFloor, mutator: 'blood_moon' }, room: Object.values(dFloor.rooms)[0] },
+    { floor: aFloor, room: aFloor.rooms.arena },
+    { floor: hubFloor, room: hubFloor.rooms.hub },
+    { floor: hubFloor, room: hubFloor.rooms.hub_fishing },
+    { floor: hubFloor, room: hubFloor.rooms.hub_kitchen },
+    { floor: hubFloor, room: hubFloor.rooms.hub_citadel }
+  ];
+  for (const q of ['ultra', 'high', 'standard']) {
+    save.settings.renderQuality = q;
+    for (const sc of scenes) {
+      const st = {
+        mode: sc.floor.biomeId === 'hub' ? 'hub' : 'playing',
+        difficulty: 'normal', time: 1.5, shake: 0, camKickX: 0, camKickY: 0,
+        floor: sc.floor, currentRoom: sc.room, player: p,
+        floatingTexts: [{ x: 500, y: 300, text: '123,456!', color: '#fde047', size: 19, life: 0.5, maxLife: 0.8 }],
+        particles: [], rings: [{ x: 500, y: 300, r: 20, maxR: 60, color: '#fde047', life: 0.3 }],
+        beams: [{ x1: 200, y1: 200, x2: 600, y2: 300, color: '#38bdf8', width: 6, life: 0.2, maxLife: 0.25 }],
+        slashes: [], shells: [], fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+      };
+      XLY.Renderer.renderGame(mockCtx, st, 1.5);
+      assert.equal(mockCtx.globalCompositeOperation, 'source-over', 'Renderer must restore composite mode');
+    }
+  }
+  const pStats = XLY.Renderer.getPerfStats();
+  assert.ok(pStats && Array.isArray(pStats.lightMapSize) && pStats.lightMapSize[0] === 272 && pStats.lightMapSize[1] === 176);
+  XLY.Renderer.clearCaches();
+  XLY.Sprites.clearRoomCache();
+
+  // 2) Combat soft caps prevent unbounded particle/text growth
+  const capState = { particles: [], floatingTexts: [] };
+  for (let i = 0; i < 40; i++) XLY.Combat.spawnBurst(capState, 100, 100, '#fde047', 12, 120);
+  assert.ok(capState.particles.length <= XLY.Combat.MAX_PARTICLES, `Particles must cap <= ${XLY.Combat.MAX_PARTICLES} (got ${capState.particles.length})`);
+  for (let i = 0; i < 120; i++) XLY.Combat.addFloat(capState, 100, 100, 'hit', '#fff', 14);
+  assert.ok(capState.floatingTexts.length <= XLY.Combat.MAX_FLOATING_TEXTS, `Floating texts must cap <= ${XLY.Combat.MAX_FLOATING_TEXTS}`);
+
+  // 3) Endless XP gem auto-merge reduces gem count while conserving 100% total XP
+  const mRoom = { pickups: [] };
+  let expectedXp = 0;
+  for (let i = 0; i < 130; i++) {
+    const val = i % 5 === 0 ? 8 : 3;
+    expectedXp += val;
+    mRoom.pickups.push({ id: `g_${i}`, kind: 'xp_gem', tier: val >= 8 ? 2 : 1, value: val, x: 100 + i, y: 100 });
+  }
+  XLY.Combat.mergeExcessXpGems(mRoom);
+  const actualXp = mRoom.pickups.reduce((s, pk) => s + (pk.value || 0), 0);
+  assert.ok(mRoom.pickups.length < 100, `XP gem merge must coalesce excess gems (got ${mRoom.pickups.length})`);
+  assert.equal(actualXp, expectedXp, 'XP gem merge must conserve 100% of total XP value');
+
+  // 4) Zero hot-path shadowBlur in renderer.js & fresh cache-buster
+  const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
+  assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(html.includes('?v=20270102g"'), 'Missing ?v=20270102g cache-buster');
 
   XLY.Save.reset();
 });
