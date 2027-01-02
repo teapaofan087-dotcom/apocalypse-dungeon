@@ -601,7 +601,7 @@
     addShake(state, 7 + info.tier * 2);
     state.rings.push({ x: p.x, y: p.y, r: 12, maxR: 130 + info.tier * 26, color: info.color, life: 0.36 });
     spawnBurst(state, p.x, p.y, info.color, 22 + info.tier * 6, 220);
-    addFloat(state, p.x, p.y - 54, ` 战力跃迁：${info.name}!`, info.color, 21);
+    addFloat(state, p.x, p.y - 54, `⚡ 战力跃迁：${info.name}!`, info.color, 21);
     if (state.onBanner) {
       state.onBanner(`POWER TIER ${info.tier}`, `战力跃迁 · ${info.name}`, `攻击×${info.dmgMult.toFixed(2)} · 射速×${info.fireRateMult.toFixed(2)}${info.extraProj > 0 ? ` · 额外弹道+${info.extraProj}` : ''}`, info.tier >= 3 ? 'legendary' : 'epic');
     }
@@ -2748,7 +2748,7 @@
 
     if (prop.type === 'locked_chest') {
       if ((p.keys || 0) < 1) {
-        addFloat(state, prop.x, prop.y - 28, '需要 1 把钥匙 ', '#fbbf24', 14);
+        addFloat(state, prop.x, prop.y - 28, '需要 1 把钥匙 ⚷', '#fbbf24', 14);
         return true;
       }
       p.keys -= 1;

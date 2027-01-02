@@ -5,16 +5,16 @@
   const C = XLY.CONST;
 
   const NODE_META = {
-    combat: { label: '战斗地窟', icon: '兵', desc: '清理多间相连地牢并获取战利品与遗物。' },
-    elite: { label: '精英地牢', icon: '王', desc: '高危精英敌人把守，击败必掉史诗/传说遗物。' },
-    gauntlet: { label: '竞技试炼', icon: '试', desc: '连续两波高强度围剿，坚守存活必得遗物与神兵双选！' },
-    horde: { label: '狂潮血战', icon: '火', desc: '三波密集敌潮连战！全灭必掉遗物二选一 + 额外遗物与大量金币碎片！' },
-    shop: { label: '黑市商铺', icon: '印', desc: '废土黑商「老铁」在此贩卖武器、遗物与补给。' },
-    altar: { label: '血之祭坛', icon: '血', desc: '献祭红心上限换取极品/灾厄遗物。' },
-    campfire: { label: '营地篝火', icon: '火', desc: '安全歇息：回复大量生命或永久强化攻击力。' },
-    treasure: { label: '遗物宝库', icon: '镜', desc: '黄金密室，可免费挑选强力遗物与武器。' },
-    mystery: { label: '未知裂隙', icon: '印', desc: '充满未知的异变空间：扭蛋机、铁匠、盲盒、古老石碑、诅咒秘库或游商铁匠！' },
-    boss: { label: '章节领主', icon: '王', desc: '穿越前哨直面本章多阶段领主，赢取灵魂碎片并推进主线！' }
+    combat: { label: '战斗地窟', icon: '⚔', desc: '清理多间相连地牢并获取战利品与遗物。' },
+    elite: { label: '精英地牢', icon: '☠', desc: '高危精英敌人把守，击败必掉史诗/传说遗物。' },
+    gauntlet: { label: '竞技试炼', icon: '🏟', desc: '连续两波高强度围剿，坚守存活必得遗物与神兵双选！' },
+    horde: { label: '狂潮血战', icon: '🔥', desc: '三波密集敌潮连战！全灭必掉遗物二选一 + 额外遗物与大量金币碎片！' },
+    shop: { label: '黑市商铺', icon: '🛒', desc: '废土黑商「老铁」在此贩卖武器、遗物与补给。' },
+    altar: { label: '血之祭坛', icon: '🩸', desc: '献祭红心上限换取极品/灾厄遗物。' },
+    campfire: { label: '营地篝火', icon: '🔥', desc: '安全歇息：回复大量生命或永久强化攻击力。' },
+    treasure: { label: '遗物宝库', icon: '💎', desc: '黄金密室，可免费挑选强力遗物与武器。' },
+    mystery: { label: '未知裂隙', icon: '❓', desc: '充满未知的异变空间：扭蛋机、铁匠、盲盒、古老石碑、诅咒秘库或游商铁匠！' },
+    boss: { label: '章节领主', icon: '👑', desc: '穿越前哨直面本章多阶段领主，赢取灵魂碎片并推进主线！' }
   };
 
   function rollMutator(depth) {
@@ -637,7 +637,7 @@
         pushInteractive('locked_chest', chestSpot[0], chestSpot[1], {
           keyCost: 1,
           label: '上锁补给箱',
-          icon: '钥',
+          icon: '🗝',
           color: '#fbbf24',
           desc: '消耗 1 把钥匙开启，掉落补给并有高概率开出遗物或武器！'
         });

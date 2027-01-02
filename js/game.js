@@ -120,7 +120,7 @@
         if (quality === 'perfect') XLY.Audio.playPowerAscend(3);
         else XLY.Audio.playRelic();
       }
-      const qTag = quality === 'perfect' ? ' 完美提竿！' : ' 成功上钩！';
+      const qTag = quality === 'perfect' ? '🌟 完美提竿！' : '✨ 成功上钩！';
       if (m) {
         m.style.color = quality === 'perfect' ? '#fde047' : '#6ee7b7';
         m.textContent = `${qTag} 钓起【${r.fish.icon} ${r.fish.name}】，鲜鱼食材 +${r.ingredientsGain}！`;
@@ -247,7 +247,7 @@
       state.runCityLoot.crystal += rw.crystal || 0;
       if (XLY.Audio && XLY.Audio.playPowerAscend) XLY.Audio.playPowerAscend(2);
       if (XLY.UI && XLY.UI.showPickupBanner) {
-        XLY.UI.showPickupBanner('BOUNTY CLEAR', ` 悬赏完成：${bt.title}`, `获赠 碎片${rw.shards}、木${rw.wood}、铁${rw.alloy}、核${rw.crystal}！`, 'legendary');
+        XLY.UI.showPickupBanner('BOUNTY CLEAR', `🎯 悬赏完成：${bt.title}`, `获赠 ✦${rw.shards} 碎片 + 🪵${rw.wood} 🔩${rw.alloy} ⚡${rw.crystal}！`, 'legendary');
       }
     }
   }
@@ -273,7 +273,7 @@
         XLY.UI.showScreen(null);
         XLY.UI.showPickupBanner('ABYSSAL BOON', `${boon.icon} ${boon.name}`, boon.desc, boon.rarity || 'epic');
         if ((state.player.powerTier || 0) > prevTier && XLY.Combat.addFloat) {
-          XLY.Combat.addFloat(state, state.player.x, state.player.y - 54, ` 战力跃迁：${state.player.powerTierInfo.name}!`, state.player.powerTierInfo.color, 21);
+          XLY.Combat.addFloat(state, state.player.x, state.player.y - 54, `⚡ 战力跃迁：${state.player.powerTierInfo.name}!`, state.player.powerTierInfo.color, 21);
         }
         XLY.Save.saveActiveRun(state);
       }
@@ -301,14 +301,14 @@
     state.runCityLoot.alloy += gain.alloy;
     state.runCityLoot.crystal += gain.crystal;
     if (state.player && XLY.Combat.addFloat) {
-      XLY.Combat.addFloat(state, C.CENTER_X, C.CENTER_Y - 34, `木+${gain.wood} 铁+${gain.alloy}${gain.crystal ? ` 核+${gain.crystal}` : ''}`, '#fde68a', 13);
+      XLY.Combat.addFloat(state, C.CENTER_X, C.CENTER_Y - 34, `+🪵${gain.wood} +🔩${gain.alloy}${gain.crystal ? ` +⚡${gain.crystal}` : ''}`, '#fde68a', 13);
     }
 
     // Chance to rescue a stranded wasteland survivor in Elite / Boss rooms!
     if ((room.type === 'boss' || ((room.type === 'elite' || room.type === 'gauntlet') && Math.random() < 0.45)) && city.survivors.length < XLY.City.getMaxSurvivors(save)) {
       const rRes = XLY.City.recruitSurvivor(save, true);
       if (rRes.ok && XLY.UI && XLY.UI.showPickupBanner) {
-        XLY.UI.showPickupBanner('SURVIVOR RESCUED', ` 救出幸存者：${rRes.survivor.name}`, '已安全护送回你的末世之城，可指派采集、祈祷或远征！', 'legendary');
+        XLY.UI.showPickupBanner('SURVIVOR RESCUED', `🎉 救出幸存者：${rRes.survivor.name}`, '已安全护送回你的末世之城，可指派采集、祈祷或远征！', 'legendary');
       }
     }
 
@@ -578,7 +578,7 @@
     tut.ascendShots = 0;
     renderTutorialHud();
     if (XLY.UI && XLY.UI.showPickupBanner) {
-      XLY.UI.showPickupBanner('TUTORIAL', '新手战备特训启动', '5 步掌握走位、闪避、切枪与「前期弱  后期神格」成长蜕变！', 'rare');
+      XLY.UI.showPickupBanner('TUTORIAL', '新手战备特训启动', '5 步掌握走位、闪避、切枪与「前期弱 → 后期神格」成长蜕变！', 'rare');
     }
   }
 
@@ -596,7 +596,7 @@
     });
     XLY.Combat.recomputeStats(p, XLY.Save.data);
     if (XLY.Combat.addFloat) {
-      XLY.Combat.addFloat(state, p.x, p.y - 60, ' 后期战力体验已激活！试射木桩！', '#fde047', 18);
+      XLY.Combat.addFloat(state, p.x, p.y - 60, '⚡ 后期战力体验已激活！试射木桩！', '#fde047', 18);
     }
     renderTutorialHud();
   }
@@ -613,7 +613,7 @@
       XLY.Save.data.shards = (XLY.Save.data.shards || 0) + 60;
       if (XLY.Audio && XLY.Audio.playVictoryFanfare) XLY.Audio.playVictoryFanfare();
       if (XLY.UI && XLY.UI.showPickupBanner) {
-        XLY.UI.showPickupBanner('REWARD', '新手特训完成！获赠 60 灵魂碎片', '可找强化导师升级属性，或点「世界地图」开启第一章征途！', 'legendary');
+        XLY.UI.showPickupBanner('REWARD', '新手特训完成！获赠 ✦ 60 灵魂碎片', '可找强化导师升级属性，或点「世界地图」开启第一章征途！', 'legendary');
       }
     } else if (completed) {
       if (XLY.Audio && XLY.Audio.playTutorialStep) XLY.Audio.playTutorialStep();
@@ -665,22 +665,22 @@
       desc = isTouch ? '木桩正发射慢速演习弹！点击「闪避」躲避（贴近弹幕闪避触发必暴慢动作）' : '木桩正发射慢速演习弹！按 [Space] 翻滚闪避（擦弹触发极限慢动作 + 必暴反击）';
       pct = tut.didDodge ? 100 : 0;
     } else if (tut.step === 3) {
-      const c1 = tut.didSwap ? '已完' : '未完';
-      const c2 = tut.didSlash ? '已完' : '未完';
+      const c1 = tut.didSwap ? '✓' : '○';
+      const c2 = tut.didSlash ? '✓' : '○';
       title = '步骤 4：速切武器与近战斩击';
       desc = isTouch ? `切枪[${c1}] 点击「切枪」 · 斩击[${c2}] 点击「龙炎斩」劈碎敌弹` : `切枪[${c1}] 按 [1/2] 或滚轮速切 · 斩击[${c2}] 按 [右键] 施放近战斩击`;
       pct = (tut.didSwap ? 50 : 0) + (tut.didSlash ? 50 : 0);
     } else {
-      title = '步骤 5：体验「前期弱  后期神格」跃迁';
+      title = '步骤 5：体验「前期弱 → 后期神格」跃迁';
       if (!tut.ascended) {
         desc = '前期靠走位与补给求生，后期叠满遗物与觉醒阶位将化身弹幕神格！点击右侧按钮立刻体验后期火力：';
         pct = 20;
-        actLabel = ' 激活后期觉醒体验';
+        actLabel = '⚡ 激活后期觉醒体验';
       } else {
         const shots = Math.min(3, Math.max(0, ((p && p.shotCount) || 0) - tut.ascendShots));
         desc = '战力已跃迁！快朝右侧木桩开火 3 次感受多弹道贯穿与光环，或直接领取奖励结束特训！';
         pct = Math.min(100, 35 + Math.round((shots / 3) * 65));
-        actLabel = ' 完成特训并领奖';
+        actLabel = '🎉 完成特训并领奖';
       }
     }
 
@@ -1015,7 +1015,7 @@
     XLY.UI.showScreen(null);
     enterRoom(state.floor.currentKey, null, false);
     const b = XLY.BIOMES[state.biomeId] || XLY.BIOMES.vault;
-    XLY.UI.showPickupBanner('ENDLESS ABYSS', ` 无尽第 1 层 · ${b.name}`, '无限进阶深渊！每 3 层遭遇强化领主，战利品与遗物全程保留！', 'epic');
+    XLY.UI.showPickupBanner('ENDLESS ABYSS', `♾ 无尽第 1 层 · ${b.name}`, '无限进阶深渊！每 3 层遭遇强化领主，战利品与遗物全程保留！', 'epic');
   }
 
   function advanceEndlessFloor() {
@@ -1053,7 +1053,7 @@
     const hpPct = Math.round((1 + (nextFloor - 1) * 0.24) * 100);
     XLY.UI.showPickupBanner(
       `ENDLESS FLOOR ${nextFloor}`,
-      ` 无尽第 ${nextFloor} 层 · ${b.name}`,
+      `♾ 无尽第 ${nextFloor} 层 · ${b.name}`,
       `${bossTag} · 敌血 ${hpPct}% ｜ 通关奖赏 +${shardBonus}碎片 +${coinBonus}金币 +1心`,
       nextFloor % 3 === 0 ? 'legendary' : 'epic'
     );
@@ -1539,6 +1539,23 @@
         enterHub();
       }
     });
+    // Unified top-right × close buttons & dark scrim backdrop click dismissal
+    document.querySelectorAll('.modal-close-x').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetId = btn.dataset.closeTarget;
+        const target = targetId ? $(targetId) : null;
+        if (target && !target.classList.contains('hidden')) target.click();
+      });
+    });
+    document.querySelectorAll('.screen').forEach((scr) => {
+      if (scr.id === 'screen-boon') return;
+      scr.addEventListener('click', (e) => {
+        if (e.target !== scr) return;
+        const closeBtn = scr.querySelector('.modal-close-x');
+        if (closeBtn) closeBtn.click();
+      });
+    });
     // Backpack modal triggers & tabs
     $('btn-open-bag').addEventListener('click', () => {
       if (state.mode !== 'playing' && state.mode !== 'hub') return;
@@ -1569,7 +1586,7 @@
         XLY.Audio.playVictoryFanfare();
         if (m) {
           m.style.color = '#6ee7b7';
-          m.textContent = `收获 ${r.cycles} 轮产出：木+${r.gain.wood} 铁+${r.gain.alloy} 核+${r.gain.crystal} 信念+${r.gain.faith}！`;
+          m.textContent = `收获 ${r.cycles} 轮产出：🪵+${r.gain.wood} 🔩+${r.gain.alloy} ⚡+${r.gain.crystal} 🙏+${r.gain.faith}！`;
         }
         XLY.UI.renderCityModal({});
       } else if (m) {
@@ -2118,24 +2135,6 @@
     document.addEventListener('click', () => {
       const tt = $('relic-tooltip');
       if (tt) tt.classList.add('hidden');
-    });
-
-    // Unified top-right × close buttons & dark scrim backdrop click dismissal
-    document.querySelectorAll('.modal-close-x').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const targetId = btn.dataset.closeTarget;
-        const target = targetId ? $(targetId) : null;
-        if (target && !target.classList.contains('hidden')) target.click();
-      });
-    });
-    document.querySelectorAll('.screen').forEach((scr) => {
-      if (scr.id === 'screen-boon') return;
-      scr.addEventListener('click', (e) => {
-        if (e.target !== scr) return;
-        const closeBtn = scr.querySelector('.modal-close-x');
-        if (closeBtn) closeBtn.click();
-      });
     });
 
     $('btn-end-sanctuary').addEventListener('click', () => {

@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102c" />
+  <link rel="stylesheet" href="css/style.css?v=20270102d" />
 </head>
 <body>
   <div id="game-shell">
@@ -34,10 +34,10 @@
               <span id="hud-entropy-text" class="entropy-text">熵能 0/100</span>
             </div>
             <div class="resources-row">
-              <span class="res-item res-coin" title="废土金币">金币 <b id="hud-coins">0</b></span>
-              <span class="res-item res-bomb" title="战术炸弹 [F]">炸弹 <b id="hud-bombs">0</b></span>
-              <span class="res-item res-key" title="地牢钥匙">钥匙 <b id="hud-keys">0</b></span>
-              <span class="res-item res-shard" title="本局灵魂碎片">碎片 <b id="hud-shards">0</b></span>
+              <span class="res-item res-coin" title="废土金币">● <b id="hud-coins">0</b></span>
+              <span class="res-item res-bomb" title="战术炸弹 [F]">◈ <b id="hud-bombs">0</b></span>
+              <span class="res-item res-key" title="地牢钥匙">⚷ <b id="hud-keys">0</b></span>
+              <span class="res-item res-shard" title="本局灵魂碎片">✦ <b id="hud-shards">0</b></span>
             </div>
           </div>
         </div>
@@ -64,11 +64,11 @@
           <div class="minimap-box">
             <canvas id="minimap-canvas" width="168" height="126"></canvas>
             <div class="hud-quick-btns">
-              <button id="btn-open-bag" class="icon-btn" title="背包与材料 [B]">包</button>
-              <button id="btn-open-route" class="icon-btn" title="查看路线图 [M]">图</button>
-              <button id="btn-fullscreen" class="icon-btn" title="全屏切换">全</button>
-              <button id="btn-mute" class="icon-btn" title="静音切换">音</button>
-              <button id="btn-pause" class="icon-btn" title="装备与暂停 [Esc/Tab]">设</button>
+              <button id="btn-open-bag" class="icon-btn" title="背包与材料 [B]">🎒</button>
+              <button id="btn-open-route" class="icon-btn" title="查看路线图 [M]">🗺</button>
+              <button id="btn-fullscreen" class="icon-btn" title="全屏切换">⛶</button>
+              <button id="btn-mute" class="icon-btn" title="静音切换">🔊</button>
+              <button id="btn-pause" class="icon-btn" title="装备与暂停 [Esc/Tab]">⚙</button>
             </div>
           </div>
         </div>
@@ -77,11 +77,11 @@
       <!-- Hub Quick Action Bar (visible only inside playable Sanctuary Hub) -->
       <div id="hub-bar" class="hub-bar hidden">
         <div class="hub-bar-top">
-          <span class="hub-bar-title">碎片 <b id="hub-shards-val">0</b></span>
+          <span class="hub-bar-title">✦ <b id="hub-shards-val">0</b></span>
           <span id="hub-quest-pill" class="hub-quest-pill">主线 0/16</span>
-          <button id="btn-hub-bag" class="mini-toggle-btn" type="button">背包</button>
-          <button id="btn-hub-city" class="mini-toggle-btn hub-city-btn" type="button">建城</button>
-          <button id="btn-hub-leisure" class="mini-toggle-btn hub-leisure-btn" type="button">垂钓灶台</button>
+          <button id="btn-hub-bag" class="mini-toggle-btn" type="button">🎒 背包</button>
+          <button id="btn-hub-city" class="mini-toggle-btn hub-city-btn" type="button">🏰 建城</button>
+          <button id="btn-hub-leisure" class="mini-toggle-btn hub-leisure-btn" type="button">🎣 钓鱼/烹饪</button>
           <button id="btn-hub-chapters" class="mini-toggle-btn hub-go" type="button">世界地图</button>
           <button id="btn-hub-menu-toggle" class="mini-toggle-btn" type="button">快捷 ▾</button>
           <button id="btn-hub-title" class="mini-toggle-btn" type="button">标题</button>
@@ -89,7 +89,7 @@
         <div class="hub-bar-btns collapsed">
           <button id="btn-hub-upgrade" class="mini-toggle-btn" type="button">强化</button>
           <button id="btn-hub-character" class="mini-toggle-btn" type="button">角色</button>
-          <button id="btn-hub-endless" class="mini-toggle-btn endless-btn" type="button">无尽</button>
+          <button id="btn-hub-endless" class="mini-toggle-btn endless-btn" type="button">♾ 无尽</button>
           <button id="btn-hub-skills" class="mini-toggle-btn" type="button">技能/成就</button>
           <button id="btn-hub-stash" class="mini-toggle-btn" type="button">仓库</button>
           <button id="btn-hub-codex" class="mini-toggle-btn" type="button">图鉴</button>
@@ -112,7 +112,7 @@
             <div class="tut-prog-track"><div id="tut-progress-fill" class="tut-prog-fill"></div></div>
             <span id="tut-progress-text" class="tut-prog-text">0%</span>
           </div>
-          <button id="btn-tut-action" class="tut-action-btn hidden" type="button">觉醒体验</button>
+          <button id="btn-tut-action" class="tut-action-btn hidden" type="button">⚡ 觉醒体验</button>
         </div>
       </div>
 
@@ -156,31 +156,31 @@
         <div class="hud-br">
           <div id="skill-dodge" class="skill-box">
             <div class="skill-cd-overlay"></div>
-            <div class="skill-icon">闪</div>
+            <div class="skill-icon">💨</div>
             <div class="skill-key">Space</div>
             <div class="skill-label">闪避</div>
           </div>
           <div id="skill-slash" class="skill-box">
             <div class="skill-cd-overlay"></div>
-            <div class="skill-icon">斩</div>
+            <div class="skill-icon">⚔</div>
             <div class="skill-key">右键</div>
             <div class="skill-label">龙炎斩</div>
           </div>
           <div id="skill-secret" class="skill-box hidden">
             <div class="skill-cd-overlay"></div>
-            <div class="skill-icon">秘</div>
+            <div class="skill-icon">🛡</div>
             <div class="skill-key">R</div>
             <div class="skill-label">秘技</div>
           </div>
           <div id="skill-overdrive" class="skill-box">
             <div class="skill-cd-overlay"></div>
-            <div class="skill-icon">载</div>
+            <div class="skill-icon">🔥</div>
             <div class="skill-key">Q</div>
             <div class="skill-label">灾变</div>
           </div>
           <div id="skill-bomb" class="skill-box">
             <div class="skill-cd-overlay"></div>
-            <div class="skill-icon">雷</div>
+            <div class="skill-icon">💣</div>
             <div class="skill-key">F</div>
             <div class="skill-label">炸弹</div>
           </div>
@@ -198,37 +198,37 @@
 
         <div id="touch-right-pad" class="touch-right-pad">
           <button id="touch-btn-interact" class="tbtn tbtn-interact hidden" type="button">
-            <span class="tbtn-icon">互</span>
+            <span class="tbtn-icon">✦</span>
             <span class="tbtn-label">交互</span>
           </button>
           <button id="touch-btn-swap" class="tbtn tbtn-swap" type="button">
-            <span class="tbtn-icon">换</span>
+            <span class="tbtn-icon">⇄</span>
             <span class="tbtn-label">切枪</span>
           </button>
           <button id="touch-btn-bomb" class="tbtn tbtn-bomb" type="button">
             <div class="skill-cd-overlay"></div>
-            <span class="tbtn-icon">雷</span>
+            <span class="tbtn-icon">💣</span>
             <span class="tbtn-label">炸弹</span>
             <span id="touch-bomb-count" class="touch-badge">0</span>
           </button>
           <button id="touch-btn-overdrive" class="tbtn tbtn-overdrive" type="button">
             <div class="skill-cd-overlay"></div>
-            <span class="tbtn-icon">载</span>
+            <span class="tbtn-icon">🔥</span>
             <span class="tbtn-label">超载</span>
           </button>
           <button id="touch-btn-slash" class="tbtn tbtn-slash" type="button">
             <div class="skill-cd-overlay"></div>
-            <span class="tbtn-icon">斩</span>
+            <span class="tbtn-icon">⚔</span>
             <span class="tbtn-label">龙炎斩</span>
           </button>
           <button id="touch-btn-secret" class="tbtn tbtn-secret hidden" type="button">
             <div class="skill-cd-overlay"></div>
-            <span class="tbtn-icon">秘</span>
+            <span class="tbtn-icon">🛡</span>
             <span class="tbtn-label">秘技</span>
           </button>
           <button id="touch-btn-dodge" class="tbtn tbtn-dodge" type="button">
             <div class="skill-cd-overlay"></div>
-            <span class="tbtn-icon">闪</span>
+            <span class="tbtn-icon">💨</span>
             <span class="tbtn-label">闪避</span>
           </button>
           <div id="touch-aim-zone" class="touch-aim-zone">
@@ -274,12 +274,18 @@
     <div id="screen-title" class="screen">
       <canvas id="title-canvas" class="title-canvas" width="1088" height="704"></canvas>
       <div class="title-overlay">
+        <div class="title-emblem">APOCALYPSE ROGUELIKE</div>
         <h1 class="title-main">末世地牢</h1>
+        <div class="title-feature-pills">
+          <span class="tf-pill">16 主线 · 4 支线</span>
+          <span class="tf-pill">5 大角色 · 专属技能组</span>
+          <span class="tf-pill">20 张图专属武器</span>
+        </div>
         <div class="hero-name-bar">
           <span class="hero-name-label">代号</span>
           <input id="input-hero-name" type="text" maxlength="12" placeholder="输入代号…" />
           <button id="btn-random-name" class="mini-toggle-btn" type="button" title="随机代号">随机</button>
-          <button id="btn-title-character" class="mini-toggle-btn char-pick-btn" type="button" title="切换出战角色与专属技能组">荒原游侠</button>
+          <button id="btn-title-character" class="mini-toggle-btn char-pick-btn" type="button" title="切换出战角色与专属技能组">🔫 荒原游侠</button>
           <button id="btn-title-profile" class="mini-toggle-btn" type="button" title="切换存档与制作者兑换码">存档 1</button>
         </div>
         <div class="diff-selector" id="title-diff-group">
@@ -294,13 +300,13 @@
           <button id="btn-start-select" class="btn-primary">开始征途</button>
           <div class="title-mode-row">
             <button id="btn-quick-start" class="btn-accent">快速出发</button>
-            <button id="btn-title-endless" class="btn-endless" type="button">无尽模式</button>
+            <button id="btn-title-endless" class="btn-endless" type="button">♾ 无尽模式</button>
           </div>
           <div class="title-sub-actions">
             <button id="btn-open-sanctuary" class="btn-secondary">避难所</button>
-            <button id="btn-open-city" class="btn-secondary city-cta-btn" type="button">建造城市</button>
-            <button id="btn-title-bag" class="btn-secondary" type="button">背包</button>
-            <button id="btn-start-tutorial" class="btn-secondary" type="button">新手教程</button>
+            <button id="btn-open-city" class="btn-secondary city-cta-btn" type="button">🏰 建造城市</button>
+            <button id="btn-title-bag" class="btn-secondary" type="button">🎒 背包</button>
+            <button id="btn-start-tutorial" class="btn-secondary" type="button">📖 新手教程</button>
             <button id="btn-open-codex" class="btn-secondary">图鉴</button>
             <button id="btn-open-controls" class="btn-secondary">按键布局</button>
             <button id="btn-open-help" class="btn-secondary">说明</button>
@@ -308,7 +314,7 @@
         </div>
         <div class="title-footer">
           <span>WASD / 鼠标 · 触控双摇杆 ·</span>
-          <button id="btn-replay-intro" class="title-text-link" type="button">重播开场</button>
+          <button id="btn-replay-intro" class="title-text-link" type="button">🎬 重播开场</button>
           <span>·</span>
           <button id="btn-open-lore" class="title-text-link" type="button">世界观档案</button>
         </div>
@@ -326,7 +332,7 @@
           </div>
           <div class="sanctuary-header-right">
             <div id="sanctuary-rank-badge" class="rank-badge">Lv.1 · 灰烬新兵</div>
-            <div class="shard-pill">灵魂碎片：<b id="sanctuary-shards">0</b></div>
+            <div class="shard-pill">✦ 灵魂碎片：<b id="sanctuary-shards">0</b></div>
           </div>
         </div>
         <div id="sanctuary-stats" class="sanctuary-stats"></div>
@@ -339,10 +345,10 @@
         <div id="sanctuary-upgrades" class="upgrade-grid"></div>
         <div id="soul-forge-bar" class="soul-forge-bar">
           <div class="soul-forge-info">
-            <span class="soul-forge-title">灵魂熔炉</span>
+            <span class="soul-forge-title">🔮 灵魂熔炉</span>
             <span id="soul-forge-status" class="soul-forge-status">投入 35 碎片淬炼：随机获得下次出征赐福，或直接锻造稀有武器/遗物存入仓库！</span>
           </div>
-          <button id="btn-soul-forge" class="btn-accent" type="button">淬炼（35碎片）</button>
+          <button id="btn-soul-forge" class="btn-accent" type="button">淬炼（✦ 35）</button>
         </div>
         <div class="codex-section">
           <div class="codex-title">图鉴概览与存档管理</div>
@@ -389,12 +395,12 @@
             </div>
             <div class="heat-stepper" title="灾变热度契约：每级提升怪物血量与速度，同时大幅增加金币与碎片收益">
               <button id="btn-heat-minus" class="mini-toggle-btn" type="button">−</button>
-              <span id="heat-level-val" class="heat-pill">热度 0</span>
+              <span id="heat-level-val" class="heat-pill">🔥 热度 0</span>
               <button id="btn-heat-plus" class="mini-toggle-btn" type="button">+</button>
             </div>
-            <button id="btn-daily-run" class="mini-toggle-btn daily-btn" type="button">每日裂隙</button>
-            <button id="btn-chapters-endless" class="mini-toggle-btn endless-btn" type="button">无尽模式</button>
-            <button id="btn-worldmap-character" class="mini-toggle-btn char-pick-btn" type="button">荒原游侠</button>
+            <button id="btn-daily-run" class="mini-toggle-btn daily-btn" type="button">📅 每日裂隙</button>
+            <button id="btn-chapters-endless" class="mini-toggle-btn endless-btn" type="button">♾ 无尽模式</button>
+            <button id="btn-worldmap-character" class="mini-toggle-btn char-pick-btn" type="button">🔫 荒原游侠</button>
             <button id="btn-worldmap-loadout" class="mini-toggle-btn" type="button">技能/仓库</button>
           </div>
         </div>
@@ -490,7 +496,7 @@
         <h2 id="end-title" class="end-title">征途暂歇</h2>
         <p id="end-subtitle" class="end-subtitle"></p>
         <div id="end-rank-seal" class="end-rank-seal"></div>
-        <div id="end-shards-earned" class="end-shards">+0 灵魂碎片</div>
+        <div id="end-shards-earned" class="end-shards">✦ +0 灵魂碎片</div>
         <div id="end-key-banner" class="end-key-banner hidden"></div>
         <div id="end-extract-box" class="end-extract-box hidden"></div>
         <div id="end-summary" class="end-summary"></div>
@@ -542,7 +548,7 @@
             <h2>避难所整备中心</h2>
             <p class="panel-desc">自由购买与升级 10 种技能、管理带出对局的武器与遗物仓库，以及领取 28 项成就奖励。</p>
           </div>
-          <div class="shard-pill">灵魂碎片：<b id="prog-shards">0</b></div>
+          <div class="shard-pill">✦ 灵魂碎片：<b id="prog-shards">0</b></div>
         </div>
         <div id="prog-tabs" class="codex-tabs">
           <button class="codex-tab active" data-tab="skills" type="button">技能工坊 (10)</button>
@@ -558,7 +564,7 @@
 
     <!-- Floating Achievement Toast -->
     <div id="ach-toast" class="ach-toast hidden">
-      <div id="ach-toast-icon" class="ach-toast-icon">功</div>
+      <div id="ach-toast-icon" class="ach-toast-icon">🏆</div>
       <div class="ach-toast-body">
         <div class="ach-toast-kicker">成就解锁</div>
         <div id="ach-toast-title" class="ach-toast-title"></div>
@@ -696,7 +702,7 @@
             <h2>角色切换 · 专属技能组</h2>
             <p class="panel-desc">5 位风格迥异的末世行者，切换角色将立即装配其专属主动技、秘技、被动与初始双武器。</p>
           </div>
-          <div id="char-active-badge" class="rank-badge">当前： 荒原游侠</div>
+          <div id="char-active-badge" class="rank-badge">当前：🔫 荒原游侠</div>
         </div>
         <div id="character-grid" class="character-grid"></div>
         <div id="character-msg" class="profile-msg"></div>
@@ -712,19 +718,19 @@
         <button class="modal-close-x" type="button" data-close-target="btn-city-close" aria-label="关闭">×</button>
         <div class="panel-header city-header">
           <div>
-            <h2>末世之城 · 聚落规划</h2>
+            <h2>🏰 末世之城 · 聚落建造</h2>
             <p class="panel-desc">建造与升级 12 种功能建筑、招募并指派幸存者采集/祈祷/远征、举行末世仪式，全面反哺地牢战斗力！</p>
           </div>
           <div class="city-head-right">
             <div id="city-level-badge" class="rank-badge">Lv.1 · 荒原营地</div>
-            <button id="btn-city-harvest" class="btn-accent city-harvest-btn" type="button">收取产出</button>
+            <button id="btn-city-harvest" class="btn-accent city-harvest-btn" type="button">📦 收取产出</button>
           </div>
         </div>
         <div id="city-res-bar" class="city-res-bar"></div>
         <div class="city-tabs">
-          <button id="city-tab-build" class="city-tab-btn active" type="button">城市蓝图 (18地块)</button>
-          <button id="city-tab-folk" class="city-tab-btn" type="button">幸存者与远征</button>
-          <button id="city-tab-ritual" class="city-tab-btn" type="button">聚落仪式</button>
+          <button id="city-tab-build" class="city-tab-btn active" type="button">🏗 城市蓝图 (18地块)</button>
+          <button id="city-tab-folk" class="city-tab-btn" type="button">👥 幸存者 & 远征</button>
+          <button id="city-tab-ritual" class="city-tab-btn" type="button">🔥 末世仪式</button>
         </div>
         <div id="city-buff-strip" class="city-buff-strip"></div>
         <div id="city-main-body" class="city-main-body"></div>
@@ -741,13 +747,13 @@
         <button class="modal-close-x" type="button" data-close-target="btn-boon-skip" aria-label="关闭">×</button>
         <div class="panel-header boon-header">
           <div>
-            <h2>深渊祝福 · 三选一</h2>
+            <h2>⚡ 深渊祝福 · 三选一</h2>
             <p id="boon-subtitle" class="panel-desc">战斗肃清奖励：挑选一项高维祝福立刻强化本局流派！</p>
           </div>
         </div>
         <div id="boon-cards" class="boon-cards"></div>
         <div class="panel-footer boon-footer">
-          <button id="btn-boon-reroll" class="btn-secondary" type="button">重抽 (1)</button>
+          <button id="btn-boon-reroll" class="btn-secondary" type="button">🎲 刷新重抽 (1)</button>
           <button id="btn-boon-skip" class="mini-toggle-btn" type="button">暂不需要</button>
         </div>
       </div>
@@ -759,15 +765,15 @@
         <button class="modal-close-x" type="button" data-close-target="btn-leisure-close" aria-label="关闭">×</button>
         <div class="panel-header city-header">
           <div>
-            <h2>暗河钓台 · 灶台与进化</h2>
+            <h2>🎣 暗河钓台 · 末世灶台与兵装进化</h2>
             <p class="panel-desc">暗河垂钓收集稀有渔获与建材宝箱，烹饪强力出征料理，查阅武器神话进化配方与旅者生涯！</p>
           </div>
-          <div id="leisure-ing-badge" class="rank-badge">食材：8</div>
+          <div id="leisure-ing-badge" class="rank-badge">🍖 鲜鱼食材：8</div>
         </div>
         <div class="city-tabs">
-          <button id="leisure-tab-fish" class="city-tab-btn active" type="button">暗河垂钓</button>
-          <button id="leisure-tab-cook" class="city-tab-btn" type="button">末世灶台</button>
-          <button id="leisure-tab-evo" class="city-tab-btn" type="button">进化与生涯</button>
+          <button id="leisure-tab-fish" class="city-tab-btn active" type="button">🎣 暗河垂钓</button>
+          <button id="leisure-tab-cook" class="city-tab-btn" type="button">🍲 末世灶台</button>
+          <button id="leisure-tab-evo" class="city-tab-btn" type="button">🌟 神话进化 & 生涯</button>
         </div>
         <div id="leisure-body" class="city-main-body"></div>
         <div id="leisure-msg" class="profile-msg"></div>
@@ -781,8 +787,9 @@
     <div id="screen-event" class="screen">
       <div class="panel-shell event-shell">
         <div class="event-hero">
-          <div id="event-icon" class="event-icon">奇</div>
+          <div id="event-icon" class="event-icon">🎴</div>
           <div>
+            <div class="event-kicker">APOCALYPSE ENCOUNTER · 随机奇遇</div>
             <h2 id="event-title">奇遇事件</h2>
           </div>
         </div>
@@ -801,16 +808,16 @@
         <button class="modal-close-x" type="button" data-close-target="btn-bag-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
-            <h2>背包 · 材料与物资</h2>
+            <h2>🎒 背包 · 材料与物资</h2>
             <p class="panel-desc">查看聚落建材、食材渔获、当前随身装备、章节密钥与仓库藏品。</p>
           </div>
           <div id="bag-summary-badge" class="rank-badge">材料 6 类</div>
         </div>
         <div class="city-tabs">
-          <button id="bag-tab-materials" class="city-tab-btn active" type="button">材料资源</button>
-          <button id="bag-tab-gear" class="city-tab-btn" type="button">随身装备</button>
-          <button id="bag-tab-keys" class="city-tab-btn" type="button">章节密钥</button>
-          <button id="bag-tab-stash" class="city-tab-btn" type="button">仓库藏品</button>
+          <button id="bag-tab-materials" class="city-tab-btn active" type="button">🪵 材料资源</button>
+          <button id="bag-tab-gear" class="city-tab-btn" type="button">⚔ 随身装备</button>
+          <button id="bag-tab-keys" class="city-tab-btn" type="button">🗝 章节密钥</button>
+          <button id="bag-tab-stash" class="city-tab-btn" type="button">📦 仓库藏品</button>
         </div>
         <div id="bag-body" class="city-main-body"></div>
         <div id="bag-detail" class="bag-detail">点击任意物品查看来源与用途。</div>
@@ -848,7 +855,7 @@
             <h3>地牢特色</h3>
             <ul>
               <li><b>十六座地下城</b>：横跨四幕地层，每章独立机关机制与多阶段压迫感领主。</li>
-              <li><b>7 层分支路线</b>：战斗、精英、试炼、狂潮血战、黑市、祭坛、篝火、宝库、裂隙  领主。</li>
+              <li><b>7 层分支路线</b>：战斗、精英、试炼、狂潮血战、黑市、祭坛、篝火、宝库、裂隙 → 领主。</li>
               <li><b>隐藏房间</b>：部分墙壁有微弱裂纹，用炸弹炸开即可进入隐藏宝库。</li>
               <li><b>遗物协同</b>：46 件可叠加遗物，特定组合自动激活 14 种协同共鸣。</li>
               <li><b>互动避难所</b>：可在营地自由走动强化属性、装配技能、管理仓库或挑战每日裂隙。</li>
@@ -863,24 +870,24 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102c"></script>
-  <script src="js/audio.js?v=20270102c"></script>
-  <script src="js/data-biomes.js?v=20270102c"></script>
-  <script src="js/data-items.js?v=20270102c"></script>
-  <script src="js/data-enemies.js?v=20270102c"></script>
-  <script src="js/data-progression.js?v=20270102c"></script>
-  <script src="js/city.js?v=20270102c"></script>
-  <script src="js/indie.js?v=20270102c"></script>
-  <script src="js/story-data.js?v=20270102c"></script>
-  <script src="js/dialogue.js?v=20270102c"></script>
-  <script src="js/dungeon.js?v=20270102c"></script>
-  <script src="js/hub.js?v=20270102c"></script>
-  <script src="js/sprites.js?v=20270102c"></script>
-  <script src="js/combat.js?v=20270102c"></script>
-  <script src="js/renderer.js?v=20270102c"></script>
-  <script src="js/ui.js?v=20270102c"></script>
-  <script src="js/codex.js?v=20270102c"></script>
-  <script src="js/touch.js?v=20270102c"></script>
-  <script src="js/game.js?v=20270102c"></script>
+  <script src="js/constants.js?v=20270102d"></script>
+  <script src="js/audio.js?v=20270102d"></script>
+  <script src="js/data-biomes.js?v=20270102d"></script>
+  <script src="js/data-items.js?v=20270102d"></script>
+  <script src="js/data-enemies.js?v=20270102d"></script>
+  <script src="js/data-progression.js?v=20270102d"></script>
+  <script src="js/city.js?v=20270102d"></script>
+  <script src="js/indie.js?v=20270102d"></script>
+  <script src="js/story-data.js?v=20270102d"></script>
+  <script src="js/dialogue.js?v=20270102d"></script>
+  <script src="js/dungeon.js?v=20270102d"></script>
+  <script src="js/hub.js?v=20270102d"></script>
+  <script src="js/sprites.js?v=20270102d"></script>
+  <script src="js/combat.js?v=20270102d"></script>
+  <script src="js/renderer.js?v=20270102d"></script>
+  <script src="js/ui.js?v=20270102d"></script>
+  <script src="js/codex.js?v=20270102d"></script>
+  <script src="js/touch.js?v=20270102d"></script>
+  <script src="js/game.js?v=20270102d"></script>
 </body>
 </html>

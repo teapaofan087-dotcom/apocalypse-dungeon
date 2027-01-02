@@ -8,7 +8,7 @@
       id: 'ark_era',
       era: '旧纪元 · 2089–2146',
       title: '十层地下方舟',
-      icon: '坛',
+      icon: '🏛',
       color: '#fbbf24',
       summary: '太阳熄灭前夜，人类将文明火种封入地壳深处的十层方舟阵列，并以地核聚变母炉维系百年灯火。',
       paragraphs: [
@@ -20,7 +20,7 @@
       id: 'the_collapse',
       era: '灾变元年 · 2147',
       title: '大坍缩 · 熵潮浩劫',
-      icon: '轨',
+      icon: '☄',
       color: '#f43f5e',
       summary: '地核母炉的未知高维渗漏引发「熵潮」，扭曲空间结构，将十层避难区化作永无止境的异变地牢。',
       paragraphs: [
@@ -32,7 +32,7 @@
       id: 'sanctuary_walkers',
       era: '灰烬纪元 · 现今',
       title: '零号避难所与熵契行者',
-      icon: '火',
+      icon: '🔥',
       color: '#38bdf8',
       summary: '幸存者聚拢在篝火微光下的「零号避难所」，等待着唯一能驾驭熵能并穿透裂隙的行者。',
       paragraphs: [
@@ -44,7 +44,7 @@
       id: 'three_acts_truth',
       era: '主线远征 · 三幕终局',
       title: '封印之谜与终末黎明',
-      icon: '王',
+      icon: '👑',
       color: '#c084fc',
       summary: '穿越废土深层、异变禁区与终末灾核三幕防线，重启十层封印并直面反应堆尽头的真相。',
       paragraphs: [
@@ -63,8 +63,8 @@
     ya: { id: 'ya', name: '裂隙斥候 · 鸦', role: '十层地图测绘员', badge: '鸦', color: '#f59e0b', pitch: 350 },
     lin: { id: 'lin', name: '叛逃修女 · 凛', role: '前圣堂颂歌者', badge: '凛', color: '#f472b6', pitch: 540 },
     jin: { id: 'jin', name: '战术教官 · 烬', role: '旧特种指挥官', badge: '烬', color: '#ef4444', pitch: 240 },
-    system: { id: 'system', name: '加密通讯频道', role: '避难所中继站', badge: '', color: '#34d399', pitch: 720 },
-    narrator: { id: 'narrator', name: '纪元旁白', role: '灰烬纪年史', badge: '', color: '#fbbf24', pitch: 380 },
+    system: { id: 'system', name: '加密通讯频道', role: '避难所中继站', badge: '⚡', color: '#34d399', pitch: 720 },
+    narrator: { id: 'narrator', name: '纪元旁白', role: '灰烬纪年史', badge: '✦', color: '#fbbf24', pitch: 380 },
 
     ironjaw_butcher: { id: 'ironjaw_butcher', name: '铁颚屠夫', role: '第一章领主 · 暴走清道夫', badge: '屠', color: '#fb923c', pitch: 180 },
     mycelium_sovereign: { id: 'mycelium_sovereign', name: '菌王母体', role: '第二章领主 · 荧光主脑', badge: '菌', color: '#2dd4bf', pitch: 220 },
