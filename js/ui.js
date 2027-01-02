@@ -999,11 +999,16 @@
   function renderTitleResume() {
     syncFeatureLockButtons(XLY.Save && XLY.Save.data);
     const eb = (XLY.Save && XLY.Save.data && XLY.Save.data.endlessBest) || { floor: 0 };
-    const eLabel = (eb.floor || 0) > 0 ? `♾ 无尽狂潮 · 最高第 ${eb.floor} 波` : '♾ 无尽狂潮模式';
     const tEndBtn = $('btn-title-endless');
-    if (tEndBtn) tEndBtn.textContent = eLabel;
+    if (tEndBtn) {
+      tEndBtn.textContent = '♾ 无尽狂潮';
+      tEndBtn.title = (eb.floor || 0) > 0 ? `历史最高：第 ${eb.floor} 波` : '无尽狂潮模式';
+    }
     const cEndBtn = $('btn-chapters-endless');
-    if (cEndBtn) cEndBtn.textContent = (eb.floor || 0) > 0 ? `♾ 无尽(最高${eb.floor}波)` : '♾ 无尽狂潮';
+    if (cEndBtn) {
+      cEndBtn.textContent = '♾ 无尽狂潮';
+      cEndBtn.title = (eb.floor || 0) > 0 ? `历史最高：第 ${eb.floor} 波` : '无尽狂潮模式';
+    }
 
     const btn = $('btn-continue-run');
     if (!btn) return;
@@ -1124,7 +1129,8 @@
     const cEndBtn = $('btn-chapters-endless');
     if (cEndBtn) {
       const eb = (data.endlessBest && data.endlessBest.floor) || 0;
-      cEndBtn.textContent = eb > 0 ? `♾ 无尽(最高${eb}波)` : '♾ 无尽狂潮';
+      cEndBtn.textContent = '♾ 无尽狂潮';
+      cEndBtn.title = eb > 0 ? `历史最高：第 ${eb} 波` : '无尽狂潮模式';
     }
 
     const q = XLY.StoryData && XLY.StoryData.getCurrentQuest ? XLY.StoryData.getCurrentQuest(data) : null;
