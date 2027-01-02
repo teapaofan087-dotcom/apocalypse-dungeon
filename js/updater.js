@@ -3,8 +3,8 @@
 
   const XLY = (global.XLY = global.XLY || {});
 
-  const DEFAULT_VERSION = '3.3.0';
-  const DEFAULT_BUILD_ID = '20270102n';
+  const DEFAULT_VERSION = '3.3.1';
+  const DEFAULT_BUILD_ID = '20270102o';
 
   const otaState = {
     initialized: false,

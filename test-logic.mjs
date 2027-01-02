@@ -2519,7 +2519,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102n"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102o"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2701,7 +2701,7 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102n"'), 'Missing ?v=20270102n cache-buster');
+  assert.ok(html.includes('?v=20270102o"'), 'Missing ?v=20270102o cache-buster');
 
   XLY.Save.reset();
 });
@@ -2942,7 +2942,7 @@ check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inhe
   assert.ok(elMap['armory-detail'].innerHTML.includes('穿甲膛线'), 'Detail panel must display breakthrough trait');
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102n"']) {
+  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102o"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3321,7 +3321,7 @@ await check('Multiplayer Co-op & PvP BO3: exports, 1.55x scaling, revive, PvP so
   assert.ok(elMap['btn-mp-start-match'].textContent.includes('对战'));
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['js/multiplayer.js?v=20270102n', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
+  for (const m of ['js/multiplayer.js?v=20270102o', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
     assert.ok(html.includes(m), `Missing Multiplayer HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3446,12 +3446,58 @@ await check('In-App OTA Hot-Update: version.json manifest, Desktop loopback OTA 
   assert.ok(XLY.Updater && typeof XLY.Updater.checkForUpdate === 'function' && typeof XLY.Updater.applyUpdate === 'function');
   assert.equal(XLY.Updater.formatBytes(2048), '2.0 KB');
 
+  // Verify live LAN Relay multiplayer end-to-end: ping lanUrls, create/join, wrong code 404, match_start guest auto-launch
+  const mpSrv = await startGameServer({ rootDir: ROOT, port: 0, host: '127.0.0.1' });
+  try {
+    const mpBase = `http://127.0.0.1:${mpSrv.port}`;
+    const ping = await (await fetch(`${mpBase}/api/mp/ping`)).json();
+    assert.equal(ping.ok, true);
+    assert.ok(Array.isArray(ping.lanUrls), 'ping must return lanUrls array');
+    const cr = await (await fetch(`${mpBase}/api/mp/create`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'pvp', biomeId: 'vault', name: 'HostPlayer' })
+    })).json();
+    assert.equal(cr.ok, true);
+    assert.ok(cr.code && cr.peerId);
+    const badJoin = await fetch(`${mpBase}/api/mp/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: 'NOPE99', name: 'GuestPlayer' })
+    });
+    assert.equal(badJoin.status, 404, 'Unknown room code must return 404');
+    const okJoin = await (await fetch(`${mpBase}/api/mp/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: cr.code, name: 'GuestPlayer' })
+    })).json();
+    assert.equal(okJoin.ok, true);
+    assert.equal(okJoin.role, 'guest');
+    await fetch(`${mpBase}/api/mp/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: cr.code, peerId: cr.peerId, packet: { type: 'match_start', mode: 'pvp', biomeId: 'vault' } })
+    });
+    const gPoll = await (await fetch(`${mpBase}/api/mp/poll?code=${cr.code}&peerId=${okJoin.peerId}`)).json();
+    assert.equal(gPoll.ok, true);
+    assert.equal(gPoll.connected, true);
+    assert.ok(gPoll.messages.some((m) => m.type === 'match_start' && m.mode === 'pvp'), 'Guest must receive match_start packet');
+  } finally {
+    mpSrv.server.close();
+  }
+
+  // Verify drawGlow handles short hex & rgba without throwing SyntaxError
+  XLY.Renderer.drawGlow({
+    save() {}, restore() {}, beginPath() {}, arc() {}, fill() {},
+    createRadialGradient: () => ({ addColorStop() {} })
+  }, 100, 100, 32, 'rgba(56,189,248,0.6)', 0.5);
+
   const androidScript = fs.readFileSync(path.join(ROOT, 'scripts/configure-android.mjs'), 'utf8');
-  for (const m of ['@CapacitorPlugin(name = "HotUpdate")', 'setServerBasePath', 'setServerAssetPath', 'MessageDigest.getInstance("SHA-256")', 'registerPlugin(HotUpdatePlugin.class)']) {
+  for (const m of ['@CapacitorPlugin(name = "HotUpdate")', 'setServerBasePath', 'setServerAssetPath', 'MessageDigest.getInstance("SHA-256")', 'registerPlugin(HotUpdatePlugin.class)', 'android:hardwareAccelerated="true"', 'android:largeHeap="true"']) {
     assert.ok(androidScript.includes(m), `Missing Android HotUpdatePlugin marker ${m}`);
   }
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['js/updater.js?v=20270102n', 'id="ota-bar"', 'id="btn-ota-check"', 'id="btn-ota-apply"', 'id="profile-ota-box"']) {
+  for (const m of ['js/updater.js?v=20270102o', 'id="ota-bar"', 'id="btn-ota-check"', 'id="btn-ota-apply"', 'id="profile-ota-box"', 'id="input-mp-relay-url"', 'id="btn-mp-probe-relay"']) {
     assert.ok(html.includes(m), `Missing OTA HTML marker ${m}`);
   }
 });

@@ -1,6 +1,6 @@
 {
   "name": "apocalypse-dungeon",
-  "version": "3.3.0",
+  "version": "3.3.1",
   "description": "Apocalypse Dungeon - HTML5 Canvas Action Roguelike (Desktop & Android builds with in-app OTA hot updates)",
   "main": "desktop/main.cjs",
   "private": true,

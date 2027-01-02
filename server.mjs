@@ -124,7 +124,7 @@ function readJsonBody(req) {
   });
 }
 
-async function handleMpApi(req, res, parsedUrl) {
+async function handleMpApi(req, res, parsedUrl, boundPort) {
   const pathname = parsedUrl.pathname;
   const method = (req.method || 'GET').toUpperCase();
 
@@ -139,7 +139,8 @@ async function handleMpApi(req, res, parsedUrl) {
   cleanStaleRooms(now);
 
   if (pathname === '/api/mp/ping' && method === 'GET') {
-    sendJson(res, 200, { ok: true, mode: 'lan_relay', rooms: mpRooms.size });
+    const p = Number(boundPort) || PORT;
+    sendJson(res, 200, { ok: true, mode: 'lan_relay', rooms: mpRooms.size, port: p, lanUrls: getLanUrls(p) });
     return;
   }
 
@@ -623,7 +624,8 @@ export function createGameServer(rootDir = DEFAULT_ROOT, otaCfg = null) {
 
     const urlPath = parsedUrl.pathname;
     if (urlPath.startsWith('/api/mp/')) {
-      handleMpApi(req, res, parsedUrl).catch(() => {
+      const addr = req.socket && req.socket.localPort ? req.socket.localPort : PORT;
+      handleMpApi(req, res, parsedUrl, addr).catch(() => {
         if (!res.headersSent) {
           sendJson(res, 500, { ok: false, error: 'internal_error' });
         }

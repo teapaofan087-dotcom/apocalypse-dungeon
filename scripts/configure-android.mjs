@@ -38,13 +38,13 @@ for (const [folder, size] of mipmapMap) {
   }
 }
 
-// 2. Patch AndroidManifest.xml for cleartext LAN multiplayer + dark background
+// 2. Patch AndroidManifest.xml for cleartext LAN multiplayer, hardware acceleration & largeHeap
 if (fs.existsSync(MANIFEST_PATH)) {
   let manifest = fs.readFileSync(MANIFEST_PATH, 'utf8');
   if (!manifest.includes('android:usesCleartextTraffic')) {
     manifest = manifest.replace(
       '<application',
-      '<application\n        android:usesCleartextTraffic="true"'
+      '<application\n        android:usesCleartextTraffic="true"\n        android:hardwareAccelerated="true"\n        android:largeHeap="true"'
     );
   }
   fs.writeFileSync(MANIFEST_PATH, manifest, 'utf8');

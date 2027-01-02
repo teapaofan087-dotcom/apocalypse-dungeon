@@ -255,16 +255,19 @@
 
   function startMultiplayerMatch(modeRaw, opts) {
     if (!XLY.Multiplayer) return false;
+    const o = opts || {};
+    if (o.fromRemoteStart && state.mode === 'playing' && state.mp && state.mp.active && !state.mp.isBot) {
+      return true;
+    }
     collapseHubDropdown();
     hideTutorialBox();
-    const o = opts || {};
     const mode = modeRaw === 'pvp' ? 'pvp' : 'coop';
     const selEl = XLY.UI && XLY.UI.$ ? XLY.UI.$('mp-biome-select') : null;
     let biomeId = o.biomeId || (selEl && selEl.value) || 'vault';
     if (!XLY.BIOMES || !XLY.BIOMES[biomeId]) biomeId = 'vault';
 
     const sess = XLY.Multiplayer.getSession ? XLY.Multiplayer.getSession() : { connected: false };
-    const useBot = Boolean(o.useBot || !sess.connected);
+    const useBot = Boolean(o.useBot || (!sess.connected && !o.fromRemoteStart));
     if (useBot) {
       XLY.Multiplayer.startBotSession(mode, { biomeId, botCharId: o.botCharId, botWeaponId: o.botWeaponId });
     }
@@ -291,11 +294,11 @@
     };
 
     if (mode === 'coop') {
-      if (XLY.Progression && XLY.Progression.getChapterUnlockState && !XLY.Progression.getChapterUnlockState(biomeId, XLY.Save.data).unlocked) {
+      if (!o.fromRemoteStart && XLY.Progression && XLY.Progression.getChapterUnlockState && !XLY.Progression.getChapterUnlockState(biomeId, XLY.Save.data).unlocked) {
         biomeId = 'vault';
       }
-      startChapter(biomeId);
-      XLY.Multiplayer.initMatch(state, 'coop', { biomeId, isBot: useBot, onMatchEnd });
+      startChapter(biomeId, { bypassUnlock: Boolean(o.fromRemoteStart) });
+      XLY.Multiplayer.initMatch(state, 'coop', { biomeId, isBot: useBot, fromRemoteStart: Boolean(o.fromRemoteStart), onMatchEnd });
       if (XLY.UI && XLY.UI.showPickupBanner) {
         XLY.UI.showPickupBanner('CO-OP EXPEDITION', `🤝 多人联机刷关 · ${XLY.BIOMES[biomeId].name}`, '敌血 1.55x · 倒地靠近 2.2s 可互救！', 'epic');
       }
@@ -327,7 +330,7 @@
     };
     state.currentRoom = arena;
     state.mode = 'playing';
-    XLY.Multiplayer.initMatch(state, 'pvp', { biomeId, isBot: useBot, setupRoom: false, onMatchEnd });
+    XLY.Multiplayer.initMatch(state, 'pvp', { biomeId, isBot: useBot, setupRoom: false, fromRemoteStart: Boolean(o.fromRemoteStart), onMatchEnd });
     if (XLY.Audio) XLY.Audio.startBgm(biomeId, 'boss');
     if (XLY.UI && XLY.UI.showScreen) XLY.UI.showScreen(null);
     if (XLY.UI && XLY.UI.updateHud) XLY.UI.updateHud(state);
@@ -1369,7 +1372,13 @@
       XLY.Audio.unlock();
       XLY.Audio.playUiClick();
     }
+    // Reclaim intro backing store VRAM immediately on mobile
+    if (introCanvas) {
+      introCanvas.width = 1;
+      introCanvas.height = 1;
+    }
     state.mode = 'title';
+    syncCanvasResolutions();
     if (XLY.UI) {
       XLY.UI.renderTitleResume();
       XLY.UI.showScreen('screen-title');
@@ -1517,8 +1526,9 @@
     state.hitstop = 0;
   }
 
-  function startChapter(biomeId) {
-    if (XLY.Progression) {
+  function startChapter(biomeId, opts) {
+    const bypassUnlock = Boolean(opts && opts.bypassUnlock);
+    if (!bypassUnlock && XLY.Progression) {
       XLY.Progression.syncKeysFromClears(XLY.Save.data);
       const uSt = XLY.Progression.getChapterUnlockState(biomeId, XLY.Save.data);
       if (!uSt.unlocked) {
@@ -2147,6 +2157,21 @@
       }
       if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
     });
+    $('btn-mp-probe-relay').addEventListener('click', async () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!XLY.Multiplayer) return;
+      const urlInput = $('input-mp-relay-url');
+      const rawUrl = urlInput ? urlInput.value.trim() : '';
+      const targetBase = XLY.Multiplayer.setRelayBase ? XLY.Multiplayer.setRelayBase(rawUrl) : rawUrl;
+      setMpMsg(`正在连接局域网主机 ${targetBase || '当前站点'}…`, true);
+      const res = await XLY.Multiplayer.probeRelay(targetBase);
+      if (res && res.ok) {
+        setMpMsg(`✅ 已连通局域网中继 ${res.baseUrl}（当前活跃房间 ${res.rooms || 0}），可以直接创建或加入房间！`, true);
+      } else {
+        setMpMsg(`无法连通 ${targetBase || '默认地址'}，请确认同一 Wi-Fi 且电脑已打开游戏 EXE / server.mjs（端口 18765 或 8765）。`, false);
+      }
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
     $('btn-mp-disconnect').addEventListener('click', () => {
       XLY.Audio.playUiClick();
       cleanupMultiplayer(true);
@@ -2208,6 +2233,31 @@
       mpUnsubscribe = XLY.Multiplayer.onStateChange(() => {
         if (state.mode === 'mp_lobby' && XLY.UI.renderMpLobby) {
           XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+        }
+      });
+    }
+    if (XLY.Multiplayer && XLY.Multiplayer.onMatchStart) {
+      XLY.Multiplayer.onMatchStart((pkt) => {
+        const mode = pkt && pkt.mode === 'pvp' ? 'pvp' : 'coop';
+        const biomeId = (pkt && pkt.biomeId) || 'vault';
+        mpLobbyMode = mode;
+        startMultiplayerMatch(mode, { biomeId, useBot: false, fromRemoteStart: true });
+      });
+    }
+    if (XLY.Multiplayer && XLY.Multiplayer.onRoomSync) {
+      XLY.Multiplayer.onRoomSync((pkt) => {
+        if (!pkt || !pkt.roomKey || state.mode !== 'playing' || !state.mp || state.mp.mode !== 'coop') return;
+        if (state.floor && state.floor.rooms && state.floor.rooms[pkt.roomKey] && state.floor.currentKey !== pkt.roomKey) {
+          state.floor.currentKey = pkt.roomKey;
+          state.currentRoom = state.floor.rooms[pkt.roomKey];
+          state.mp._lastRoomKey = pkt.roomKey;
+          if (state.player) {
+            state.player.x = Number.isFinite(pkt.px) && pkt.px > 80 ? pkt.px : C.CENTER_X;
+            state.player.y = Number.isFinite(pkt.py) && pkt.py > 80 ? pkt.py : C.CENTER_Y;
+          }
+          if (XLY.Combat && XLY.Combat.addFloat && state.player) {
+            XLY.Combat.addFloat(state, state.player.x, state.player.y - 38, '🤝 已同步至队友房间', '#38bdf8', 15);
+          }
         }
       });
     }
@@ -3188,140 +3238,194 @@
     }
   }
 
-  function loop(now) {
-    const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
-    lastFrame = now;
-    const dlgOpen = Boolean(XLY.Dialogue && XLY.Dialogue.isOpen());
-    if (dlgOpen) XLY.Dialogue.tick(rawDt);
+  let loopErrorCount = 0;
 
-    if (state.mode === 'intro' && introCtx) {
-      state.introTime += rawDt;
-      if (!state.introRumblePlayed && state.introTime >= 0.12) {
-        state.introRumblePlayed = true;
-        if (XLY.Audio && XLY.Audio.playIntroRumble) XLY.Audio.playIntroRumble();
-      }
-      if (!state.introSlashPlayed && state.introTime >= 2.18) {
-        state.introSlashPlayed = true;
-        if (XLY.Audio && XLY.Audio.playIntroSlash) XLY.Audio.playIntroSlash();
-      }
-      XLY.Renderer.drawIntroSplash(introCtx, C.CANVAS_W, C.CANVAS_H, state.introTime);
-      if (state.introTime >= (XLY.Renderer.INTRO_DURATION || 4.25)) {
-        finishIntro(false);
-      }
-    } else if (state.mode === 'leisure') {
-      // Smooth timing cursor bounce for the Fishing Minigame
-      state.fishCursorPos = (state.fishCursorPos || 50) + (state.fishCursorDir || 1) * rawDt * 128;
-      if (state.fishCursorPos >= 96) { state.fishCursorPos = 96; state.fishCursorDir = -1; }
-      else if (state.fishCursorPos <= 4) { state.fishCursorPos = 4; state.fishCursorDir = 1; }
-      const curEl = typeof document !== 'undefined' ? document.querySelector('#fish-cursor') : null;
-      if (curEl) curEl.style.left = `${state.fishCursorPos}%`;
-    } else if (state.mode === 'title' && titleCtx) {
-      XLY.Renderer.drawTitleBackdrop(titleCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
-    } else if (state.mode === 'layout_edit' && gameCtx) {
-      if (state.currentRoom) {
-        XLY.Renderer.renderGame(gameCtx, state, state.time);
-      } else {
-        XLY.Renderer.drawTitleBackdrop(gameCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
-      }
-    } else if (state.mode === 'defeating' && gameCtx) {
-      const dfx = state.defeatFx;
-      state.time += rawDt * 0.25;
-      state.shake = Math.max(0, (state.shake || 0) - rawDt * 24);
-      state.rings = state.rings.filter((r) => { r.life -= rawDt; r.r += (r.maxR - r.r) * Math.min(1, rawDt * 8); return r.life > 0; });
-      state.beams = state.beams.filter((bm) => { bm.life -= rawDt; return bm.life > 0; });
-      state.slashes = state.slashes.filter((s) => { s.life -= rawDt; return s.life > 0; });
-      if (state.fx) state.fx = state.fx.filter((fx) => { fx.life -= rawDt; return fx.life > 0; });
-      if (dfx) {
-        dfx.timer -= rawDt;
-        for (const sh of (dfx.shards || [])) {
-          sh.x += sh.vx * rawDt * 0.72;
-          sh.y += sh.vy * rawDt * 0.72;
-          sh.vx *= Math.pow(0.28, rawDt);
-          sh.vy = sh.vy * Math.pow(0.28, rawDt) + 42 * rawDt;
-          sh.rot += sh.vrot * rawDt;
-          sh.life -= rawDt;
+  function loop(now) {
+    // Schedule next frame up front so a transient exception can never freeze or black-screen the game
+    global.requestAnimationFrame(loop);
+
+    try {
+      const rawDt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000));
+      lastFrame = now;
+      const dlgOpen = Boolean(XLY.Dialogue && XLY.Dialogue.isOpen());
+      if (dlgOpen) XLY.Dialogue.tick(rawDt);
+
+      if (state.mode === 'intro' && introCtx) {
+        state.introTime += rawDt;
+        if (!state.introRumblePlayed && state.introTime >= 0.12) {
+          state.introRumblePlayed = true;
+          if (XLY.Audio && XLY.Audio.playIntroRumble) XLY.Audio.playIntroRumble();
         }
-        XLY.Renderer.renderGame(gameCtx, state, state.time);
-        if (dfx.timer <= 0) {
-          state.defeatFx = null;
+        if (!state.introSlashPlayed && state.introTime >= 2.18) {
+          state.introSlashPlayed = true;
+          if (XLY.Audio && XLY.Audio.playIntroSlash) XLY.Audio.playIntroSlash();
+        }
+        XLY.Renderer.drawIntroSplash(introCtx, C.CANVAS_W, C.CANVAS_H, state.introTime);
+        if (state.introTime >= (XLY.Renderer.INTRO_DURATION || 4.25)) {
+          finishIntro(false);
+        }
+      } else if (state.mode === 'leisure') {
+        state.fishCursorPos = (state.fishCursorPos || 50) + (state.fishCursorDir || 1) * rawDt * 128;
+        if (state.fishCursorPos >= 96) { state.fishCursorPos = 96; state.fishCursorDir = -1; }
+        else if (state.fishCursorPos <= 4) { state.fishCursorPos = 4; state.fishCursorDir = 1; }
+        const curEl = typeof document !== 'undefined' ? document.querySelector('#fish-cursor') : null;
+        if (curEl) curEl.style.left = `${state.fishCursorPos}%`;
+      } else if (state.mode === 'title' && titleCtx) {
+        if (titleCanvas && titleCanvas.width <= 2) syncCanvasResolutions();
+        XLY.Renderer.drawTitleBackdrop(titleCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
+      } else if (state.mode === 'layout_edit' && gameCtx) {
+        if (state.currentRoom) {
+          XLY.Renderer.renderGame(gameCtx, state, state.time);
+        } else {
+          XLY.Renderer.drawTitleBackdrop(gameCtx, C.CANVAS_W, C.CANVAS_H, now / 1000);
+        }
+      } else if (state.mode === 'defeating' && gameCtx) {
+        const dfx = state.defeatFx;
+        state.time += rawDt * 0.25;
+        state.shake = Math.max(0, (state.shake || 0) - rawDt * 24);
+        state.rings = state.rings.filter((r) => { r.life -= rawDt; r.r += (r.maxR - r.r) * Math.min(1, rawDt * 8); return r.life > 0; });
+        state.beams = state.beams.filter((bm) => { bm.life -= rawDt; return bm.life > 0; });
+        state.slashes = state.slashes.filter((s) => { s.life -= rawDt; return s.life > 0; });
+        if (state.fx) state.fx = state.fx.filter((fx) => { fx.life -= rawDt; return fx.life > 0; });
+        if (dfx) {
+          dfx.timer -= rawDt;
+          for (const sh of (dfx.shards || [])) {
+            sh.x += sh.vx * rawDt * 0.72;
+            sh.y += sh.vy * rawDt * 0.72;
+            sh.vx *= Math.pow(0.28, rawDt);
+            sh.vy = sh.vy * Math.pow(0.28, rawDt) + 42 * rawDt;
+            sh.rot += sh.vrot * rawDt;
+            sh.life -= rawDt;
+          }
+          XLY.Renderer.renderGame(gameCtx, state, state.time);
+          if (dfx.timer <= 0) {
+            state.defeatFx = null;
+            finishRun(false);
+          }
+        } else {
           finishRun(false);
         }
-      } else {
-        finishRun(false);
-      }
-    } else if (state.mode === 'playing' || state.mode === 'hub') {
-      if (!dlgOpen) {
-        state.transitionCooldown = Math.max(0, state.transitionCooldown - rawDt);
-        state.mouseIdleTimer = (state.mouseIdleTimer || 0) + rawDt;
-        if (XLY.Save.data.settings.autoAim !== false && state.player) {
-          const touchAuto = state.isTouchMode && !state.input.manualAim;
-          const desktopAuto = !state.isTouchMode && state.input.firing && (state.mouseIdleTimer || 0) > 0.55;
-          if (touchAuto || desktopAuto) {
-            const autoAngle = XLY.Combat.findAutoAimAngle(state);
-            if (autoAngle !== null) {
-              state.player.aimAngle = XLY.Combat.smoothAngleToward
-                ? XLY.Combat.smoothAngleToward(state.player.aimAngle, autoAngle, rawDt * 20)
-                : autoAngle;
-            } else if (touchAuto) {
-              const mvx = (state.input.moveX || 0) + (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0);
-              const mvy = (state.input.moveY || 0) + (state.input.down ? 1 : 0) - (state.input.up ? 1 : 0);
-              if (Math.hypot(mvx, mvy) > 0.15) {
-                state.player.aimAngle = Math.atan2(mvy, mvx);
+      } else if (state.mode === 'playing' || state.mode === 'hub') {
+        // Reclaim hidden titleCanvas GPU memory while actively playing on mobile
+        if (titleCanvas && titleCanvas.width > 2 && state.isTouchMode) {
+          titleCanvas.width = 1;
+          titleCanvas.height = 1;
+        }
+        if (!dlgOpen) {
+          state.transitionCooldown = Math.max(0, state.transitionCooldown - rawDt);
+          state.mouseIdleTimer = (state.mouseIdleTimer || 0) + rawDt;
+          if (XLY.Save.data.settings.autoAim !== false && state.player) {
+            const touchAuto = state.isTouchMode && !state.input.manualAim;
+            const desktopAuto = !state.isTouchMode && state.input.firing && (state.mouseIdleTimer || 0) > 0.55;
+            if (touchAuto || desktopAuto) {
+              const autoAngle = XLY.Combat.findAutoAimAngle(state);
+              if (autoAngle !== null) {
+                state.player.aimAngle = XLY.Combat.smoothAngleToward
+                  ? XLY.Combat.smoothAngleToward(state.player.aimAngle, autoAngle, rawDt * 20)
+                  : autoAngle;
+              } else if (touchAuto) {
+                const mvx = (state.input.moveX || 0) + (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0);
+                const mvy = (state.input.moveY || 0) + (state.input.down ? 1 : 0) - (state.input.up ? 1 : 0);
+                if (Math.hypot(mvx, mvy) > 0.15) {
+                  state.player.aimAngle = Math.atan2(mvy, mvx);
+                }
               }
             }
           }
-        }
-        XLY.Combat.updateCombat(state, rawDt);
-        if (state.mode === 'playing' && state.mp && state.mp.active && XLY.Multiplayer) {
-          XLY.Multiplayer.updateMultiplayer(state, rawDt);
-        }
-        if (state.mode === 'hub') {
-          if (XLY.Hub && XLY.Hub.updateHubWorld) XLY.Hub.updateHubWorld(state, rawDt);
-          if (state.tutorial.active) updateTutorial(rawDt);
-          if (state.wadAnchor && state.player && Math.hypot(state.player.x - state.wadAnchor.x, state.player.y - state.wadAnchor.y) > 125) {
-            if (XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
-            state.wadAnchor = null;
+          XLY.Combat.updateCombat(state, rawDt);
+          if (state.mode === 'playing' && state.mp && state.mp.active && XLY.Multiplayer) {
+            XLY.Multiplayer.updateMultiplayer(state, rawDt);
           }
-          checkDoorTransitions();
-        } else if (state.mode === 'playing') {
-          if (XLY.Hub && XLY.Hub.updateAmbientEffects) XLY.Hub.updateAmbientEffects(state, rawDt);
-          checkDoorTransitions();
+          if (state.mode === 'hub') {
+            if (XLY.Hub && XLY.Hub.updateHubWorld) XLY.Hub.updateHubWorld(state, rawDt);
+            if (state.tutorial.active) updateTutorial(rawDt);
+            if (state.wadAnchor && state.player && Math.hypot(state.player.x - state.wadAnchor.x, state.player.y - state.wadAnchor.y) > 125) {
+              if (XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
+              state.wadAnchor = null;
+            }
+            checkDoorTransitions();
+          } else if (state.mode === 'playing') {
+            if (XLY.Hub && XLY.Hub.updateAmbientEffects) XLY.Hub.updateAmbientEffects(state, rawDt);
+            checkDoorTransitions();
+          }
         }
+        XLY.Renderer.renderGame(gameCtx, state, state.time);
+        if (state.mode === 'playing' && state.floor) {
+          XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator, state);
+        }
+        XLY.UI.updateHud(state);
       }
-      XLY.Renderer.renderGame(gameCtx, state, state.time);
-      if (state.mode === 'playing') XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator, state);
-      XLY.UI.updateHud(state);
+      loopErrorCount = 0;
+    } catch (err) {
+      loopErrorCount++;
+      if (loopErrorCount <= 3 && typeof console !== 'undefined' && console.error) {
+        console.error('[XLY loop recovered]', err);
+      }
     }
+  }
 
-    global.requestAnimationFrame(loop);
+  function isMobileGpuConstrained() {
+    if (state.isTouchMode) return true;
+    try {
+      const nav = global.navigator;
+      const ua = (nav && nav.userAgent) ? String(nav.userAgent) : '';
+      if (global.Capacitor && typeof global.Capacitor.isNativePlatform === 'function' && global.Capacitor.isNativePlatform()) {
+        return true;
+      }
+      if (/android|iphone|ipad|ipod|mobile|harmonyos/i.test(ua)) return true;
+    } catch (_) {}
+    return false;
   }
 
   function syncCanvasResolutions() {
     if (!gameCanvas || !XLY.Renderer || !XLY.Renderer.computeRenderScale) return;
     const quality = (XLY.Save.data.settings && XLY.Save.data.settings.renderQuality) || 'ultra';
-    const dpr = Math.max(1, Number(global.devicePixelRatio) || 1);
+    const mobileCap = isMobileGpuConstrained();
+    const rawDpr = Math.max(1, Number(global.devicePixelRatio) || 1);
+    const dpr = mobileCap ? Math.min(1.5, rawDpr) : rawDpr;
     const gRect = gameCanvas.getBoundingClientRect();
     const displayW = gRect.width > 0 ? gRect.width : (global.innerWidth || C.CANVAS_W);
-    const scale = XLY.Renderer.computeRenderScale(displayW, C.CANVAS_W, dpr, quality);
+    let scale = XLY.Renderer.computeRenderScale(displayW, C.CANVAS_W, dpr, mobileCap && quality === 'ultra' ? 'high' : quality);
+    if (mobileCap) scale = Math.min(1.5, scale);
     const targetW = Math.round(C.CANVAS_W * scale);
     const targetH = Math.round(C.CANVAS_H * scale);
 
-    if (Math.abs(gameCanvas.width - targetW) >= 2 || Math.abs(gameCanvas.height - targetH) >= 2) {
+    let resizedGame = false;
+    if (Math.abs(gameCanvas.width - targetW) >= 4 || Math.abs(gameCanvas.height - targetH) >= 4) {
       gameCanvas.width = targetW;
       gameCanvas.height = targetH;
+      resizedGame = true;
     }
-    if (titleCanvas && (Math.abs(titleCanvas.width - targetW) >= 2 || Math.abs(titleCanvas.height - targetH) >= 2)) {
-      titleCanvas.width = targetW;
-      titleCanvas.height = targetH;
+    if (titleCanvas) {
+      if (state.mode === 'title' || !mobileCap) {
+        const tw = mobileCap ? Math.min(targetW, C.CANVAS_W) : targetW;
+        const th = mobileCap ? Math.min(targetH, C.CANVAS_H) : targetH;
+        if (Math.abs(titleCanvas.width - tw) >= 4 || Math.abs(titleCanvas.height - th) >= 4) {
+          titleCanvas.width = tw;
+          titleCanvas.height = th;
+        }
+      } else if (titleCanvas.width > 2) {
+        titleCanvas.width = 1;
+        titleCanvas.height = 1;
+      }
     }
-    if (introCanvas && (Math.abs(introCanvas.width - targetW) >= 2 || Math.abs(introCanvas.height - targetH) >= 2)) {
-      introCanvas.width = targetW;
-      introCanvas.height = targetH;
+    if (introCanvas) {
+      if (state.mode === 'intro') {
+        const iw = mobileCap ? Math.min(targetW, C.CANVAS_W) : targetW;
+        const ih = mobileCap ? Math.min(targetH, C.CANVAS_H) : targetH;
+        if (Math.abs(introCanvas.width - iw) >= 4 || Math.abs(introCanvas.height - ih) >= 4) {
+          introCanvas.width = iw;
+          introCanvas.height = ih;
+        }
+      } else if (introCanvas.width > 2) {
+        introCanvas.width = 1;
+        introCanvas.height = 1;
+      }
     }
     if (miniCanvas) {
       const mw = C.MINIMAP_W || 168;
       const mh = C.MINIMAP_H || 126;
-      const miniScale = quality === 'standard' ? 1 : Math.min(3, Math.max(1.5, dpr));
+      const miniScale = quality === 'standard' ? 1 : (mobileCap ? 1.5 : Math.min(3, Math.max(1.5, dpr)));
       const mtw = Math.round(mw * miniScale);
       const mth = Math.round(mh * miniScale);
       if (Math.abs(miniCanvas.width - mtw) >= 2 || Math.abs(miniCanvas.height - mth) >= 2) {
@@ -3335,11 +3439,12 @@
     if (XLY.Sprites && XLY.Sprites.setRenderScale) {
       XLY.Sprites.setRenderScale(scale);
     }
-    if (XLY.Sprites && XLY.Sprites.clearRoomCache) {
-      XLY.Sprites.clearRoomCache();
-    }
-    if (XLY.Renderer && XLY.Renderer.clearCaches) {
-      XLY.Renderer.clearCaches();
+    if (resizedGame) {
+      if (XLY.Sprites && XLY.Sprites.clearRoomCache) XLY.Sprites.clearRoomCache();
+      if (XLY.Renderer && XLY.Renderer.clearCaches) XLY.Renderer.clearCaches();
+      if (gameCtx && state.currentRoom && (state.mode === 'playing' || state.mode === 'hub')) {
+        XLY.Renderer.renderGame(gameCtx, state, state.time);
+      }
     }
   }
 
@@ -3391,8 +3496,16 @@
     });
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden && (state.mode === 'playing' || state.mode === 'route' || state.mode === 'pause')) {
-          XLY.Save.saveActiveRun(state);
+        if (document.hidden) {
+          if (state.mode === 'playing' || state.mode === 'route' || state.mode === 'pause') {
+            XLY.Save.saveActiveRun(state);
+          }
+          clearInputs();
+          if (XLY.Touch) XLY.Touch.resetInputs(state);
+        } else {
+          lastFrame = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+          if (XLY.Audio && XLY.Audio.unlock) XLY.Audio.unlock();
+          scheduleResizeSync();
         }
       });
     }

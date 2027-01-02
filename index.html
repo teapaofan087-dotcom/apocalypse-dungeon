@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102n" />
+  <link rel="stylesheet" href="css/style.css?v=20270102o" />
 </head>
 <body>
   <div id="game-shell">
@@ -958,6 +958,11 @@
               <input id="input-mp-join-code" type="text" maxlength="10" placeholder="输入房间码（如 XLY123）…" />
               <button id="btn-mp-join" class="btn-secondary" type="button">加入房间</button>
             </div>
+            <div class="mp-lan-row">
+              <input id="input-mp-relay-url" type="text" maxlength="96" placeholder="局域网主机IP（手机/异机连电脑填，如 192.168.1.5:18765）" />
+              <button id="btn-mp-probe-relay" class="mini-toggle-btn" type="button">连接主机</button>
+            </div>
+            <div id="mp-lan-hint" class="mp-lan-hint">提示：同 Wi-Fi 下手机/另一台电脑填入房主电脑局域网地址即可房间码直连。</div>
           </div>
           <div class="mp-p2p-box">
             <div class="sub-head">公网 P2P 直连（无服务器 WebRTC）</div>
@@ -1022,26 +1027,26 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102n"></script>
-  <script src="js/audio.js?v=20270102n"></script>
-  <script src="js/data-biomes.js?v=20270102n"></script>
-  <script src="js/data-items.js?v=20270102n"></script>
-  <script src="js/data-enemies.js?v=20270102n"></script>
-  <script src="js/data-progression.js?v=20270102n"></script>
-  <script src="js/city.js?v=20270102n"></script>
-  <script src="js/indie.js?v=20270102n"></script>
-  <script src="js/story-data.js?v=20270102n"></script>
-  <script src="js/dialogue.js?v=20270102n"></script>
-  <script src="js/dungeon.js?v=20270102n"></script>
-  <script src="js/hub.js?v=20270102n"></script>
-  <script src="js/sprites.js?v=20270102n"></script>
-  <script src="js/combat.js?v=20270102n"></script>
-  <script src="js/multiplayer.js?v=20270102n"></script>
-  <script src="js/renderer.js?v=20270102n"></script>
-  <script src="js/ui.js?v=20270102n"></script>
-  <script src="js/codex.js?v=20270102n"></script>
-  <script src="js/touch.js?v=20270102n"></script>
-  <script src="js/updater.js?v=20270102n"></script>
-  <script src="js/game.js?v=20270102n"></script>
+  <script src="js/constants.js?v=20270102o"></script>
+  <script src="js/audio.js?v=20270102o"></script>
+  <script src="js/data-biomes.js?v=20270102o"></script>
+  <script src="js/data-items.js?v=20270102o"></script>
+  <script src="js/data-enemies.js?v=20270102o"></script>
+  <script src="js/data-progression.js?v=20270102o"></script>
+  <script src="js/city.js?v=20270102o"></script>
+  <script src="js/indie.js?v=20270102o"></script>
+  <script src="js/story-data.js?v=20270102o"></script>
+  <script src="js/dialogue.js?v=20270102o"></script>
+  <script src="js/dungeon.js?v=20270102o"></script>
+  <script src="js/hub.js?v=20270102o"></script>
+  <script src="js/sprites.js?v=20270102o"></script>
+  <script src="js/combat.js?v=20270102o"></script>
+  <script src="js/multiplayer.js?v=20270102o"></script>
+  <script src="js/renderer.js?v=20270102o"></script>
+  <script src="js/ui.js?v=20270102o"></script>
+  <script src="js/codex.js?v=20270102o"></script>
+  <script src="js/touch.js?v=20270102o"></script>
+  <script src="js/updater.js?v=20270102o"></script>
+  <script src="js/game.js?v=20270102o"></script>
 </body>
 </html>

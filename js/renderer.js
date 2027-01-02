@@ -22,8 +22,15 @@
   let lightCanvas = null;
   let lightCtx = null;
 
+  function releaseCanvas(cv) {
+    if (!cv) return;
+    try { cv.width = 0; cv.height = 0; } catch (_) {}
+  }
+
   function clearCaches() {
+    for (const cv of glowCache.values()) releaseCanvas(cv);
     glowCache.clear();
+    releaseCanvas(lightCanvas);
     lightCanvas = null;
     lightCtx = null;
   }
@@ -36,14 +43,30 @@
     };
   }
 
+  function hexOrCssWithAlpha(color, alphaHex) {
+    const c = String(color || '#fde047').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(c)) return `${c}${alphaHex}`;
+    if (/^#[0-9a-fA-F]{3}$/.test(c)) {
+      return `#${c[1]}${c[1]}${c[2]}${c[2]}${c[3]}${c[3]}${alphaHex}`;
+    }
+    if (/^#[0-9a-fA-F]{8}$/.test(c)) return `${c.slice(0, 7)}${alphaHex}`;
+    const rgb = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (rgb) {
+      const a = (parseInt(alphaHex, 16) / 255).toFixed(3);
+      return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${a})`;
+    }
+    return `rgba(253, 224, 71, ${(parseInt(alphaHex, 16) / 255).toFixed(3)})`;
+  }
+
   function getGlowSprite(color) {
     if (typeof document === 'undefined') return null;
-    const key = String(color || '#fde047');
+    const key = String(color || '#fde047').trim() || '#fde047';
     const cached = glowCache.get(key);
     if (cached) return cached;
     if (glowCache.size >= MAX_GLOW_CACHE) {
-      const oldest = glowCache.keys().next().value;
-      glowCache.delete(oldest);
+      const oldestKey = glowCache.keys().next().value;
+      releaseCanvas(glowCache.get(oldestKey));
+      glowCache.delete(oldestKey);
     }
     const cv = document.createElement('canvas');
     if (!cv || typeof cv.getContext !== 'function') return null;
@@ -51,13 +74,22 @@
     cv.height = 64;
     const gctx = cv.getContext('2d');
     if (gctx) {
-      const g = gctx.createRadialGradient(32, 32, 1, 32, 32, 31);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.28, key);
-      g.addColorStop(0.68, `${key}44`);
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      gctx.fillStyle = g;
-      gctx.fillRect(0, 0, 64, 64);
+      try {
+        const g = gctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.28, key);
+        g.addColorStop(0.68, hexOrCssWithAlpha(key, '44'));
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        gctx.fillStyle = g;
+        gctx.fillRect(0, 0, 64, 64);
+      } catch (_) {
+        const g = gctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.3, '#fde047');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        gctx.fillStyle = g;
+        gctx.fillRect(0, 0, 64, 64);
+      }
     }
     glowCache.set(key, cv);
     return cv;
@@ -266,14 +298,16 @@
     lctx.fillStyle = amb;
     lctx.fillRect(0, 0, LIGHT_W, LIGHT_H);
 
-    // Punch warm & colored dynamic point lights onto the quarter-res lightmap
+    // Punch warm & colored dynamic point lights onto the quarter-res lightmap (capped on mobile GPUs)
     lctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < lights.length; i++) {
+    const maxLights = state && state.isTouchMode ? Math.min(10, lights.length) : lights.length;
+    for (let i = 0; i < maxLights; i++) {
       const lt = lights[i];
       drawGlow(lctx, lt.x * LIGHT_SCALE, lt.y * LIGHT_SCALE, lt.r * LIGHT_SCALE, lt.color, lt.a);
     }
 
     // Multiply soft lightmap across the entire rendered frame
+    if (!lm.canvas || lm.canvas.width <= 0 || lm.canvas.height <= 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'multiply';
     ctx.globalAlpha = (state.floor && state.floor.mutator === 'darkness') ? 0.96 : (quality === 'ultra' ? 0.86 : 0.68);
@@ -283,7 +317,7 @@
   }
 
   function renderBloomAndShafts(ctx, state, room, biome, time, quality) {
-    if (quality === 'standard') return;
+    if (quality === 'standard' || (state && state.isTouchMode)) return;
     const p = state.player;
     const isWarm = room.type === 'hub' || room.type === 'hub_kitchen' || room.type === 'hub_citadel';
     const shaftCol = room.type === 'hub_fishing'
@@ -2895,6 +2929,7 @@
     drawIntroSplash,
     renderGame,
     renderMinimap,
+    drawGlow,
     clearCaches,
     getPerfStats
   };

@@ -65,10 +65,15 @@
   const SYNC_INTERVAL = 1 / 20; // 20Hz state snapshots
   const RELAY_MATCH_POLL_INTERVAL = 1 / 16;
   const RELAY_LOBBY_POLL_MS = 450;
-  const ICE_GATHER_TIMEOUT_MS = 3500;
+  const ICE_GATHER_TIMEOUT_MS = 4500;
   const RTC_CONFIG = {
-    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' }
+    ]
   };
+  const RELAY_STORAGE_KEY = 'xly_mp_relay_base';
 
   const BOT_ROSTER = [
     { charId: 'blade_saint', name: '星穹影刃', weaponId: 'chainsaw_blade' },
@@ -106,7 +111,18 @@
     return typeof global.RTCPeerConnection === 'function';
   }
 
+  function readSavedRelayBase() {
+    try {
+      if (global.localStorage) {
+        return String(global.localStorage.getItem(RELAY_STORAGE_KEY) || '').trim();
+      }
+    } catch {}
+    return '';
+  }
+
   function getDefaultRelayBase() {
+    const saved = readSavedRelayBase();
+    if (saved) return saved;
     try {
       const loc = global.location || (global.window && global.window.location);
       if (loc && (loc.protocol === 'http:' || loc.protocol === 'https:')) {
@@ -119,8 +135,29 @@
   }
 
   function normalizeBaseUrl(baseUrl) {
-    const raw = typeof baseUrl === 'string' ? baseUrl.trim() : getDefaultRelayBase();
+    let raw = typeof baseUrl === 'string' && baseUrl.trim() ? baseUrl.trim() : getDefaultRelayBase();
+    if (!raw) return '';
+    if (!/^https?:\/\//i.test(raw)) {
+      raw = `http://${raw}`;
+    }
     return raw.replace(/\/+$/, '');
+  }
+
+  function setRelayBase(url) {
+    const trimmed = String(url || '').trim();
+    const normalized = trimmed ? normalizeBaseUrl(trimmed) : '';
+    try {
+      if (global.localStorage) {
+        if (normalized) global.localStorage.setItem(RELAY_STORAGE_KEY, normalized);
+        else global.localStorage.removeItem(RELAY_STORAGE_KEY);
+      }
+    } catch {}
+    session.relayBase = normalized || normalizeBaseUrl('');
+    return session.relayBase;
+  }
+
+  function getRelayBase() {
+    return session.relayBase || normalizeBaseUrl('');
   }
 
   function encodeBase64Utf8(str) {
@@ -364,6 +401,8 @@
 
   // ==================== Session & Transport Layer ====================
   const stateListeners = new Set();
+  const matchStartListeners = new Set();
+  const roomSyncListeners = new Set();
   const incomingQueue = [];
   const MAX_INCOMING_QUEUE = 120;
 
@@ -371,6 +410,7 @@
   let rtcPc = null;
   let rtcDc = null;
   let relayLobbyTimer = null;
+  let channelHelloTimer = null;
   let relayPollInFlight = false;
   let activeMatchStateRef = null;
 
@@ -388,6 +428,7 @@
     peerId: null,
     relayBase: '',
     relayAvailable: false,
+    lanUrls: [],
     pingMs: 0
   };
 
@@ -404,7 +445,9 @@
       remoteInfo: session.remoteInfo ? { ...session.remoteInfo } : null,
       meta: session.meta ? { ...session.meta } : null,
       peerId: session.peerId,
+      relayBase: session.relayBase || normalizeBaseUrl(''),
       relayAvailable: session.relayAvailable,
+      lanUrls: Array.isArray(session.lanUrls) ? session.lanUrls.slice() : [],
       pingMs: session.pingMs
     };
   }
@@ -424,6 +467,25 @@
     if (typeof cb !== 'function') return () => {};
     stateListeners.add(cb);
     return () => stateListeners.delete(cb);
+  }
+
+  function onMatchStart(cb) {
+    if (typeof cb !== 'function') return () => {};
+    matchStartListeners.add(cb);
+    return () => matchStartListeners.delete(cb);
+  }
+
+  function onRoomSync(cb) {
+    if (typeof cb !== 'function') return () => {};
+    roomSyncListeners.add(cb);
+    return () => roomSyncListeners.delete(cb);
+  }
+
+  function stopChannelHelloTimer() {
+    if (channelHelloTimer !== null) {
+      clearInterval(channelHelloTimer);
+      channelHelloTimer = null;
+    }
   }
 
   function enqueueIncoming(packet) {
@@ -450,6 +512,7 @@
       return;
     }
     if (packet.type === 'hello_ack') {
+      stopChannelHelloTimer();
       if (packet.info) session.remoteInfo = { ...packet.info };
       if (packet.meta) session.meta = { ...packet.meta };
       if (packet.mode) session.mode = packet.mode === 'pvp' ? 'pvp' : 'coop';
@@ -458,7 +521,37 @@
       emitStateChange();
       return;
     }
+    if (packet.type === 'match_start') {
+      stopChannelHelloTimer();
+      if (packet.info) session.remoteInfo = { ...packet.info };
+      const mode = packet.mode === 'pvp' ? 'pvp' : 'coop';
+      const biomeId = String(packet.biomeId || (session.meta && session.meta.biomeId) || 'vault');
+      session.mode = mode;
+      session.meta = Object.assign({}, session.meta || {}, { mode, biomeId });
+      session.connected = true;
+      session.statusText = `联机对局已启动（${mode === 'pvp' ? 'PvP对战' : 'Co-op刷关'}）`;
+      emitStateChange();
+      for (const cb of matchStartListeners) {
+        try {
+          cb({ mode, biomeId, info: packet.info || session.remoteInfo, ts: packet.ts || Date.now() });
+        } catch {
+          // Isolate callback errors
+        }
+      }
+      return;
+    }
+    if (packet.type === 'room_sync') {
+      for (const cb of roomSyncListeners) {
+        try {
+          cb(packet);
+        } catch {
+          // Isolate callback errors
+        }
+      }
+      return;
+    }
     if (packet.type === 'peer_left') {
+      stopChannelHelloTimer();
       session.connected = false;
       session.statusText = '对方已断开连接';
       emitStateChange();
@@ -495,6 +588,7 @@
 
   function teardownTransports(notifyPeer) {
     stopLobbyPollTimer();
+    stopChannelHelloTimer();
     if (notifyPeer && session.active) {
       if (session.transport === 'relay' && hasFetch() && session.code && session.peerId) {
         const url = `${session.relayBase}/api/mp/leave`;
@@ -628,9 +722,12 @@
       session.relayAvailable = ok;
       if (ok) {
         session.relayBase = base;
+        session.lanUrls = Array.isArray(data.lanUrls) ? data.lanUrls : [];
         session.pingMs = Math.max(1, Date.now() - start);
+      } else {
+        session.lanUrls = [];
       }
-      return { ok, mode: (data && data.mode) || 'lan_relay', rooms: (data && data.rooms) || 0, baseUrl: base };
+      return { ok, mode: (data && data.mode) || 'lan_relay', rooms: (data && data.rooms) || 0, lanUrls: session.lanUrls, baseUrl: base };
     } catch {
       if (timer) clearTimeout(timer);
       session.relayAvailable = false;
@@ -810,9 +907,11 @@
             emitStateChange();
             return { ok: true, code: session.code, peerId: data.peerId, role: 'guest', transport: 'relay', mode, meta: session.meta, hostInfo: data.hostInfo };
           }
-          if (preferTransport === 'relay') {
-            const errCode = (data && data.error) || 'join_failed';
-            session.statusText = errCode === 'room_not_found' ? '房间不存在或已过期' : '加入房间失败';
+          if (data && data.error && (res.status === 404 || res.status === 409 || preferTransport === 'relay')) {
+            const errCode = data.error || 'join_failed';
+            session.statusText = errCode === 'room_not_found'
+              ? `房间 ${code} 不存在或已过期`
+              : (errCode === 'room_full' ? `房间 ${code} 已满员` : '加入房间失败');
             emitStateChange();
             return { ok: false, error: errCode };
           }
@@ -843,6 +942,20 @@
       session.statusText = `正在连接双开房间 ${code}…`;
       attachBroadcastChannel(code);
       sendPacket({ type: 'hello_join', info: localInfo, ts: Date.now() });
+      if (typeof setInterval === 'function') {
+        let retries = 0;
+        channelHelloTimer = setInterval(() => {
+          retries++;
+          if (!session.active || session.connected || session.transport !== 'channel' || retries > 20) {
+            stopChannelHelloTimer();
+            return;
+          }
+          sendPacket({ type: 'hello_join', info: localInfo, ts: Date.now() });
+        }, 450);
+        if (channelHelloTimer && typeof channelHelloTimer.unref === 'function') {
+          channelHelloTimer.unref();
+        }
+      }
       emitStateChange();
       return { ok: true, code, peerId, role: 'guest', transport: 'channel', mode, meta: session.meta, hostInfo: null };
     }
@@ -1360,7 +1473,7 @@
       scaleCoopEnemies(state);
     }
 
-    if (!isBot && session.role === 'host') {
+    if (!isBot && !o.fromRemoteStart) {
       sendPacket({
         type: 'match_start',
         mode,
@@ -1490,9 +1603,10 @@
     return clamp(scaled, 1, PVP_SINGLE_HIT_CAP);
   }
 
-  function handlePvpRoundKO(state, winner) {
+  function handlePvpRoundKO(state, winner, opts) {
     const mp = state && state.mp;
     if (!mp || mp.mode !== 'pvp' || mp.roundOverTimer > 0 || mp.matchOver) return;
+    const o = opts || {};
 
     const p = state.player;
     const partner = mp.partner;
@@ -1521,11 +1635,11 @@
     const C = getConst();
     safeAddFloat(state, C.CENTER_X, C.CENTER_Y - 56, roundLabel, winner === 'p1' ? '#fde047' : '#fb7185', 20);
 
-    if (!mp.isBot) {
+    if (!mp.isBot && !o.fromRemote) {
       sendPacket({
         type: 'round_sync',
         round: mp.round,
-        winner: winner === 'p1' ? 'remote' : 'local',
+        winner: winner === 'p1' ? 'me' : 'you',
         p1Wins: mp.p1Wins,
         p2Wins: mp.p2Wins,
         ts: Date.now()
@@ -1682,7 +1796,7 @@
     safeAddFloat(state, partner.x, partner.y - 26, `-${finalDmg}`, isPvp ? '#fde047' : '#fb7185', 15);
     safeAudio(isPvp ? 'playHit' : 'playPlayerHurt', isPvp ? finalDmg >= 4 : undefined);
 
-    if (!mp.isBot && !o.fromRemote && !o.isStorm) {
+    if (!mp.isBot && o.sendNetworkHit && !o.fromRemote && !o.isStorm) {
       sendHitEvent('partner', dmg, fromX, fromY);
     }
 
@@ -2016,6 +2130,16 @@
         // P1 bullets hitting P2
         if (b.fromPlayer && !b.fromPartner) {
           if (dist(b.x, b.y, partner.x, partner.y) <= (partner.radius || 15) + (b.radius || 5)) {
+            if (!mp.isBot) {
+              // In networked PvP, the synced bullet resolves authoritatively on P2's client (avoid double-damage)
+              safeBurst(state, b.x, b.y, '#fb7185', 6, 120);
+              safeAudio('playHit', false);
+              if ((b.pierce || 0) > 0) {
+                b.pierce -= 1;
+                kept.push(b);
+              }
+              continue;
+            }
             const hit = damagePartner(state, b.damage || 10, b.x, b.y);
             if (hit) {
               if ((b.pierce || 0) > 0) {
@@ -2060,7 +2184,7 @@
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             if (Math.abs(diff) < 1.15) {
-              damagePartner(state, 12, s.x, s.y);
+              damagePartner(state, 12, s.x, s.y, { sendNetworkHit: true });
             }
           }
           // Cleave P2 bullets inside P1 slash arc
@@ -2082,7 +2206,7 @@
           if (lenSq > 1) {
             const t = clamp(((partner.x - bm.x1) * segX + (partner.y - bm.y1) * segY) / lenSq, 0, 1);
             if (dist(bm.x1 + segX * t, bm.y1 + segY * t, partner.x, partner.y) <= (partner.radius || 15) + (bm.width || 8) * 0.6) {
-              damagePartner(state, 14, bm.x1, bm.y1);
+              damagePartner(state, 14, bm.x1, bm.y1, { sendNetworkHit: true });
             }
           }
         }
@@ -2430,7 +2554,8 @@
         mp.pvpPickups = mp.pvpPickups.filter((x) => x.id !== pkt.id);
       } else if (pkt.type === 'round_sync' && mp.mode === 'pvp') {
         if (!mp.matchOver && mp.roundOverTimer <= 0 && pkt.round === mp.round) {
-          handlePvpRoundKO(state, pkt.winner === 'local' ? 'p1' : 'p2');
+          const localWon = pkt.winner === 'you' || pkt.winner === 'local';
+          handlePvpRoundKO(state, localWon ? 'p1' : 'p2', { fromRemote: true });
         }
       } else if (pkt.type === 'chat' && pkt.text) {
         mp.chatFeed.push({
@@ -2582,6 +2707,8 @@
 
     // Session & Transports
     getSession,
+    setRelayBase,
+    getRelayBase,
     probeRelay,
     createRoom,
     joinRoom,
@@ -2591,6 +2718,8 @@
     acceptP2PAnswer,
     startBotSession,
     onStateChange,
+    onMatchStart,
+    onRoomSync,
 
     // Entities, Arena & Match Lifecycle
     createPartnerEntity,

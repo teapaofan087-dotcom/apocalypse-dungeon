@@ -6,20 +6,45 @@
 
   const tileCache = {};
   const roomArchCache = new Map();
-  const MAX_ROOM_ARCH_CACHE = 6;
   let tileRenderScale = 2;
 
+  function isMobileRuntime() {
+    try {
+      const nav = global.navigator;
+      const ua = (nav && nav.userAgent) ? String(nav.userAgent) : '';
+      if (global.Capacitor && typeof global.Capacitor.isNativePlatform === 'function' && global.Capacitor.isNativePlatform()) {
+        return true;
+      }
+      if (/android|iphone|ipad|ipod|mobile|harmonyos/i.test(ua)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function getMaxRoomArchCache() {
+    return isMobileRuntime() ? 2 : 6;
+  }
+
+  function releaseCanvas(cv) {
+    if (!cv) return;
+    try { cv.width = 0; cv.height = 0; } catch (_) {}
+  }
+
   function setRenderScale(scale) {
-    const next = Math.max(1, Math.min(3, Math.ceil(Number(scale) || 2)));
+    const raw = Number(scale) || 2;
+    const cap = isMobileRuntime() ? 1.5 : 3;
+    const next = isMobileRuntime()
+      ? Math.max(1, Math.min(cap, Math.round(raw * 2) / 2))
+      : Math.max(1, Math.min(cap, Math.ceil(raw)));
     if (next !== tileRenderScale) {
       tileRenderScale = next;
-      Object.keys(tileCache).forEach((k) => { delete tileCache[k]; });
-      roomArchCache.clear();
+      Object.keys(tileCache).forEach((k) => { releaseCanvas(tileCache[k]); delete tileCache[k]; });
+      clearRoomCache();
     }
     return tileRenderScale;
   }
 
   function clearRoomCache() {
+    for (const cv of roomArchCache.values()) releaseCanvas(cv);
     roomArchCache.clear();
   }
 
@@ -203,8 +228,11 @@
     const cacheKey = computeRoomArchKey(room, biomeId);
     let cached = typeof document !== 'undefined' ? roomArchCache.get(cacheKey) : null;
     if (!cached && typeof document !== 'undefined') {
-      if (roomArchCache.size >= MAX_ROOM_ARCH_CACHE) {
-        roomArchCache.delete(roomArchCache.keys().next().value);
+      const maxRooms = getMaxRoomArchCache();
+      while (roomArchCache.size >= maxRooms) {
+        const oldestKey = roomArchCache.keys().next().value;
+        releaseCanvas(roomArchCache.get(oldestKey));
+        roomArchCache.delete(oldestKey);
       }
       const cv = document.createElement('canvas');
       const sctx = (cv && typeof cv.getContext === 'function') ? cv.getContext('2d') : null;

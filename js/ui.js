@@ -2891,6 +2891,22 @@
       codeDisp.textContent = sess.code ? `房间码：${sess.code}` : '房间码：—';
     }
 
+    const relayInput = $('input-mp-relay-url');
+    if (relayInput && !relayInput.value && sess.relayBase && !/^(https?:\/\/)?(localhost|127\.0\.0\.1|teapaofan087-dotcom\.github\.io)/i.test(sess.relayBase)) {
+      relayInput.value = sess.relayBase;
+    }
+
+    const lanHint = $('mp-lan-hint');
+    if (lanHint) {
+      if (Array.isArray(sess.lanUrls) && sess.lanUrls.length > 0) {
+        lanHint.textContent = `📡 本机局域网主机地址：${sess.lanUrls[0].replace(/\/$/, '')}（同 Wi-Fi 好友填入上方即可加入）`;
+      } else if (sess.relayAvailable && sess.relayBase) {
+        lanHint.textContent = `📡 已连通局域网中继：${sess.relayBase}`;
+      } else {
+        lanHint.textContent = '提示：同 Wi-Fi 下手机/异机填入房主电脑 IP:18765（或 IP:8765）点「连接主机」即可房间码直连；跨网请用右侧公网 P2P。';
+      }
+    }
+
     const discBtn = $('btn-mp-disconnect');
     if (discBtn) discBtn.disabled = !sess.active;
 

@@ -6,7 +6,7 @@ on:
       release_tag:
         description: 'GitHub Release tag name'
         required: false
-        default: 'v3.3.0'
+        default: 'v3.3.1'
   push:
     tags:
       - 'v*'
@@ -148,7 +148,7 @@ jobs:
         run: |
           TAG="$TAG_NAME"
           if [ "$TAG" = "main" ] || [ -z "$TAG" ]; then
-            TAG="v3.3.0"
+            TAG="v3.3.1"
           fi
           ls -lh release-assets
           if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
