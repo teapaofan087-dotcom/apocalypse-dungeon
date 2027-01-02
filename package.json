@@ -1,0 +1,51 @@
+{
+  "name": "apocalypse-dungeon",
+  "version": "3.2.0",
+  "description": "Apocalypse Dungeon - HTML5 Canvas Action Roguelike (Desktop & Android builds)",
+  "main": "desktop/main.cjs",
+  "private": true,
+  "scripts": {
+    "test": "node test-logic.mjs",
+    "start": "node server.mjs",
+    "icons": "node scripts/generate-icons.mjs",
+    "prepare:www": "node scripts/prepare-www.mjs",
+    "desktop:dev": "node scripts/generate-icons.mjs && node scripts/prepare-www.mjs && electron .",
+    "build:win": "node scripts/generate-icons.mjs && node scripts/prepare-www.mjs && electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "com.teapaofan.apocalypsedungeon",
+    "productName": "ApocalypseDungeon",
+    "asar": false,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "desktop/**/*",
+      "server.mjs",
+      "www/**/*",
+      "assets/icon.ico",
+      "assets/icon-512.png"
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "ApocalypseDungeon-Windows-x64.exe"
+    }
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/cli": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8"
+  }
+}

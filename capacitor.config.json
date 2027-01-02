@@ -1,0 +1,14 @@
+{
+  "appId": "com.teapaofan.apocalypsedungeon",
+  "appName": "末世地牢",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#06070c",
+    "webContentsDebuggingEnabled": false
+  }
+}

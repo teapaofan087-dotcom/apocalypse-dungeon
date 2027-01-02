@@ -1,0 +1,11 @@
+node_modules/
+dist/
+www/
+android/
+assets/
+*.apk
+*.exe
+*.keystore
+*.jks
+*.p12
+package-lock.json

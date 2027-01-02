@@ -5,7 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8765);
 const HOST = process.env.HOST || '0.0.0.0';
 
@@ -318,48 +318,51 @@ async function handleMpApi(req, res, parsedUrl) {
 }
 
 // ==================== HTTP Static + Relay Server ====================
-const server = http.createServer((req, res) => {
-  let parsedUrl;
-  try {
-    parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
-  } catch {
-    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Bad Request');
-    return;
-  }
-
-  const urlPath = parsedUrl.pathname;
-  if (urlPath.startsWith('/api/mp/')) {
-    handleMpApi(req, res, parsedUrl).catch(() => {
-      if (!res.headersSent) {
-        sendJson(res, 500, { ok: false, error: 'internal_error' });
-      }
-    });
-    return;
-  }
-
-  const relPath = urlPath === '/' ? '/index.html' : urlPath;
-  const fullPath = path.resolve(ROOT, '.' + path.normalize(relPath));
-
-  if (!fullPath.startsWith(ROOT)) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-
-  fs.readFile(fullPath, (err, content) => {
-    if (err) {
-      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-      res.end('Not Found');
+export function createGameServer(rootDir = DEFAULT_ROOT) {
+  const ROOT = path.resolve(rootDir);
+  return http.createServer((req, res) => {
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    } catch {
+      res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Bad Request');
       return;
     }
-    const ext = path.extname(fullPath).toLowerCase();
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
-    res.end(content);
-  });
-});
 
-function getLanUrls(port) {
+    const urlPath = parsedUrl.pathname;
+    if (urlPath.startsWith('/api/mp/')) {
+      handleMpApi(req, res, parsedUrl).catch(() => {
+        if (!res.headersSent) {
+          sendJson(res, 500, { ok: false, error: 'internal_error' });
+        }
+      });
+      return;
+    }
+
+    const relPath = urlPath === '/' ? '/index.html' : urlPath;
+    const fullPath = path.resolve(ROOT, '.' + path.normalize(relPath));
+
+    if (!fullPath.startsWith(ROOT)) {
+      res.writeHead(403);
+      res.end('Forbidden');
+      return;
+    }
+
+    fs.readFile(fullPath, (err, content) => {
+      if (err) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Not Found');
+        return;
+      }
+      const ext = path.extname(fullPath).toLowerCase();
+      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+      res.end(content);
+    });
+  });
+}
+
+export function getLanUrls(port) {
   const urls = [];
   const nets = os.networkInterfaces();
   for (const list of Object.values(nets)) {
@@ -373,12 +376,29 @@ function getLanUrls(port) {
   return urls;
 }
 
-server.listen(PORT, HOST, () => {
-  console.log(`Apocalypse Dungeon server running at http://127.0.0.1:${PORT}/`);
-  console.log(`Multiplayer LAN relay API ready at http://127.0.0.1:${PORT}/api/mp/ping`);
-  const lan = getLanUrls(PORT);
-  if (lan.length > 0) {
-    console.log('Mobile / LAN URLs:');
-    for (const u of lan) console.log(`  ${u}`);
-  }
-});
+export function startGameServer({ rootDir = DEFAULT_ROOT, port = PORT, host = HOST } = {}) {
+  return new Promise((resolve, reject) => {
+    const srv = createGameServer(rootDir);
+    srv.once('error', reject);
+    srv.listen(port, host, () => {
+      const addr = srv.address();
+      const actualPort = typeof addr === 'object' && addr ? addr.port : port;
+      resolve({ server: srv, port: actualPort, lanUrls: getLanUrls(actualPort) });
+    });
+  });
+}
+
+const isDirectEntry = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isDirectEntry) {
+  startGameServer({ rootDir: DEFAULT_ROOT, port: PORT, host: HOST }).then(({ port, lanUrls }) => {
+    console.log(`Apocalypse Dungeon server running at http://127.0.0.1:${port}/`);
+    console.log(`Multiplayer LAN relay API ready at http://127.0.0.1:${port}/api/mp/ping`);
+    if (lanUrls.length > 0) {
+      console.log('Mobile / LAN URLs:');
+      for (const u of lanUrls) console.log(`  ${u}`);
+    }
+  }).catch((err) => {
+    console.error('Failed to start Apocalypse Dungeon server:', err);
+    process.exit(1);
+  });
+}
