@@ -8,16 +8,25 @@ const PREFERRED_PORT = 18765;
 let gameServer = null;
 let mainWindow = null;
 
+const DEFAULT_OTA_BASE_URL = 'https://teapaofan087-dotcom.github.io/apocalypse-dungeon';
+
 async function bootEmbeddedServer() {
   const serverModPath = path.join(__dirname, '..', 'server.mjs');
   const mod = await import(pathToFileURL(serverModPath).href);
   const wwwDir = path.join(__dirname, '..', 'www');
+  const ota = {
+    enabled: true,
+    platform: 'desktop',
+    dataDir: path.join(app.getPath('userData'), 'hot-update'),
+    remoteBaseUrl: process.env.XLY_OTA_URL || DEFAULT_OTA_BASE_URL,
+    bundledDir: wwwDir
+  };
 
   try {
-    return await mod.startGameServer({ rootDir: wwwDir, port: PREFERRED_PORT, host: '0.0.0.0' });
+    return await mod.startGameServer({ rootDir: wwwDir, port: PREFERRED_PORT, host: '0.0.0.0', ota });
   } catch (err) {
     if (err && (err.code === 'EADDRINUSE' || err.code === 'EACCES')) {
-      return await mod.startGameServer({ rootDir: wwwDir, port: 0, host: '127.0.0.1' });
+      return await mod.startGameServer({ rootDir: wwwDir, port: 0, host: '127.0.0.1', ota });
     }
     throw err;
   }

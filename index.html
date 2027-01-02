@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102m" />
+  <link rel="stylesheet" href="css/style.css?v=20270102n" />
 </head>
 <body>
   <div id="game-shell">
@@ -364,6 +364,13 @@
           <span>·</span>
           <button id="btn-open-lore" class="title-text-link" type="button">世界观档案</button>
         </div>
+        <div id="ota-bar" class="ota-bar">
+          <span id="ota-ver-badge" class="ota-ver-badge">v3.3.0</span>
+          <button id="btn-ota-check" class="ota-mini-btn" type="button">🔄 检查更新</button>
+          <button id="btn-ota-apply" class="ota-apply-btn hidden" type="button">⚡ 立即热更新</button>
+          <button id="btn-ota-reset" class="ota-mini-btn danger hidden" type="button" title="还原为安装包内置初始版本">↩ 还原内置版</button>
+          <span id="ota-status-text" class="ota-status-text hidden"></span>
+        </div>
       </div>
     </div>
 
@@ -679,6 +686,17 @@
               <button id="btn-redeem-code" class="btn-accent" type="button">兑换</button>
             </div>
             <div id="redeem-msg" class="save-tools-msg"></div>
+          </div>
+
+          <div id="profile-ota-box" class="profile-section ota-profile-box">
+            <div class="sub-head">应用内热更新（EXE / APK 免重装升级）</div>
+            <div class="ota-profile-row">
+              <span id="profile-ota-ver" class="ota-ver-badge">v3.3.0</span>
+              <button id="btn-profile-ota-check" class="btn-secondary" type="button">🔄 检查热更新</button>
+              <button id="btn-profile-ota-apply" class="btn-accent hidden" type="button">⚡ 立即热更新</button>
+              <button id="btn-profile-ota-reset" class="btn-secondary hidden" type="button">↩ 还原内置版</button>
+            </div>
+            <div id="profile-ota-status" class="save-tools-msg">支持增量拉取与 SHA-256 校验，存档 100% 保留。</div>
           </div>
         </div>
         <div class="panel-footer panel-footer-close-only">
@@ -1004,25 +1022,26 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102m"></script>
-  <script src="js/audio.js?v=20270102m"></script>
-  <script src="js/data-biomes.js?v=20270102m"></script>
-  <script src="js/data-items.js?v=20270102m"></script>
-  <script src="js/data-enemies.js?v=20270102m"></script>
-  <script src="js/data-progression.js?v=20270102m"></script>
-  <script src="js/city.js?v=20270102m"></script>
-  <script src="js/indie.js?v=20270102m"></script>
-  <script src="js/story-data.js?v=20270102m"></script>
-  <script src="js/dialogue.js?v=20270102m"></script>
-  <script src="js/dungeon.js?v=20270102m"></script>
-  <script src="js/hub.js?v=20270102m"></script>
-  <script src="js/sprites.js?v=20270102m"></script>
-  <script src="js/combat.js?v=20270102m"></script>
-  <script src="js/multiplayer.js?v=20270102m"></script>
-  <script src="js/renderer.js?v=20270102m"></script>
-  <script src="js/ui.js?v=20270102m"></script>
-  <script src="js/codex.js?v=20270102m"></script>
-  <script src="js/touch.js?v=20270102m"></script>
-  <script src="js/game.js?v=20270102m"></script>
+  <script src="js/constants.js?v=20270102n"></script>
+  <script src="js/audio.js?v=20270102n"></script>
+  <script src="js/data-biomes.js?v=20270102n"></script>
+  <script src="js/data-items.js?v=20270102n"></script>
+  <script src="js/data-enemies.js?v=20270102n"></script>
+  <script src="js/data-progression.js?v=20270102n"></script>
+  <script src="js/city.js?v=20270102n"></script>
+  <script src="js/indie.js?v=20270102n"></script>
+  <script src="js/story-data.js?v=20270102n"></script>
+  <script src="js/dialogue.js?v=20270102n"></script>
+  <script src="js/dungeon.js?v=20270102n"></script>
+  <script src="js/hub.js?v=20270102n"></script>
+  <script src="js/sprites.js?v=20270102n"></script>
+  <script src="js/combat.js?v=20270102n"></script>
+  <script src="js/multiplayer.js?v=20270102n"></script>
+  <script src="js/renderer.js?v=20270102n"></script>
+  <script src="js/ui.js?v=20270102n"></script>
+  <script src="js/codex.js?v=20270102n"></script>
+  <script src="js/touch.js?v=20270102n"></script>
+  <script src="js/updater.js?v=20270102n"></script>
+  <script src="js/game.js?v=20270102n"></script>
 </body>
 </html>

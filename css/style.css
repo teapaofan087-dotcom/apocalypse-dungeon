@@ -7810,3 +7810,91 @@ body.layout-editing .layout-selected {
     padding: 4px 8px;
   }
 }
+
+/* ==================== In-App OTA Hot-Update Bar & Profile Panel ==================== */
+.ota-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  font-size: 11.5px;
+}
+
+.ota-ver-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #7dd3fc;
+  font-weight: 800;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ota-mini-btn {
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.85);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, border-color 0.15s ease;
+}
+
+.ota-mini-btn:hover:not(:disabled) {
+  border-color: #38bdf8;
+  transform: translateY(-1px);
+}
+
+.ota-mini-btn.danger {
+  border-color: rgba(244, 63, 94, 0.5);
+  color: #fda4af;
+}
+
+.ota-apply-btn {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.9);
+  background: linear-gradient(120deg, #f59e0b, #ea580c);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.55);
+  animation: nodePulse 1.6s infinite ease-in-out;
+}
+
+.ota-apply-btn.hidden,
+.ota-mini-btn.hidden,
+.ota-status-text.hidden {
+  display: none !important;
+}
+
+.ota-status-text {
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ota-status-text.ota-has-update {
+  color: #fde047;
+}
+
+.ota-profile-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

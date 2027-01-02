@@ -3381,6 +3381,7 @@
     XLY.UI.renderTitleResume();
     if (XLY.Dialogue) XLY.Dialogue.init();
     if (XLY.Touch) XLY.Touch.init(state);
+    if (XLY.Updater && XLY.Updater.init) XLY.Updater.init();
     if (XLY.UI && XLY.UI.initInteractionMotion) XLY.UI.initInteractionMotion();
     bindEvents();
     global.addEventListener('beforeunload', () => {

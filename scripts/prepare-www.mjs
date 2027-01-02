@@ -21,7 +21,7 @@ function copyRecursive(src, dst) {
 fs.rmSync(WWW_DIR, { recursive: true, force: true });
 fs.mkdirSync(WWW_DIR, { recursive: true });
 
-for (const item of ['index.html', 'css', 'js']) {
+for (const item of ['index.html', 'version.json', 'css', 'js']) {
   const src = path.join(ROOT, item);
   if (fs.existsSync(src)) {
     copyRecursive(src, path.join(WWW_DIR, item));

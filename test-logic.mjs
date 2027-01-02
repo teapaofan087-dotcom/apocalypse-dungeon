@@ -25,6 +25,7 @@ const JS_FILES = [
   'js/ui.js',
   'js/codex.js',
   'js/touch.js',
+  'js/updater.js',
   'js/game.js'
 ];
 
@@ -42,8 +43,8 @@ function check(name, fn) {
   return undefined;
 }
 
-// 1. Syntax check across all 20 JS files
-check('All 20 JS files compile cleanly with zero syntax errors', () => {
+// 1. Syntax check across all 21 JS files
+check('All 21 JS files compile cleanly with zero syntax errors', () => {
   for (const rel of JS_FILES) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     new vm.Script(code, { filename: rel });
@@ -54,7 +55,7 @@ check('All 20 JS files compile cleanly with zero syntax errors', () => {
 check('All getElementById calls in ui.js/codex.js/hub.js/touch.js/game.js match index.html IDs', () => {
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
-  const targets = ['js/ui.js', 'js/codex.js', 'js/hub.js', 'js/touch.js', 'js/dialogue.js', 'js/game.js'];
+  const targets = ['js/ui.js', 'js/codex.js', 'js/hub.js', 'js/touch.js', 'js/updater.js', 'js/dialogue.js', 'js/game.js'];
   for (const rel of targets) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     const calls = [
@@ -2518,7 +2519,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102m"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102n"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2700,7 +2701,7 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102m"'), 'Missing ?v=20270102m cache-buster');
+  assert.ok(html.includes('?v=20270102n"'), 'Missing ?v=20270102n cache-buster');
 
   XLY.Save.reset();
 });
@@ -2941,7 +2942,7 @@ check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inhe
   assert.ok(elMap['armory-detail'].innerHTML.includes('穿甲膛线'), 'Detail panel must display breakthrough trait');
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102m"']) {
+  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102n"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3320,7 +3321,7 @@ await check('Multiplayer Co-op & PvP BO3: exports, 1.55x scaling, revive, PvP so
   assert.ok(elMap['btn-mp-start-match'].textContent.includes('对战'));
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['js/multiplayer.js?v=20270102m', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
+  for (const m of ['js/multiplayer.js?v=20270102n', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
     assert.ok(html.includes(m), `Missing Multiplayer HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3329,6 +3330,130 @@ await check('Multiplayer Co-op & PvP BO3: exports, 1.55x scaling, revive, PvP so
   }
 
   XLY.Save.reset();
+});
+
+// 38. In-App OTA Hot-Update System (Manifest, SHA-256 delta download, rollback & Android plugin markers)
+await check('In-App OTA Hot-Update: version.json manifest, Desktop loopback OTA delta apply/verify/reset & Android HotUpdatePlugin', async () => {
+  const os = await import('node:os');
+  const http = await import('node:http');
+  const crypto = await import('node:crypto');
+  const { generateManifest } = await import('./scripts/generate-manifest.mjs');
+  const { startGameServer } = await import('./server.mjs');
+
+  const manifest = generateManifest();
+  assert.ok(manifest && manifest.version && manifest.buildId, 'Manifest must have version & buildId');
+  assert.ok(manifest.files.length >= 23, `Manifest must include >= 23 web files (got ${manifest.files.length})`);
+  assert.ok(manifest.files.some((f) => f.path === 'index.html'));
+  assert.ok(manifest.files.some((f) => f.path === 'js/updater.js'));
+
+  const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'xly-ota-test-'));
+  const bundledDir = path.join(tmpBase, 'bundled');
+  const dataDir = path.join(tmpBase, 'ota-data');
+  fs.mkdirSync(path.join(bundledDir, 'js'), { recursive: true });
+  const baseIndex = '<html><body>v3.3.0-bundled</body></html>';
+  const baseJs = 'console.log("bundled");';
+  const sha = (s) => crypto.createHash('sha256').update(Buffer.from(s, 'utf8')).digest('hex');
+  fs.writeFileSync(path.join(bundledDir, 'index.html'), baseIndex, 'utf8');
+  fs.writeFileSync(path.join(bundledDir, 'js', 'app.js'), baseJs, 'utf8');
+  fs.writeFileSync(path.join(bundledDir, 'version.json'), JSON.stringify({
+    version: '3.3.0',
+    buildId: '20270102n',
+    files: [
+      { path: 'index.html', sha256: sha(baseIndex), size: Buffer.byteLength(baseIndex) },
+      { path: 'js/app.js', sha256: sha(baseJs), size: Buffer.byteLength(baseJs) }
+    ]
+  }), 'utf8');
+
+  const newIndex = '<html><body>v3.3.1-hot-updated!</body></html>';
+  let corruptMode = false;
+  const remoteServer = http.createServer((req, res) => {
+    const p = new URL(req.url, 'http://127.0.0.1').pathname;
+    if (p === '/version.json') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        version: '3.3.1',
+        buildId: '20270102o',
+        notes: 'OTA delta test',
+        files: [
+          { path: 'index.html', sha256: sha(newIndex), size: Buffer.byteLength(newIndex) },
+          { path: 'js/app.js', sha256: sha(baseJs), size: Buffer.byteLength(baseJs) }
+        ]
+      }));
+      return;
+    }
+    if (p === '/index.html') {
+      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.end(corruptMode ? 'TAMPERED_DATA' : newIndex);
+      return;
+    }
+    if (p === '/js/app.js') {
+      res.writeHead(200, { 'Content-Type': 'application/javascript' });
+      res.end(baseJs);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+
+  await new Promise((r) => remoteServer.listen(0, '127.0.0.1', r));
+  const remotePort = remoteServer.address().port;
+
+  const gameSrv = await startGameServer({
+    rootDir: bundledDir,
+    port: 0,
+    host: '127.0.0.1',
+    ota: { enabled: true, platform: 'desktop', dataDir, remoteBaseUrl: `http://127.0.0.1:${remotePort}`, bundledDir }
+  });
+
+  try {
+    const base = `http://127.0.0.1:${gameSrv.port}`;
+    const st0 = await (await fetch(`${base}/api/ota/status`)).json();
+    assert.equal(st0.supported, true);
+    assert.equal(st0.hasHotUpdate, false);
+    assert.equal(st0.currentBuildId, '20270102n');
+
+    const chk = await (await fetch(`${base}/api/ota/check`)).json();
+    assert.equal(chk.ok, true);
+    assert.equal(chk.hasUpdate, true);
+    assert.equal(chk.changedCount, 1, 'Delta check must detect only 1 changed file');
+    assert.equal(chk.remoteVersion, '3.3.1');
+
+    corruptMode = true;
+    const badRes = await (await fetch(`${base}/api/ota/apply`, { method: 'POST' })).json();
+    assert.equal(badRes.ok, false, 'Tampered download must be rejected by SHA-256 check');
+    assert.ok(String(badRes.error).includes('checksum_mismatch'));
+    assert.equal(await (await fetch(`${base}/`)).text(), baseIndex);
+
+    corruptMode = false;
+    const okRes = await (await fetch(`${base}/api/ota/apply`, { method: 'POST' })).json();
+    assert.equal(okRes.ok, true);
+    assert.equal(okRes.updatedFiles, 1);
+    assert.equal(okRes.version, '3.3.1');
+    assert.equal(await (await fetch(`${base}/`)).text(), newIndex, 'Active server must immediately serve hot-updated index.html');
+    assert.equal(await (await fetch(`${base}/js/app.js`)).text(), baseJs, 'Unchanged files must be preserved in hot-update bundle');
+
+    const rst = await (await fetch(`${base}/api/ota/reset`, { method: 'POST' })).json();
+    assert.equal(rst.ok, true);
+    assert.equal(rst.hasHotUpdate, false);
+    assert.equal(await (await fetch(`${base}/`)).text(), baseIndex, 'Reset must immediately restore bundled index.html');
+  } finally {
+    gameSrv.server.close();
+    remoteServer.close();
+    fs.rmSync(tmpBase, { recursive: true, force: true });
+  }
+
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/updater.js'), 'utf8'), ctxObj, { filename: 'js/updater.js' });
+  assert.ok(XLY.Updater && typeof XLY.Updater.checkForUpdate === 'function' && typeof XLY.Updater.applyUpdate === 'function');
+  assert.equal(XLY.Updater.formatBytes(2048), '2.0 KB');
+
+  const androidScript = fs.readFileSync(path.join(ROOT, 'scripts/configure-android.mjs'), 'utf8');
+  for (const m of ['@CapacitorPlugin(name = "HotUpdate")', 'setServerBasePath', 'setServerAssetPath', 'MessageDigest.getInstance("SHA-256")', 'registerPlugin(HotUpdatePlugin.class)']) {
+    assert.ok(androidScript.includes(m), `Missing Android HotUpdatePlugin marker ${m}`);
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['js/updater.js?v=20270102n', 'id="ota-bar"', 'id="btn-ota-check"', 'id="btn-ota-apply"', 'id="profile-ota-box"']) {
+    assert.ok(html.includes(m), `Missing OTA HTML marker ${m}`);
+  }
 });
 
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

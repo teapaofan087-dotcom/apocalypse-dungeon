@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "appId": "com.teapaofan.apocalypsedungeon",
+  "version": "3.3.0",
+  "buildId": "20270102n",
+  "releasedAt": "2027-01-02T08:24:20.078Z",
+  "notes": "支持 Windows EXE 与 Android APK 应用内增量热更新、SHA-256 校验与一键还原内置版",
+  "totalBytes": 1638401,
+  "files": [
+    {
+      "path": "index.html",
+      "sha256": "34259ec590bce178bbad04ecbae6fc8d4a3cee815b6858c4ba7c08796f0bfe3c",
+      "size": 58418
+    },
+    {
+      "path": "css/style.css",
+      "sha256": "41c605f0da7269e9c1d5499e53fcba566a3e7bd15bed5b5f8c3967b0220ea510",
+      "size": 154948
+    },
+    {
+      "path": "js/audio.js",
+      "sha256": "e14c84a3cbe44a2b7bb313b9692d49fb11619b3fb3a15f46b8b9938ff13616eb",
+      "size": 20540
+    },
+    {
+      "path": "js/city.js",
+      "sha256": "4c56c20ba8737538af53d44d9186d7cefbcc1e504e6c359e812a9df2b71cfb63",
+      "size": 41098
+    },
+    {
+      "path": "js/codex.js",
+      "sha256": "89eb1a52ac4aa42622271bae6abf5b5e7f2dd1a299d7d86b7c005cd7481ae755",
+      "size": 13563
+    },
+    {
+      "path": "js/combat.js",
+      "sha256": "20ad87e7fff985568ddefd49b343c40f109be84a72deafe84dda63724eeaadb7",
+      "size": 216571
+    },
+    {
+      "path": "js/constants.js",
+      "sha256": "92a2ee078373b914c40650d77d3064d2bffd21aa9657f9c1610c331555be8188",
+      "size": 41473
+    },
+    {
+      "path": "js/data-biomes.js",
+      "sha256": "25400a914d10ca261af10e3c4a44862a634d3c2c7e438d089403722b4d8627c5",
+      "size": 31960
+    },
+    {
+      "path": "js/data-enemies.js",
+      "sha256": "b23688af58143e8250210ba0735818a23ae9758f3ed194cd34bd142638b2b913",
+      "size": 26519
+    },
+    {
+      "path": "js/data-items.js",
+      "sha256": "5934c0b8d95721b5e3ba3786282fcffbc316a98b6c54ad09881917266009c412",
+      "size": 42380
+    },
+    {
+      "path": "js/data-progression.js",
+      "sha256": "e5d9942a74ae8cc1bdaa21615fb660f5b28858777bf9d5e06da03058ac150f58",
+      "size": 47730
+    },
+    {
+      "path": "js/dialogue.js",
+      "sha256": "19479e12407e609f6ae5ec3a273ec631ad191e93c5b2edf91f9336cdefeb6f25",
+      "size": 10149
+    },
+    {
+      "path": "js/dungeon.js",
+      "sha256": "46a014174234ffd13240741e90ad470478eb99f61dd2abe4830c9f3cbe08ec6a",
+      "size": 62575
+    },
+    {
+      "path": "js/game.js",
+      "sha256": "bb996a24b97e73e589b3850e395aafb1e67784d3e655a9f161ee0c86b1f89e63",
+      "size": 138692
+    },
+    {
+      "path": "js/hub.js",
+      "sha256": "78c6e0ef71320811c1389812abf6f66c5ca6ba6ac5a7cb30184f7ffb0a1c4f94",
+      "size": 71262
+    },
+    {
+      "path": "js/indie.js",
+      "sha256": "8916b4eaa3fc5d4a1735b41102b57bf62241c1e432542c22e3d5bcb12971fd3d",
+      "size": 26254
+    },
+    {
+      "path": "js/multiplayer.js",
+      "sha256": "6bf280397141a57e24c23ed406489696b2123f36b0390758d42db808ac213c5f",
+      "size": 90027
+    },
+    {
+      "path": "js/renderer.js",
+      "sha256": "fa6903f1956132953a1a8cee01c8aa4779ea4107f0a930b86093c5db6d1770ba",
+      "size": 124109
+    },
+    {
+      "path": "js/sprites.js",
+      "sha256": "7efe1063399b2a353b3fe5919813e4bc654a1090498b5abe3869efa878210884",
+      "size": 158355
+    },
+    {
+      "path": "js/story-data.js",
+      "sha256": "c46ffbe10496011f782d7a28fa8405f4c650309f33dd912c3c5c9ba572394ec5",
+      "size": 74544
+    },
+    {
+      "path": "js/touch.js",
+      "sha256": "ca0f449f63aa2b92a978de8e3b861d827e39742254b5deb847790e387df33595",
+      "size": 33190
+    },
+    {
+      "path": "js/ui.js",
+      "sha256": "a4cb2de5dbdd607915ba10186c02458190969812ed5049b4b5e6994461e985f2",
+      "size": 140630
+    },
+    {
+      "path": "js/updater.js",
+      "sha256": "cc517c0ff962e45877024e5f42125a13d1ab370ed8f412bf14b9e9866f2cceac",
+      "size": 13414
+    }
+  ]
+}

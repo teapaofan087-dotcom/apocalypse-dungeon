@@ -1,16 +1,17 @@
 {
   "name": "apocalypse-dungeon",
-  "version": "3.2.0",
-  "description": "Apocalypse Dungeon - HTML5 Canvas Action Roguelike (Desktop & Android builds)",
+  "version": "3.3.0",
+  "description": "Apocalypse Dungeon - HTML5 Canvas Action Roguelike (Desktop & Android builds with in-app OTA hot updates)",
   "main": "desktop/main.cjs",
   "private": true,
   "scripts": {
     "test": "node test-logic.mjs",
     "start": "node server.mjs",
     "icons": "node scripts/generate-icons.mjs",
-    "prepare:www": "node scripts/prepare-www.mjs",
-    "desktop:dev": "node scripts/generate-icons.mjs && node scripts/prepare-www.mjs && electron .",
-    "build:win": "node scripts/generate-icons.mjs && node scripts/prepare-www.mjs && electron-builder --win portable --x64"
+    "manifest": "node scripts/generate-manifest.mjs",
+    "prepare:www": "node scripts/generate-manifest.mjs && node scripts/prepare-www.mjs",
+    "desktop:dev": "node scripts/generate-icons.mjs && node scripts/generate-manifest.mjs && node scripts/prepare-www.mjs && electron .",
+    "build:win": "node scripts/generate-icons.mjs && node scripts/generate-manifest.mjs && node scripts/prepare-www.mjs && electron-builder --win portable --x64"
   },
   "build": {
     "appId": "com.teapaofan.apocalypsedungeon",
@@ -22,6 +23,7 @@
     "files": [
       "desktop/**/*",
       "server.mjs",
+      "version.json",
       "www/**/*",
       "assets/icon.ico",
       "assets/icon-512.png"
