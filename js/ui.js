@@ -1967,6 +1967,254 @@
     }
   }
 
+  let activeBagTab = 'materials';
+  let selectedBagKey = null;
+
+  function setBagTab(tab) {
+    if (tab === 'materials' || tab === 'gear' || tab === 'keys' || tab === 'stash') {
+      activeBagTab = tab;
+      selectedBagKey = null;
+    }
+  }
+
+  function renderBagModal(state) {
+    const save = XLY.Save.data;
+    const city = XLY.City ? XLY.City.ensureCity(save) : { resources: { wood: 0, alloy: 0, crystal: 0, faith: 0 }, activeRitual: null };
+    const ind = XLY.Indie ? XLY.Indie.ensureIndie(save) : { ingredients: 0, fishCaught: {}, activeMeal: null };
+    const p = state && state.player;
+    const runLoot = (state && state.runCityLoot) || { wood: 0, alloy: 0, crystal: 0 };
+
+    ['materials', 'gear', 'keys', 'stash'].forEach((t) => {
+      const tb = $(`bag-tab-${t}`);
+      if (tb) tb.classList.toggle('active', activeBagTab === t);
+    });
+
+    const ownedKeys = Object.keys(XLY.CHAPTER_KEYS || {}).filter((kid) => save.unlockedKeys && save.unlockedKeys[kid]).length;
+    const totalKeys = Object.keys(XLY.CHAPTER_KEYS || {}).length;
+    const stashW = (save.stash && Array.isArray(save.stash.weapons)) ? save.stash.weapons : [];
+    const stashR = (save.stash && Array.isArray(save.stash.relics)) ? save.stash.relics : [];
+    const badge = $('bag-summary-badge');
+    if (badge) {
+      badge.textContent = `材料 6 类 / 密钥 ${ownedKeys}/${totalKeys} / 藏品 ${stashW.length + stashR.length}`;
+    }
+
+    const body = $('bag-body');
+    const detail = $('bag-detail');
+    if (!body) return;
+    body.innerHTML = '';
+
+    const setDetailText = (item) => {
+      if (!detail || !item) return;
+      detail.textContent = `${item.name}（${item.cat} · ${item.qty}）—— ${item.desc}`;
+    };
+
+    const appendSection = (title, items) => {
+      const h = document.createElement('div');
+      h.className = 'bag-section-title';
+      h.textContent = title;
+      body.appendChild(h);
+
+      if (!items || items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'bag-item-sub';
+        empty.textContent = '暂无内容。';
+        body.appendChild(empty);
+        return;
+      }
+
+      const grid = document.createElement('div');
+      grid.className = 'bag-grid';
+      for (const it of items) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `bag-item${it.empty ? ' empty' : ''}${selectedBagKey === it.key ? ' selected' : ''}`;
+        card.innerHTML = `
+          <div class="bag-item-head">
+            <span class="card-emblem">${it.emblem}</span>
+            <span class="bag-item-name">${it.name}</span>
+            <span class="bag-item-qty">${it.qty}</span>
+          </div>
+          <div class="bag-item-sub">${it.sub}</div>
+        `;
+        card.addEventListener('click', () => {
+          selectedBagKey = it.key;
+          if (XLY.Audio && XLY.Audio.playUiClick) XLY.Audio.playUiClick();
+          body.querySelectorAll('.bag-item.selected').forEach((el) => el.classList.remove('selected'));
+          card.classList.add('selected');
+          setDetailText(it);
+        });
+        grid.appendChild(card);
+        if (selectedBagKey === it.key) setDetailText(it);
+      }
+      body.appendChild(grid);
+    };
+
+    let firstItem = null;
+    if (activeBagTab === 'materials') {
+      const coreItems = [
+        {
+          key: 'mat_wood', emblem: '木', name: '废土木材', cat: '聚落建材',
+          qty: `${city.resources.wood || 0}`,
+          sub: runLoot.wood > 0 ? `本局带入 +${runLoot.wood}` : '建造基础建筑',
+          desc: '来源：地牢清房、悬赏、废土锯木厂产出与幸存者远征。用途：建造与升级各类聚落设施。'
+        },
+        {
+          key: 'mat_alloy', emblem: '铁', name: '精炼合金', cat: '聚落建材',
+          qty: `${city.resources.alloy || 0}`,
+          sub: runLoot.alloy > 0 ? `本局带入 +${runLoot.alloy}` : '升级战备设施',
+          desc: '来源：地牢清房、合金冶炼炉、拆解奇遇与幸存者远征。用途：建造兵工厂、医疗站与设施升级。'
+        },
+        {
+          key: 'mat_crystal', emblem: '核', name: '聚变晶核', cat: '稀有建材',
+          qty: `${city.resources.crystal || 0}`,
+          sub: runLoot.crystal > 0 ? `本局带入 +${runLoot.crystal}` : '高级奇观材料',
+          desc: '来源：精英与领主房间、聚变反应堆、远征及奇遇。用途：建造星象台、巨神雕像等核心建筑。'
+        },
+        {
+          key: 'mat_faith', emblem: '信', name: '聚落信念', cat: '仪式资源',
+          qty: `${city.resources.faith || 0}`,
+          sub: '举行聚落仪式',
+          desc: '来源：聚落圣坛、幸存者祈祷与鼓舞互动、大锅聚餐。用途：发动聚落仪式为下次出征提供赐福。'
+        },
+        {
+          key: 'mat_shards', emblem: '碎', name: '灵魂碎片', cat: '永久货币',
+          qty: `${save.shards || 0}`,
+          sub: p && p.runShards > 0 ? `本局未结算 +${p.runShards}` : '永久强化与熔炉',
+          desc: '来源：击败敌人与领主、悬赏奖励、成就与远征。用途：在老铁工坊永久强化属性或淬炼灵魂熔炉。'
+        },
+        {
+          key: 'mat_ing', emblem: '食', name: '鲜鱼食材', cat: '烹饪材料',
+          qty: `${ind.ingredients || 0}`,
+          sub: '末世灶台烹饪',
+          desc: '来源：避难所暗河垂钓。用途：在末世灶台烹制出征料理或全城聚餐，获取属性增益与信念。'
+        }
+      ];
+      if (p) {
+        coreItems.push(
+          { key: 'run_coins', emblem: '金', name: '废土金币', cat: '局内货币', qty: `${p.coins || 0}`, sub: '本局商店消费', desc: '仅限当前远征使用。用途：在黑市商店购买武器、遗物、补给或触发奇遇事件。' },
+          { key: 'run_bombs', emblem: '雷', name: '战术炸弹', cat: '局内消耗品', qty: `${p.bombs || 0}`, sub: '爆破与隐藏房', desc: '按 F 或点击炸弹按钮投掷。用途：造成高额范围伤害，或炸开有裂纹的隐藏墙壁。' },
+          { key: 'run_keys', emblem: '钥', name: '地牢钥匙', cat: '局内消耗品', qty: `${p.keys || 0}`, sub: '开启上锁宝箱', desc: '仅限当前远征使用。用途：开启地下城内上锁的宝库与补给箱。' }
+        );
+      }
+      firstItem = coreItems[0];
+      appendSection('聚落建材与货币', coreItems);
+
+      if (XLY.Indie && Array.isArray(XLY.Indie.FISH_CATALOG)) {
+        const fishItems = XLY.Indie.FISH_CATALOG.map((f) => {
+          const cnt = (ind.fishCaught && ind.fishCaught[f.id]) || 0;
+          return {
+            key: `fish_${f.id}`,
+            emblem: f.icon || '鱼',
+            name: f.name,
+            cat: '暗河渔获',
+            qty: `x${cnt}`,
+            sub: `食材 +${f.ingredients}`,
+            desc: f.desc || '可在暗河钓台重复垂钓获得。',
+            empty: cnt === 0
+          };
+        });
+        appendSection('暗河渔获收藏', fishItems);
+      }
+    } else if (activeBagTab === 'gear') {
+      const buffs = [];
+      if (city.activeRitual) buffs.push({ key: 'buf_rit', emblem: '仪', name: city.activeRitual.name, cat: '已备仪式', qty: '生效中', sub: '下次出征触发', desc: city.activeRitual.desc || '' });
+      if (ind.activeMeal) buffs.push({ key: 'buf_meal', emblem: '餐', name: ind.activeMeal.name, cat: '已备料理', qty: '生效中', sub: '下次出征触发', desc: ind.activeMeal.desc || '' });
+      if (save.activeBlessing && XLY.BLESSINGS && XLY.BLESSINGS[save.activeBlessing]) {
+        const bl = XLY.BLESSINGS[save.activeBlessing];
+        buffs.push({ key: 'buf_bl', emblem: '赐', name: bl.name, cat: '熔炉赐福', qty: '生效中', sub: '下次出征触发', desc: bl.desc || '' });
+      }
+      if (buffs.length > 0) {
+        firstItem = firstItem || buffs[0];
+        appendSection('出征前已激活增益', buffs);
+      }
+
+      if (p) {
+        const wepItems = (p.weapons || []).map((w, idx) => ({
+          key: `wep_${idx}_${w.id}`,
+          emblem: w.icon || '武',
+          name: w.name,
+          cat: w.isEvolved ? '神话武器' : '随身武器',
+          qty: idx === p.activeWeaponIdx ? '主手' : '副手',
+          sub: `伤害 ${w.damage} / 射速 ${w.fireRate}`,
+          desc: w.desc || w.typeLabel || '当前装备武器。'
+        }));
+        firstItem = firstItem || wepItems[0];
+        appendSection('当前装备武器', wepItems);
+
+        const rCounts = {};
+        for (const rid of (p.relics || [])) rCounts[rid] = (rCounts[rid] || 0) + 1;
+        const relicItems = Object.keys(rCounts).map((rid) => {
+          const r = (XLY.RELICS && XLY.RELICS[rid]) || { name: rid, icon: '遗', desc: '' };
+          return {
+            key: `rel_${rid}`, emblem: r.icon || '遗', name: r.name, cat: '随身遗物',
+            qty: `x${rCounts[rid]}`, sub: r.rarity ? (XLY.CONST.RARITY_LABEL[r.rarity] || r.rarity) : '遗物',
+            desc: r.desc || ''
+          };
+        });
+        appendSection(`本局遗物 (${(p.relics || []).length})`, relicItems);
+
+        const boonItems = (p.boonList || []).map((bid, idx) => {
+          const b = (XLY.City && XLY.City.ABYSS_BOONS) ? XLY.City.ABYSS_BOONS.find((x) => x.id === bid) : null;
+          return {
+            key: `boon_${idx}_${bid}`, emblem: (b && b.icon) || '福', name: (b && b.name) || bid,
+            cat: '深渊祝福', qty: '生效中', sub: '本局常驻', desc: (b && b.desc) || ''
+          };
+        });
+        if (boonItems.length > 0) appendSection('本局深渊祝福', boonItems);
+
+        const synItems = (p.synergies || []).map((s) => ({
+          key: `syn_${s.id}`, emblem: '鸣', name: s.name, cat: '协同共鸣',
+          qty: '激活', sub: '组合加成', desc: s.desc || ''
+        }));
+        if (synItems.length > 0) appendSection('激活的协同共鸣', synItems);
+      } else {
+        const note = document.createElement('div');
+        note.className = 'bag-item-sub';
+        note.textContent = '进入避难所或开始远征后，可在此查看当前携带的武器、遗物、祝福与共鸣。';
+        body.appendChild(note);
+      }
+    } else if (activeBagTab === 'keys') {
+      const keyItems = Object.keys(XLY.CHAPTER_KEYS || {}).map((kid) => {
+        const k = XLY.CHAPTER_KEYS[kid];
+        const has = Boolean(save.unlockedKeys && save.unlockedKeys[kid]);
+        return {
+          key: `key_${kid}`, emblem: k.icon || '钥', name: k.name, cat: '章节密钥',
+          qty: has ? '已持有' : '未获取', sub: has ? '已解锁通道' : '击败对应领主掉落',
+          desc: k.desc || '', empty: !has
+        };
+      });
+      firstItem = keyItems[0];
+      appendSection(`章节通行密钥 (${ownedKeys}/${totalKeys})`, keyItems);
+    } else {
+      const wList = stashW.map((wid) => {
+        const w = (XLY.WEAPONS && XLY.WEAPONS[wid]) || { name: wid, icon: '武', desc: '' };
+        const eq = save.stash && save.stash.equippedWeapon === wid;
+        return {
+          key: `st_w_${wid}`, emblem: w.icon || '武', name: w.name, cat: '仓库武器',
+          qty: eq ? '已装配' : '仓库中', sub: w.typeLabel || '可带入出征', desc: w.desc || ''
+        };
+      });
+      const eqRel = new Set((save.stash && save.stash.equippedRelics) || []);
+      const rList = stashR.map((rid) => {
+        const r = (XLY.RELICS && XLY.RELICS[rid]) || { name: rid, icon: '遗', desc: '' };
+        const eq = eqRel.has(rid);
+        return {
+          key: `st_r_${rid}`, emblem: r.icon || '遗', name: r.name, cat: '仓库遗物',
+          qty: eq ? '已装配' : '仓库中', sub: '可带入出征', desc: r.desc || ''
+        };
+      });
+      firstItem = wList[0] || rList[0] || null;
+      appendSection(`带出武器 (${wList.length})`, wList);
+      appendSection(`带出遗物 (${rList.length})`, rList);
+    }
+
+    if (!selectedBagKey && firstItem) {
+      setDetailText(firstItem);
+    } else if (!firstItem && detail) {
+      detail.textContent = '当前分类暂无物品，前往地牢或避难所收集后再来查看。';
+    }
+  }
+
   XLY.UI = {
     $,
     showScreen,
@@ -1979,6 +2227,8 @@
     renderLeisureModal,
     setLeisureTab,
     renderEventModal,
+    renderBagModal,
+    setBagTab,
     syncQuestBanner,
     syncKeybindLabels,
     renderControlsModal,

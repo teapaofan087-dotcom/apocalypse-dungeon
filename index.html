@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102b" />
+  <link rel="stylesheet" href="css/style.css?v=20270102c" />
 </head>
 <body>
   <div id="game-shell">
@@ -64,6 +64,7 @@
           <div class="minimap-box">
             <canvas id="minimap-canvas" width="168" height="126"></canvas>
             <div class="hud-quick-btns">
+              <button id="btn-open-bag" class="icon-btn" title="背包与材料 [B]">包</button>
               <button id="btn-open-route" class="icon-btn" title="查看路线图 [M]">图</button>
               <button id="btn-fullscreen" class="icon-btn" title="全屏切换">全</button>
               <button id="btn-mute" class="icon-btn" title="静音切换">音</button>
@@ -78,6 +79,7 @@
         <div class="hub-bar-top">
           <span class="hub-bar-title">碎片 <b id="hub-shards-val">0</b></span>
           <span id="hub-quest-pill" class="hub-quest-pill">主线 0/16</span>
+          <button id="btn-hub-bag" class="mini-toggle-btn" type="button">背包</button>
           <button id="btn-hub-city" class="mini-toggle-btn hub-city-btn" type="button">建城</button>
           <button id="btn-hub-leisure" class="mini-toggle-btn hub-leisure-btn" type="button">垂钓灶台</button>
           <button id="btn-hub-chapters" class="mini-toggle-btn hub-go" type="button">世界地图</button>
@@ -297,6 +299,7 @@
           <div class="title-sub-actions">
             <button id="btn-open-sanctuary" class="btn-secondary">避难所</button>
             <button id="btn-open-city" class="btn-secondary city-cta-btn" type="button">建造城市</button>
+            <button id="btn-title-bag" class="btn-secondary" type="button">背包</button>
             <button id="btn-start-tutorial" class="btn-secondary" type="button">新手教程</button>
             <button id="btn-open-codex" class="btn-secondary">图鉴</button>
             <button id="btn-open-controls" class="btn-secondary">按键布局</button>
@@ -792,6 +795,31 @@
       </div>
     </div>
 
+    <!-- Backpack / Inventory Modal -->
+    <div id="screen-bag" class="screen">
+      <div class="panel-shell bag-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-bag-close" aria-label="关闭">×</button>
+        <div class="panel-header">
+          <div>
+            <h2>背包 · 材料与物资</h2>
+            <p class="panel-desc">查看聚落建材、食材渔获、当前随身装备、章节密钥与仓库藏品。</p>
+          </div>
+          <div id="bag-summary-badge" class="rank-badge">材料 6 类</div>
+        </div>
+        <div class="city-tabs">
+          <button id="bag-tab-materials" class="city-tab-btn active" type="button">材料资源</button>
+          <button id="bag-tab-gear" class="city-tab-btn" type="button">随身装备</button>
+          <button id="bag-tab-keys" class="city-tab-btn" type="button">章节密钥</button>
+          <button id="bag-tab-stash" class="city-tab-btn" type="button">仓库藏品</button>
+        </div>
+        <div id="bag-body" class="city-main-body"></div>
+        <div id="bag-detail" class="bag-detail">点击任意物品查看来源与用途。</div>
+        <div class="panel-footer panel-footer-close-only">
+          <button id="btn-bag-close" class="btn-primary" type="button">关闭</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Help Modal -->
     <div id="screen-help" class="screen">
       <div class="panel-shell help-shell">
@@ -835,24 +863,24 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102b"></script>
-  <script src="js/audio.js?v=20270102b"></script>
-  <script src="js/data-biomes.js?v=20270102b"></script>
-  <script src="js/data-items.js?v=20270102b"></script>
-  <script src="js/data-enemies.js?v=20270102b"></script>
-  <script src="js/data-progression.js?v=20270102b"></script>
-  <script src="js/city.js?v=20270102b"></script>
-  <script src="js/indie.js?v=20270102b"></script>
-  <script src="js/story-data.js?v=20270102b"></script>
-  <script src="js/dialogue.js?v=20270102b"></script>
-  <script src="js/dungeon.js?v=20270102b"></script>
-  <script src="js/hub.js?v=20270102b"></script>
-  <script src="js/sprites.js?v=20270102b"></script>
-  <script src="js/combat.js?v=20270102b"></script>
-  <script src="js/renderer.js?v=20270102b"></script>
-  <script src="js/ui.js?v=20270102b"></script>
-  <script src="js/codex.js?v=20270102b"></script>
-  <script src="js/touch.js?v=20270102b"></script>
-  <script src="js/game.js?v=20270102b"></script>
+  <script src="js/constants.js?v=20270102c"></script>
+  <script src="js/audio.js?v=20270102c"></script>
+  <script src="js/data-biomes.js?v=20270102c"></script>
+  <script src="js/data-items.js?v=20270102c"></script>
+  <script src="js/data-enemies.js?v=20270102c"></script>
+  <script src="js/data-progression.js?v=20270102c"></script>
+  <script src="js/city.js?v=20270102c"></script>
+  <script src="js/indie.js?v=20270102c"></script>
+  <script src="js/story-data.js?v=20270102c"></script>
+  <script src="js/dialogue.js?v=20270102c"></script>
+  <script src="js/dungeon.js?v=20270102c"></script>
+  <script src="js/hub.js?v=20270102c"></script>
+  <script src="js/sprites.js?v=20270102c"></script>
+  <script src="js/combat.js?v=20270102c"></script>
+  <script src="js/renderer.js?v=20270102c"></script>
+  <script src="js/ui.js?v=20270102c"></script>
+  <script src="js/codex.js?v=20270102c"></script>
+  <script src="js/touch.js?v=20270102c"></script>
+  <script src="js/game.js?v=20270102c"></script>
 </body>
 </html>

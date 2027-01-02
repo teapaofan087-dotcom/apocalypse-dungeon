@@ -2292,11 +2292,75 @@ check('Flat matte UI (no gradients/glow/blur, 4 font sizes, zero emojis) and upg
     XLY.Sprites.drawCharacterPortrait(mockCanvas, cid, 1.4);
   }
 
-  // Verify unified pinned top-right × close button across all 12 dismissible modals
+  // Verify unified pinned top-right × close button across all 13 dismissible modals
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   const closeBtnCount = (html.match(/class="modal-close-x"/g) || []).length;
-  assert.ok(closeBtnCount >= 12, `Expected >= 12 .modal-close-x buttons, got ${closeBtnCount}`);
+  assert.ok(closeBtnCount >= 13, `Expected >= 13 .modal-close-x buttons, got ${closeBtnCount}`);
   assert.ok(css.includes('.modal-close-x'), 'CSS must define .modal-close-x');
+});
+
+// 30. Backpack / Inventory Modal (Materials, Gear, Keys, Stash)
+check('Backpack inventory modal renders materials, fish, gear, keys, and stash cleanly with detail inspection', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+  XLY.City.addResources(save, { wood: 25, alloy: 12, crystal: 5, faith: 10 });
+  save.shards = 77;
+  save.unlockedKeys.vault_pass = true;
+  save.stash.weapons.push('pulse_pistol');
+  save.stash.relics.push('double_barrel');
+  const p = XLY.Combat.createPlayer(save, 'normal');
+  p.coins = 42; p.bombs = 3; p.keys = 2; p.runShards = 15;
+  p.relics.push('double_barrel');
+  p.boonList = ['boon_thunder_barrage'];
+
+  const elMap = {};
+  const makeNode = (id) => {
+    const node = {
+      id: id || '', textContent: '', innerHTML: '', className: '',
+      children: [], listeners: {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      appendChild(ch) { this.children.push(ch); return ch; },
+      querySelectorAll() { return []; },
+      addEventListener(ev, fn) { this.listeners[ev] = fn; }
+    };
+    if (id) elMap[id] = node;
+    return node;
+  };
+  ['bag-tab-materials', 'bag-tab-gear', 'bag-tab-keys', 'bag-tab-stash', 'bag-summary-badge', 'bag-body', 'bag-detail'].forEach(makeNode);
+  ctxObj.document = {
+    title: '', activeElement: null,
+    getElementById: (id) => elMap[id] || null,
+    querySelectorAll: () => [],
+    createElement: () => makeNode('')
+  };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8'), ctxObj, { filename: 'js/ui.js' });
+
+  const mockState = { mode: 'playing', player: p, runCityLoot: { wood: 7, alloy: 4, crystal: 1 } };
+  XLY.UI.setBagTab('materials');
+  XLY.UI.renderBagModal(mockState);
+  assert.ok(elMap['bag-summary-badge'].textContent.includes('1/20'), 'Summary badge should reflect 1/20 keys');
+  assert.ok(elMap['bag-detail'].textContent.includes('废土木材'), 'Default detail should display first material');
+  // Trigger click on second card (精炼合金) inside first grid
+  const firstGrid = elMap['bag-body'].children.find((c) => c.className === 'bag-grid');
+  assert.ok(firstGrid && firstGrid.children.length >= 9, 'Materials grid should include 6 meta + 3 run consumables');
+  firstGrid.children[1].listeners.click();
+  assert.ok(elMap['bag-detail'].textContent.includes('精炼合金'), 'Clicking card must update #bag-detail');
+
+  ['gear', 'keys', 'stash'].forEach((tab) => {
+    XLY.UI.setBagTab(tab);
+    XLY.UI.renderBagModal(mockState);
+    assert.ok(elMap['bag-body'].children.length > 0, `Bag tab ${tab} should populate content`);
+  });
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="screen-bag"', 'id="btn-open-bag"', 'id="btn-hub-bag"', 'id="btn-title-bag"', 'id="bag-body"', 'id="bag-detail"', 'id="btn-bag-close"', 'id="bag-tab-materials"', 'id="bag-tab-gear"', 'id="bag-tab-keys"', 'id="bag-tab-stash"']) {
+    assert.ok(html.includes(m), `Missing Backpack HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['.bag-grid', '.bag-item', '.bag-detail']) {
+    assert.ok(css.includes(m), `Missing Backpack CSS rule ${m}`);
+  }
+  XLY.Save.reset();
 });
 
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

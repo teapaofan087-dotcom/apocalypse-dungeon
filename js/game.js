@@ -160,6 +160,31 @@
     XLY.UI.showScreen('screen-event');
   }
 
+  let bagReturnMode = 'hub';
+
+  function openBagModal(returnMode) {
+    bagReturnMode = returnMode || (state.mode === 'playing' || state.mode === 'title' ? state.mode : 'hub');
+    state.mode = 'bag';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    XLY.UI.renderBagModal(state);
+    XLY.UI.showScreen('screen-bag');
+  }
+
+  function closeBagModal() {
+    if (XLY.Audio) XLY.Audio.playUiClick();
+    if (bagReturnMode === 'playing') {
+      state.mode = 'playing';
+      XLY.UI.showScreen(null);
+    } else if (bagReturnMode === 'title') {
+      state.mode = 'title';
+      XLY.UI.renderTitleResume();
+      XLY.UI.showScreen('screen-title');
+    } else {
+      enterHub();
+    }
+  }
+
   function openCityModal(returnTarget) {
     cityReturnTarget = returnTarget || 'hub';
     state.mode = 'city';
@@ -1514,6 +1539,28 @@
         enterHub();
       }
     });
+    // Backpack modal triggers & tabs
+    $('btn-open-bag').addEventListener('click', () => {
+      if (state.mode !== 'playing' && state.mode !== 'hub') return;
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openBagModal(state.mode);
+    });
+    $('btn-hub-bag').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openBagModal('hub');
+    });
+    $('btn-title-bag').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openBagModal('title');
+    });
+    $('btn-bag-close').addEventListener('click', () => closeBagModal());
+    ['materials', 'gear', 'keys', 'stash'].forEach((tab) => {
+      $(`bag-tab-${tab}`).addEventListener('click', () => {
+        XLY.Audio.playUiClick();
+        XLY.UI.setBagTab(tab);
+        XLY.UI.renderBagModal(state);
+      });
+    });
     $('btn-city-harvest').addEventListener('click', () => {
       if (!XLY.City) return;
       const r = XLY.City.harvestProduction(XLY.Save.data);
@@ -2168,12 +2215,22 @@
           togglePause();
         } else if (state.mode === 'route_preview') {
           state.mode = 'playing'; XLY.UI.showScreen(null);
-        } else if (k === 'escape' && ['city', 'leisure', 'sanctuary', 'chapters', 'codex', 'progression', 'profile', 'characters', 'help'].includes(state.mode)) {
+        } else if (k === 'escape' && ['city', 'leisure', 'sanctuary', 'chapters', 'codex', 'progression', 'profile', 'characters', 'help', 'bag'].includes(state.mode)) {
           const activeClose = typeof document !== 'undefined' ? document.querySelector('.screen.active .modal-close-x') : null;
           if (activeClose) {
             e.preventDefault();
             activeClose.click();
           }
+        }
+        return;
+      }
+      if (k === 'b') {
+        if (state.mode === 'bag') {
+          e.preventDefault();
+          closeBagModal();
+        } else if (state.mode === 'playing' || state.mode === 'hub') {
+          e.preventDefault();
+          openBagModal(state.mode);
         }
         return;
       }
@@ -2448,5 +2505,5 @@
     document.addEventListener('DOMContentLoaded', init);
   }
 
-  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openLeisureModal, reelFishNow, openNarrativeEvent, handleRoomCleared, handleBountyEvent, init };
+  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openLeisureModal, reelFishNow, openNarrativeEvent, openBagModal, closeBagModal, handleRoomCleared, handleBountyEvent, init };
 })(globalThis);
