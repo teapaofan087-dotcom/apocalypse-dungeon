@@ -5,7 +5,27 @@
 
   const GRID_COLS = 6;
   const GRID_ROWS = 3;
-  const PLOT_COUNT = GRID_COLS * GRID_ROWS; // 18 buildable plots
+  const PLOT_COUNT = GRID_COLS * GRID_ROWS; // 18 buildable slots
+  const CITADEL_BOUNDS = { minX: 168, maxX: 904, minY: 168, maxY: 576 };
+  const BUILDING_RADIUS = 36;
+  const BUILDING_MIN_DIST = 78;
+  const CITADEL_FIXTURES = [
+    { id: 'west_gate', x: 96, y: 352, r: 86, label: '西门通道' },
+    { id: 'ritual_altar', x: 544, y: 108, r: 76, label: '仪式圣坛' },
+    { id: 'harvest_crate', x: 970, y: 242, r: 72, label: '丰收仓' },
+    { id: 'expedition_gate', x: 970, y: 472, r: 72, label: '远征哨岗' },
+    { id: 'blueprint_board', x: 130, y: 176, r: 72, label: '建造工坊' }
+  ];
+
+  function defaultPosForPlot(i) {
+    const idx = Math.max(0, Math.min(PLOT_COUNT - 1, Math.floor(Number(i) || 0)));
+    if (idx === 2) return { x: 544, y: 248 };
+    const cols = [235, 355, 475, 615, 735, 855];
+    const rows = [232, 368, 504];
+    const col = idx % 6;
+    const row = Math.floor(idx / 6);
+    return { x: cols[col], y: rows[row] };
+  }
 
   const BUILDINGS = {
     lumber_mill: {
@@ -267,7 +287,7 @@
 
   function defaultCityData() {
     const plots = Array.from({ length: PLOT_COUNT }, () => null);
-    plots[2] = { id: 'citadel_altar', level: 1, builtAt: Date.now() };
+    plots[2] = { id: 'citadel_altar', level: 1, builtAt: Date.now(), x: 544, y: 248 };
     return {
       resources: { wood: 48, alloy: 28, crystal: 12, faith: 35 },
       plots,
@@ -292,10 +312,15 @@
     const plots = Array.from({ length: PLOT_COUNT }, (_, i) => {
       const p = Array.isArray(raw.plots) ? raw.plots[i] : null;
       if (!p || !p.id || !BUILDINGS[p.id]) return null;
+      const fallback = defaultPosForPlot(i);
+      const px = Number.isFinite(Number(p.x)) ? Math.max(CITADEL_BOUNDS.minX, Math.min(CITADEL_BOUNDS.maxX, Math.round(Number(p.x)))) : fallback.x;
+      const py = Number.isFinite(Number(p.y)) ? Math.max(CITADEL_BOUNDS.minY, Math.min(CITADEL_BOUNDS.maxY, Math.round(Number(p.y)))) : fallback.y;
       return {
         id: p.id,
         level: Math.max(1, Math.min(BUILDINGS[p.id].maxLevel, Math.floor(Number(p.level) || 1))),
-        builtAt: p.builtAt || Date.now()
+        builtAt: p.builtAt || Date.now(),
+        x: px,
+        y: py
       };
     });
     const survivors = Array.isArray(raw.survivors)
@@ -501,7 +526,96 @@
     return out;
   }
 
-  function buildOnPlot(saveData, plotIdx, buildingId) {
+  function validatePlacement(saveData, x, y, ignorePlotIdx) {
+    const city = ensureCity(saveData);
+    const rx = Math.round(Number(x) || 544);
+    const ry = Math.round(Number(y) || 352);
+    if (rx < CITADEL_BOUNDS.minX || rx > CITADEL_BOUNDS.maxX || ry < CITADEL_BOUNDS.minY || ry > CITADEL_BOUNDS.maxY) {
+      return {
+        ok: false,
+        x: Math.max(CITADEL_BOUNDS.minX, Math.min(CITADEL_BOUNDS.maxX, rx)),
+        y: Math.max(CITADEL_BOUNDS.minY, Math.min(CITADEL_BOUNDS.maxY, ry)),
+        reason: '超出广场可建造区域'
+      };
+    }
+    for (const fx of CITADEL_FIXTURES) {
+      if (Math.hypot(rx - fx.x, ry - fx.y) < fx.r) {
+        return { ok: false, x: rx, y: ry, reason: `距「${fx.label}」过近` };
+      }
+    }
+    for (let i = 0; i < city.plots.length; i++) {
+      if (i === ignorePlotIdx) continue;
+      const pl = city.plots[i];
+      if (!pl || !BUILDINGS[pl.id]) continue;
+      const bx = Number.isFinite(pl.x) ? pl.x : defaultPosForPlot(i).x;
+      const by = Number.isFinite(pl.y) ? pl.y : defaultPosForPlot(i).y;
+      if (Math.hypot(rx - bx, ry - by) < BUILDING_MIN_DIST) {
+        return { ok: false, x: rx, y: ry, reason: `与「${BUILDINGS[pl.id].name}」重叠` };
+      }
+    }
+    return { ok: true, x: rx, y: ry, reason: '' };
+  }
+
+  function findOpenSpot(saveData) {
+    const candidates = [
+      [544, 380], [410, 290], [678, 290], [410, 440], [678, 440],
+      [285, 290], [800, 290], [285, 440], [800, 440], [544, 515],
+      [340, 220], [748, 220], [340, 520], [748, 520]
+    ];
+    for (const [cx, cy] of candidates) {
+      const v = validatePlacement(saveData, cx, cy, -1);
+      if (v.ok) return { x: v.x, y: v.y };
+    }
+    for (let y = CITADEL_BOUNDS.minY + 12; y <= CITADEL_BOUNDS.maxY - 12; y += 36) {
+      for (let x = CITADEL_BOUNDS.minX + 12; x <= CITADEL_BOUNDS.maxX - 12; x += 36) {
+        const v = validatePlacement(saveData, x, y, -1);
+        if (v.ok) return { x: v.x, y: v.y };
+      }
+    }
+    return { x: 544, y: 360 };
+  }
+
+  function buildAtPosition(saveData, buildingId, x, y) {
+    const city = ensureCity(saveData);
+    const plotIdx = city.plots.findIndex((p) => !p);
+    if (plotIdx < 0) return { ok: false, error: `建筑数量已达上限（${PLOT_COUNT} 座）` };
+    const def = BUILDINGS[buildingId];
+    if (!def) return { ok: false, error: '未知建筑类型' };
+    const v = validatePlacement(saveData, x, y, -1);
+    if (!v.ok) return { ok: false, error: v.reason || '该位置不可建造' };
+    const cost = getBuildCost(buildingId, 1);
+    if (!canAfford(city, cost)) return { ok: false, error: '建材不足' };
+    spendResources(city, cost);
+    city.plots[plotIdx] = { id: buildingId, level: 1, builtAt: Date.now(), x: v.x, y: v.y };
+    city.totalBuilt = (city.totalBuilt || 0) + 1;
+    if (XLY.Save && XLY.Save.persist && saveData === XLY.Save.data) XLY.Save.persist(saveData);
+    return { ok: true, plotIdx, plot: city.plots[plotIdx], def };
+  }
+
+  function movePlot(saveData, plotIdx, x, y) {
+    const city = ensureCity(saveData);
+    const plot = city.plots[plotIdx];
+    if (!plot || !BUILDINGS[plot.id]) return { ok: false, error: '建筑不存在' };
+    const v = validatePlacement(saveData, x, y, plotIdx);
+    if (!v.ok) return { ok: false, error: v.reason || '该位置不可摆放' };
+    plot.x = v.x;
+    plot.y = v.y;
+    if (XLY.Save && XLY.Save.persist && saveData === XLY.Save.data) XLY.Save.persist(saveData);
+    return { ok: true, plot, def: BUILDINGS[plot.id] };
+  }
+
+  function getBuiltPlots(saveData) {
+    const city = ensureCity(saveData);
+    const list = [];
+    for (let i = 0; i < city.plots.length; i++) {
+      const plot = city.plots[i];
+      if (!plot || !BUILDINGS[plot.id]) continue;
+      list.push({ plotIdx: i, plot, def: BUILDINGS[plot.id] });
+    }
+    return list;
+  }
+
+  function buildOnPlot(saveData, plotIdx, buildingId, coords) {
     const city = ensureCity(saveData);
     if (plotIdx < 0 || plotIdx >= PLOT_COUNT) return { ok: false, error: '无效地块' };
     if (city.plots[plotIdx]) return { ok: false, error: '该地块已有建筑' };
@@ -509,8 +623,11 @@
     if (!def) return { ok: false, error: '未知建筑类型' };
     const cost = getBuildCost(buildingId, 1);
     if (!canAfford(city, cost)) return { ok: false, error: '建材不足' };
+    const spot = (coords && Number.isFinite(coords.x) && Number.isFinite(coords.y))
+      ? { x: Math.round(coords.x), y: Math.round(coords.y) }
+      : findOpenSpot(saveData);
     spendResources(city, cost);
-    city.plots[plotIdx] = { id: buildingId, level: 1, builtAt: Date.now() };
+    city.plots[plotIdx] = { id: buildingId, level: 1, builtAt: Date.now(), x: spot.x, y: spot.y };
     city.totalBuilt = (city.totalBuilt || 0) + 1;
     if (XLY.Save && XLY.Save.persist && saveData === XLY.Save.data) XLY.Save.persist(saveData);
     return { ok: true, plot: city.plots[plotIdx], def };
@@ -754,6 +871,10 @@
     GRID_COLS,
     GRID_ROWS,
     PLOT_COUNT,
+    CITADEL_BOUNDS,
+    BUILDING_RADIUS,
+    BUILDING_MIN_DIST,
+    CITADEL_FIXTURES,
     BUILDINGS,
     BUILDING_ORDER,
     RITUALS,
@@ -764,6 +885,12 @@
     defaultCityData,
     hydrateCityData,
     ensureCity,
+    defaultPosForPlot,
+    validatePlacement,
+    findOpenSpot,
+    buildAtPosition,
+    movePlot,
+    getBuiltPlots,
     getBuildCost,
     canAfford,
     addResources,

@@ -1132,13 +1132,182 @@
     };
   }
 
+  const HUB_EVENTS = [
+    {
+      id: 'wandering_smuggler',
+      title: '神秘走私客「影鸦」',
+      zoneKey: 'hub',
+      x: 544, y: 472,
+      icon: '🕶',
+      color: '#c084fc',
+      badge: '鸦',
+      role: '黑市走私客',
+      desc: '一名披着防辐斗篷的陌生人悄悄靠在营地南侧，兜售来路不明的废土稀货。',
+      prompt: '嘿，{hero}。我刚从封锁线外搞到一批硬通货，想做笔交易吗？',
+      choices: [
+        { label: '✦ 花费 20 碎片换取大批建材（🪵+32 🔩+24 ⚡+8）', reply: '爽快！这批货比金子还沉，好好建设你们的聚落吧。' },
+        { label: '💬 套问废土情报（免费获 ✦+18 灵魂碎片）', reply: '算你眼尖，这点裂隙碎屑就算见面礼啦。' },
+        { label: '🚫 礼貌驱离（🙏+22 信念 · 居民士气+15）', reply: '行吧行吧，有规矩的营地倒也难得，后会有期。' }
+      ]
+    },
+    {
+      id: 'refugee_knock',
+      title: '风雪流民求援',
+      zoneKey: 'hub',
+      x: 342, y: 318,
+      icon: '🧣',
+      color: '#38bdf8',
+      badge: '援',
+      role: '荒原流民',
+      desc: '一名衣衫单薄的幸存者抱着工具箱敲响了避难所大门，眼中带着求生的期盼。',
+      prompt: '{hero}大人……外面的夜雾越来越冷了，能不能收留我们一起活下去？',
+      choices: [
+        { label: '🏠 接纳入聚落（空位则免费入驻，满员获 🪵+24 🙏+18）', reply: '谢谢！我什么苦活累活都肯干，一定不会白吃饭！' },
+        { label: '🍖 拿出 2 份鲜鱼热汤款待（全员士气100% · ✦+30 🙏+24）', reply: '好久没喝过热乎的鱼汤了……愿不灭篝火永远照着你们！' },
+        { label: '🧭 指引去临近哨站并赠盘缠（🪵+14 🔩+10）', reply: '明白，谢谢你告诉我们安全路线，这些零件就送给你吧。' }
+      ]
+    },
+    {
+      id: 'meteor_fall',
+      title: '裂隙星陨坠落',
+      zoneKey: 'hub_citadel',
+      x: 544, y: 412,
+      icon: '☄',
+      color: '#fb7185',
+      badge: '陨',
+      role: '高能星陨',
+      desc: '一颗散发暗红光晕的裂隙陨石砸落在聚落空地上，四周空气嗡嗡震颤。',
+      prompt: '这颗星陨核心仍在脉动，蕴含着危险却极其诱人的高维能量……',
+      choices: [
+        { label: '⛏ 强行开采晶核（⚡+12 晶核 · ✦+24 碎片）', reply: '伴随着耀眼的碎裂声，高纯度聚变晶核源源不断滚落而出！' },
+        { label: '📜 协同档案官解析（下次出征暴击赐福 · ✦+16）', reply: '解析完成！奇点波长已被记录，下次出征将获得暴击加持！' },
+        { label: '🛡 安全封印净化（🙏+26 信念 · 🔩+14 合金）', reply: '刺耳的震颤平息了，聚落居民纷纷松了口气并送上敬意。' }
+      ]
+    },
+    {
+      id: 'citizen_dispute',
+      title: '聚落理念争执',
+      zoneKey: 'hub_citadel',
+      x: 348, y: 312,
+      icon: '⚖',
+      color: '#fde047',
+      badge: '议',
+      role: '居民议事',
+      desc: '工匠们想扩建武器坊，祈祷者们却坚持增筑圣坛，两派人正等着首领拍板。',
+      prompt: '{hero}，今天的物资配额有限，您认为应该优先投入哪一边？',
+      choices: [
+        { label: '🔩 支持工坊扩建（🪵+32 木材 · 🔩+20 合金）', reply: '太好了！锤子已经抡起来了，保证给你造出更结实的家！' },
+        { label: '🙏 支持圣坛祈愿（🙏+36 信念 · 居民忠诚+8）', reply: '众人低声吟唱，暖金色的信仰波纹缓缓荡开。' },
+        { label: '🍖 拿出 2 份食材办和解宴（全员士气100% · 忠诚+15 · ✦+25）', reply: '大家围坐一团笑开了花，分歧在一碗鲜鱼炖汤里烟消云散！' }
+      ]
+    },
+    {
+      id: 'abyss_whisperer',
+      title: '深渊低语行商',
+      zoneKey: 'hub',
+      x: 742, y: 318,
+      icon: '👁',
+      color: '#a855f7',
+      badge: '渊',
+      role: '异界行商',
+      desc: '一道若有若无的紫色虚影停在东侧暗影中，空气里弥漫着冰冷的臭氧味。',
+      prompt: '你杀死了那么多地牢眷属……要不要用一点「信念」，换取撕裂深渊的力量？',
+      choices: [
+        { label: '🔥 缔结暗影契约（🙏-18 信念 → ✦+48 碎片 · 狂怒赐福）', reply: '契约达成。下一次踏入裂隙时，敌人会尝到真正的恐惧。' },
+        { label: '⚡ 以晶光驱散低语（⚡+8 晶核 · 🙏+16 信念）', reply: '虚影发出不甘的叹息，化作漫天湛蓝星尘散去。' },
+        { label: '👋 淡然拒绝（✦+10 碎片）', reply: '真是个克制的猎人……期待我们下次在深渊相见。' }
+      ]
+    },
+    {
+      id: 'bountiful_shoal',
+      title: '暗河荧光鱼汛',
+      zoneKey: 'hub_fishing',
+      x: 616, y: 228,
+      icon: '🐟',
+      color: '#22d3ee',
+      badge: '汛',
+      role: '荧光鱼群',
+      desc: '暗河水面突然涌现成群闪烁蓝金微光的珍稀鱼影，老钓客兴奋地朝你挥手！',
+      prompt: '快看水面！十年难遇的荧光鱼汛来啦，趁现在赶紧捞一把！',
+      choices: [
+        { label: '✨ 收集发光诱饵（诱饵+5 · 🍖+4 鲜鱼食材）', reply: '这下甩竿几乎把把咬钩，大鱼都跑不掉啦！' },
+        { label: '🎣 撒网大丰收（🍖+6 鲜鱼食材 · 🪵+15 木材）', reply: '满满一大筐荧光肥鱼，顺带还捞上来几根漂流好木！' },
+        { label: '🙏 分发给全营加餐（🙏+24 信念 · 全员士气+12）', reply: '整个避难所都飘起了鱼鲜味，大伙干活更卖力了！' }
+      ]
+    },
+    {
+      id: 'master_chef_visit',
+      title: '流浪厨神切磋',
+      zoneKey: 'hub_kitchen',
+      x: 422, y: 274,
+      icon: '👨‍🍳',
+      color: '#fb923c',
+      badge: '厨',
+      role: '流浪厨神',
+      desc: '一位背着巨型玄铁锅的旅人闯进了末世灶坊，正饶有兴致地盯着炉火。',
+      prompt: '哈哈，闻到好手艺的香气了！借我点柴火或食材，我露一手压箱底绝活！',
+      choices: [
+        { label: '🪵 添柴 14 木材请教秘方（免费获得「赤焰炖锅」出征增益 + 🙏+15）', reply: '火候到位！这锅赤焰炖锅保你在地牢里战意沸腾！' },
+        { label: '🍖 交换 2 份秘制食材（✦+36 碎片 · 🙏+16 信念）', reply: '绝佳的暗河鲜味！这些碎片是我走遍废土换来的，归你了！' },
+        { label: '👀 虚心旁观偷师（免费获 🍖+3 鲜鱼食材）', reply: '不错不错，学得挺快，这几份备菜就留给你练手啦！' }
+      ]
+    },
+    {
+      id: 'relic_appraiser',
+      title: '旧纪元古董鉴宝师',
+      zoneKey: 'hub',
+      x: 544, y: 256,
+      icon: '🏺',
+      color: '#fbbf24',
+      badge: '鉴',
+      role: '古董鉴宝师',
+      desc: '一名戴着单筒目镜的老学者推着满载密封箱的手推车来到了避难所中心。',
+      prompt: '{hero}！我刚清理完旧纪元地下金库，这里有三份战利品供你挑选！',
+      choices: [
+        { label: '📦 领取聚落补给箱（🪵+26 🔩+22 ⚡+6）', reply: '明智的选择，基建才是末世最稳的靠山！' },
+        { label: '✦ 领取封印灵魂匣（✦+34 灵魂碎片）', reply: '这盒高纯碎片足够让老铁给你强化好几次啦！' },
+        { label: '🔮 鉴定无名遗物（随机遗物入库仓库 · ✦+14）', reply: '运气真好！这件旧纪元珍品已经妥善存进你的仓库了！' }
+      ]
+    }
+  ];
+
+  function buildHubEventDialogue(eventId) {
+    const ev = HUB_EVENTS.find((x) => x.id === eventId);
+    if (!ev) return null;
+    const sp = {
+      id: `he_${ev.id}`,
+      name: ev.title,
+      role: ev.role || '避难所特殊事件',
+      badge: ev.badge || '!',
+      color: ev.color || '#fde047',
+      pitch: 420
+    };
+    return {
+      id: `hub_event_${ev.id}`,
+      title: ev.title,
+      lines: [
+        {
+          speaker: sp,
+          text: `${ev.desc}\n\n${ev.prompt}`,
+          choices: ev.choices.map((ch, idx) => ({
+            label: ch.label,
+            action: `hub_event_choice_${idx}`,
+            reply: [{ speaker: sp, text: ch.reply }]
+          }))
+        }
+      ]
+    };
+  }
+
   XLY.StoryData = {
     WORLD_LORE,
     SPEAKERS,
     MAIN_QUESTS,
     SCENES,
+    HUB_EVENTS,
     getCurrentQuest,
     buildNpcDialogue,
-    buildCitizenDialogue
+    buildCitizenDialogue,
+    buildHubEventDialogue
   };
 })(globalThis);

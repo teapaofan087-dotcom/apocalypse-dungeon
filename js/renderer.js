@@ -161,12 +161,24 @@
     // 4) Pedestals, Portals, Boss & Combat lights (capped for 60fps)
     for (const ped of (room.pedestals || [])) {
       if (ped.taken) continue;
-      if (ped.npcType === 'gate' || ped.npcType === 'continue_gate' || ped.npcType === 'ritual_altar' || ped.kind === 'relic' || ped.kind === 'weapon' || ped.built) {
-        lights.push({ x: ped.x, y: ped.y - 6, r: ped.npcType === 'gate' ? 165 : 108, color: ped.color || '#fbbf24', a: 0.45 });
+      if (ped.npcType === 'gate' || ped.npcType === 'continue_gate' || ped.npcType === 'ritual_altar' || ped.npcType === 'hub_event' || ped.kind === 'relic' || ped.kind === 'weapon' || ped.built) {
+        lights.push({ x: ped.x, y: ped.y - 6, r: ped.npcType === 'gate' || ped.npcType === 'hub_event' ? 175 : 115, color: ped.color || '#fbbf24', a: ped.npcType === 'hub_event' ? 0.68 : 0.45 });
       }
     }
     if (room.portal && room.portal.active) {
       lights.push({ x: room.portal.x, y: room.portal.y, r: 190, color: room.portal.isBossVictory ? '#fbbf24' : '#38bdf8', a: 0.75 });
+    }
+    let propLights = 0;
+    for (const pr of (room.props || [])) {
+      if (pr.broken || propLights >= 6) continue;
+      if (pr.type === 'brazier') {
+        const fl = 0.9 + 0.1 * Math.sin(time * 10 + pr.x * 0.04);
+        lights.push({ x: pr.x, y: pr.y - 4, r: 140 * fl, color: '#fb923c', a: 0.56 });
+        propLights++;
+      } else if (pr.type === 'crystal_cluster') {
+        lights.push({ x: pr.x, y: pr.y - 4, r: 96, color: '#38bdf8', a: 0.42 });
+        propLights++;
+      }
     }
     for (const e of (room.enemies || [])) {
       if (e.isBoss && e.hp > 0) {
@@ -992,7 +1004,54 @@
     }
     for (const pk of room.pickups) drawList.push({ y: pk.y, fn: () => XLY.Sprites.drawPickup(ctx, pk, time) });
     for (const e of room.enemies) {
-      drawList.push({ y: e.y, fn: () => e.isDummy ? XLY.Sprites.drawDummy(ctx, e, time) : (e.isBoss ? XLY.Sprites.drawBoss(ctx, e, time) : XLY.Sprites.drawEnemy(ctx, e, time)) });
+      drawList.push({
+        y: e.y,
+        fn: () => {
+          if (e.isDummy) XLY.Sprites.drawDummy(ctx, e, time);
+          else if (e.isBoss) XLY.Sprites.drawBoss(ctx, e, time);
+          else XLY.Sprites.drawEnemy(ctx, e, time);
+          // Elite Energy Shield Halo, Affix Badge & Boss Armor Overload Shimmer
+          if (!e.isDummy && e.hp > 0) {
+            if ((e.energyShield || 0) > 0 && (e.maxEnergyShield || 0) > 0) {
+              ctx.save();
+              ctx.strokeStyle = '#38bdf8';
+              ctx.lineWidth = 2.4;
+              ctx.globalAlpha = 0.72 + 0.2 * Math.sin(time * 7);
+              ctx.setLineDash([7, 4]);
+              ctx.beginPath(); ctx.arc(e.x, e.y, (e.radius || 18) + 7, time * 1.4, time * 1.4 + Math.PI * 2); ctx.stroke();
+              ctx.setLineDash([]);
+              const bw = 38;
+              ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+              ctx.fillRect(e.x - bw / 2, e.y - (e.radius || 18) - 18, bw, 4);
+              ctx.fillStyle = '#38bdf8';
+              ctx.fillRect(e.x - bw / 2, e.y - (e.radius || 18) - 18, bw * Math.max(0, Math.min(1, e.energyShield / e.maxEnergyShield)), 4);
+              ctx.restore();
+            }
+            if (e.isElite && e.eliteAffix) {
+              const badgeMap = { shielded_aegis: '🛡盾', juggernaut: '🪨磐', vanguard_haste: '⚡疾', berserker: '🔥狂' };
+              const bd = badgeMap[e.eliteAffix];
+              if (bd) {
+                ctx.save();
+                ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineWidth = 3;
+                ctx.strokeText(bd, e.x, e.y - (e.radius || 18) - ((e.energyShield || 0) > 0 ? 24 : 14));
+                ctx.fillStyle = '#fde047';
+                ctx.fillText(bd, e.x, e.y - (e.radius || 18) - ((e.energyShield || 0) > 0 ? 24 : 14));
+                ctx.restore();
+              }
+            }
+            if (e.isBoss && (e.bossArmorTimer || 0) > 0) {
+              ctx.save();
+              ctx.strokeStyle = '#c084fc';
+              ctx.lineWidth = 3.5;
+              ctx.globalAlpha = 0.65 + 0.25 * Math.sin(time * 12);
+              ctx.beginPath(); ctx.arc(e.x, e.y, (e.radius || 30) + 12, 0, Math.PI * 2); ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      });
     }
     drawList.push({
       y: state.player.y,
@@ -1549,11 +1608,26 @@
       ctx.restore();
     }
 
-    // Burst particles (velocity-stretched glowing streaks for crisp hit sparks)
+    // Burst particles (velocity-stretched glowing streaks + bouncing kill shatter shards)
     for (const pt of state.particles) {
       const a = Math.max(0, pt.life / (pt.maxLife || 0.3));
       ctx.save();
       ctx.globalAlpha = a;
+      if (pt.kind === 'kill_shard') {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)';
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y + 4, pt.size * 0.65, pt.size * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.translate(pt.x, pt.y - (pt.z || 0));
+        ctx.rotate(pt.rot || 0);
+        ctx.fillStyle = pt.color || '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(0, -pt.size);
+        ctx.lineTo(pt.size * 0.72, pt.size * 0.6);
+        ctx.lineTo(-pt.size * 0.72, pt.size * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
       const spd = Math.hypot(pt.vx || 0, pt.vy || 0);
       if (pt.streak || spd > 125) {
         const len = Math.min(20, Math.max(5, spd * 0.048));
@@ -1571,6 +1645,66 @@
       }
       ctx.restore();
     }
+  }
+
+  function renderCitadelBuildOverlay(ctx, state, time) {
+    const cb = state && state.citadelBuild;
+    if (!cb || !state.currentRoom || state.currentRoom.type !== 'hub_citadel' || !XLY.City) return;
+    const bnd = XLY.City.CITADEL_BOUNDS;
+    const bDef = XLY.City.BUILDINGS[cb.buildingId];
+    if (!bnd || !bDef) return;
+
+    ctx.save();
+    // Dashed buildable courtyard perimeter
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.48)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([10, 7]);
+    ctx.strokeRect(bnd.minX - 24, bnd.minY - 24, (bnd.maxX - bnd.minX) + 48, (bnd.maxY - bnd.minY) + 48);
+    ctx.setLineDash([]);
+
+    // Spacing clearance rings around existing buildings & fixed stations
+    const minDist = XLY.City.BUILDING_MIN_DIST || 78;
+    for (const ped of (state.currentRoom.pedestals || [])) {
+      if (ped.npcType === 'citadel_building' && !(cb.mode === 'move' && ped.plotIdx === cb.plotIdx)) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(ped.x, ped.y, minDist * 0.5, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
+
+    // Ghost preview of selected building
+    const ok = Boolean(cb.valid);
+    const pulse = 0.5 + 0.5 * Math.sin(time * 7.5);
+    ctx.translate(cb.x, cb.y);
+    ctx.fillStyle = ok ? `rgba(16, 185, 129, ${0.2 + pulse * 0.12})` : `rgba(244, 63, 94, ${0.22 + pulse * 0.14})`;
+    ctx.strokeStyle = ok ? '#34d399' : '#fb7185';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.globalAlpha = 0.85;
+    ctx.font = '30px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(bDef.icon, 0, -4);
+    ctx.globalAlpha = 1;
+    ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+    ctx.strokeStyle = 'rgba(0,0,0,0.88)'; ctx.lineWidth = 3;
+    const label = ok ? `${bDef.name} (可放置)` : (cb.reason || '不可放置');
+    ctx.strokeText(label, 0, -46);
+    ctx.fillStyle = ok ? '#6ee7b7' : '#fda4af';
+    ctx.fillText(label, 0, -46);
+    ctx.restore();
+
+    // Compact bottom hint banner
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.84)';
+    ctx.fillRect(C.CENTER_X - 210, C.CANVAS_H - 54, 420, 32);
+    ctx.strokeStyle = ok ? 'rgba(52, 211, 153, 0.7)' : 'rgba(251, 113, 133, 0.7)';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(C.CENTER_X - 210, C.CANVAS_H - 54, 420, 32);
+    ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#fef08a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('移动鼠标自由选址 · 左键 / [E] 确认摆放 · 右键 / [Esc] 取消', C.CENTER_X, C.CANVAS_H - 38);
+    ctx.restore();
   }
 
   function drawFishingOverlay(ctx, state, time) {
@@ -1912,6 +2046,18 @@
       ctx.strokeRect(5, 5, C.CANVAS_W - 10, C.CANVAS_H - 10);
     }
 
+    // Screen-edge Kill Confirm Vignette Pulse (elite takedown / multi-kill / streak milestone)
+    if (state.killPulse && state.killPulse.timer > 0) {
+      const kp = state.killPulse;
+      const frac = Math.max(0, Math.min(1, kp.timer / (kp.maxTimer || 0.3)));
+      ctx.save();
+      ctx.strokeStyle = kp.color || '#fde047';
+      ctx.globalAlpha = frac * (kp.intensity || 0.28);
+      ctx.lineWidth = 16 * frac + 6;
+      ctx.strokeRect(4, 4, C.CANVAS_W - 8, C.CANVAS_H - 8);
+      ctx.restore();
+    }
+
     // Boss Final-Blow Indie Kill-Cam (dramatic letterbox, radial speed-lines & EXECUTION slash banner)
     if (state.bossKillCam && state.bossKillCam.timer > 0) {
       const kc = state.bossKillCam;
@@ -2053,6 +2199,7 @@
     // In-World Activity Overlays: Fishing, Cooking, Hammer/Ritual Animations & Magnetized Loot Orbs
     drawFishingOverlay(ctx, state, time);
     drawCookingOverlay(ctx, state, time);
+    renderCitadelBuildOverlay(ctx, state, time);
     drawWorldAnimsAndOrbs(ctx, state, time);
 
     // Zone Transition Smooth Iris/Wipe & Arrival Ribbon

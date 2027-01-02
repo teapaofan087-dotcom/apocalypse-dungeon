@@ -668,12 +668,96 @@
       });
     }
 
+    // Rich biome-themed static wall/floor decorations & destructible foreground props
+    const decor = generateRoomDecor(room, biomeId, tiles, filteredProps, pickSafeTile);
+
     room.tiles = tiles;
     room.props = filteredProps;
     room.decals = decals;
+    room.decor = decor;
     room.tileVariants = Array.from({ length: C.ROOM_ROWS }, () =>
       Array.from({ length: C.ROOM_COLS }, () => Math.floor(Math.random() * 4))
     );
+  }
+
+  function generateRoomDecor(room, biomeId, tiles, props, pickSafeTile) {
+    const decor = [];
+    const family = ['vault', 'foundry', 'cyber', 'core', 'clockwork', 'side_clock_vault'].includes(biomeId) ? 'industrial'
+      : (['fungal', 'sunken', 'crimson', 'side_crimson_arena'].includes(biomeId) ? 'organic'
+      : (['cryo', 'mirror'].includes(biomeId) ? 'icy' : 'arcane'));
+    const wallKind = family === 'industrial' ? 'wall_pipe' : (family === 'organic' ? 'wall_chain' : (family === 'icy' ? 'wall_glass' : 'wall_banner'));
+    const floorPool = family === 'industrial' ? ['oil_stain', 'warn_stripe', 'gear_inlay', 'rubble']
+      : (family === 'organic' ? ['moss_patch', 'bone_pile', 'crack_cluster', 'rubble']
+      : (family === 'icy' ? ['frost_rime', 'crack_cluster', 'shard_glint', 'rubble']
+      : ['rune_circle', 'crack_cluster', 'shard_glint', 'rubble']));
+
+    // 1) Wall-mounted decor along top wall (avoiding North door at col 8 & wall torches at cols 4/12)
+    [2, 3, 6, 10, 13, 14].forEach((c, idx) => {
+      decor.push({ kind: idx % 3 === 0 ? 'wall_alcove' : wallKind, x: c * C.TILE_SIZE + 32, y: 42, size: 1 });
+    });
+    // Side wall accents
+    [[44, 3 * 64 + 32], [44, 7 * 64 + 32], [C.CANVAS_W - 44, 3 * 64 + 32], [C.CANVAS_W - 44, 7 * 64 + 32]].forEach(([sx, sy]) => {
+      decor.push({ kind: family === 'industrial' ? 'wall_vent' : 'wall_banner', x: sx, y: sy, size: 0.9 });
+    });
+
+    // 2) Floor dressings scattered safely across open floor tiles
+    if (room.type === 'boss' || room.type === 'start' || room.type === 'treasure' || room.type === 'shop' || room.type === 'altar') {
+      decor.push({ kind: 'carpet', x: C.CENTER_X, y: C.CENTER_Y, w: room.type === 'boss' ? 140 : 112, h: room.type === 'boss' ? 280 : 210 });
+    }
+    const targetFloor = 8 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < targetFloor; i++) {
+      const fx = C.ROOM_MIN_X + 52 + Math.random() * (C.ROOM_MAX_X - C.ROOM_MIN_X - 104);
+      const fy = C.ROOM_MIN_Y + 52 + Math.random() * (C.ROOM_MAX_Y - C.ROOM_MIN_Y - 104);
+      const tc = Math.floor(fx / C.TILE_SIZE);
+      const tr = Math.floor(fy / C.TILE_SIZE);
+      if (tiles[tr] && tiles[tr][tc] === C.TILE.FLOOR) {
+        decor.push({
+          kind: floorPool[i % floorPool.length],
+          x: Math.round(fx),
+          y: Math.round(fy),
+          r: 14 + Math.random() * 14,
+          rot: Math.random() * Math.PI * 2
+        });
+      }
+    }
+
+    // 3) Foreground atmospheric braziers + biome-matched destructible props
+    if (typeof pickSafeTile === 'function' && Array.isArray(props)) {
+      const b1 = pickSafeTile([[2, 2], [14, 2], [2, 8], [14, 8]]);
+      const b2 = pickSafeTile([[14, 8], [2, 8], [14, 2], [2, 2]]);
+      [b1, b2].forEach((spot, bi) => {
+        if (spot) {
+          props.push({
+            id: `bz_${bi}_${spot[0]}_${spot[1]}_${Math.floor(Math.random() * 9999)}`,
+            type: 'brazier',
+            x: spot[0] * C.TILE_SIZE + 32,
+            y: spot[1] * C.TILE_SIZE + 32,
+            hp: 9999,
+            broken: false
+          });
+        }
+      });
+      const destPool = family === 'industrial' ? 'supply_rack' : (family === 'icy' || family === 'arcane' ? 'crystal_cluster' : 'bone_urn');
+      const altDest = destPool === 'bone_urn' ? 'crystal_cluster' : 'bone_urn';
+      const dSpots = [
+        pickSafeTile([[3, 2], [13, 2], [3, 8]]),
+        pickSafeTile([[13, 8], [3, 8], [13, 2]])
+      ];
+      dSpots.forEach((spot, di) => {
+        if (spot) {
+          const dt = di === 0 ? destPool : altDest;
+          props.push({
+            id: `dp_${dt}_${spot[0]}_${spot[1]}_${Math.floor(Math.random() * 9999)}`,
+            type: dt,
+            x: spot[0] * C.TILE_SIZE + 32,
+            y: spot[1] * C.TILE_SIZE + 32,
+            hp: dt === 'crystal_cluster' ? 14 : 12,
+            broken: false
+          });
+        }
+      });
+    }
+    return decor;
   }
 
   function connectRooms(rooms, a, b, isSecret) {
@@ -1327,6 +1411,25 @@
     arena.tiles[3][13] = C.TILE.ROCK;
     arena.tiles[7][3] = C.TILE.ROCK;
     arena.tiles[7][13] = C.TILE.ROCK;
+    arena.props = [
+      { id: 'ar_bz_0', type: 'brazier', x: 2 * 64 + 32, y: 2 * 64 + 32, hp: 9999, broken: false },
+      { id: 'ar_bz_1', type: 'brazier', x: 14 * 64 + 32, y: 2 * 64 + 32, hp: 9999, broken: false },
+      { id: 'ar_bz_2', type: 'brazier', x: 2 * 64 + 32, y: 8 * 64 + 32, hp: 9999, broken: false },
+      { id: 'ar_bz_3', type: 'brazier', x: 14 * 64 + 32, y: 8 * 64 + 32, hp: 9999, broken: false }
+    ];
+    arena.decor = [
+      { kind: 'rune_circle', x: C.CENTER_X, y: C.CENTER_Y, r: 120, rot: 0 },
+      { kind: 'warn_stripe', x: 3 * 64 + 32, y: 2 * 64 + 32, r: 18, rot: 0 },
+      { kind: 'warn_stripe', x: 13 * 64 + 32, y: 2 * 64 + 32, r: 18, rot: 0 },
+      { kind: 'warn_stripe', x: 3 * 64 + 32, y: 8 * 64 + 32, r: 18, rot: 0 },
+      { kind: 'warn_stripe', x: 13 * 64 + 32, y: 8 * 64 + 32, r: 18, rot: 0 },
+      { kind: 'wall_banner', x: 3 * 64 + 32, y: 42, size: 1 },
+      { kind: 'wall_banner', x: 6 * 64 + 32, y: 42, size: 1 },
+      { kind: 'wall_banner', x: 10 * 64 + 32, y: 42, size: 1 },
+      { kind: 'wall_banner', x: 13 * 64 + 32, y: 42, size: 1 },
+      { kind: 'rubble', x: 5 * 64 + 32, y: 3 * 64 + 24, r: 16, rot: 0.4 },
+      { kind: 'rubble', x: 11 * 64 + 32, y: 7 * 64 + 24, r: 16, rot: 1.2 }
+    ];
     arena.tileVariants = Array.from({ length: C.ROOM_ROWS }, (_, r) =>
       Array.from({ length: C.ROOM_COLS }, (_, c) => (r * 5 + c * 3) % 4)
     );

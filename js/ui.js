@@ -20,6 +20,7 @@
   let lastPromptKey = '';
   let lastStageKey = '';
   let lastEndlessKey = '';
+  let lastComboCount = 0;
   let lastMuteState = null;
   let activeChapterAct = 1;
   let selectedChapterId = 'vault';
@@ -434,6 +435,20 @@
       const btn = $(map[zk]);
       if (btn) btn.classList.toggle('hub-zone-active', zk === zoneKey);
     });
+    const fb = $('btn-hub-freebuild');
+    if (fb) fb.classList.toggle('hub-zone-active', zoneKey === 'hub_citadel');
+  }
+
+  function syncHubEventPill(state) {
+    const ep = $('hub-event-pill');
+    if (!ep) return;
+    const he = state && state.hubEvent;
+    if (state && state.mode === 'hub' && he && !he.resolved && he.def) {
+      ep.textContent = `⚡ ${he.def.title}`;
+      ep.classList.remove('hidden');
+    } else {
+      ep.classList.add('hidden');
+    }
   }
 
   function openWorldActionDock(title, sub, renderBodyFn) {
@@ -589,6 +604,7 @@
       if (state.mode === 'hub') {
         syncQuestBanner();
         syncHubZoneBar(state.hubZoneKey || room.type || 'hub');
+        syncHubEventPill(state);
       }
     }
 
@@ -615,6 +631,28 @@
       ptEl.style.borderColor = `${info.color}77`;
       ptEl.classList.toggle('tier-high', (info.tier || 0) >= 2);
       ptEl.classList.toggle('tier-god', (info.tier || 0) >= 4);
+    }
+
+    // Juicy Kill Combo Badge
+    const cbEl = $('hud-combo');
+    if (cbEl) {
+      const cCnt = Math.max(0, Math.floor(Number(p.combo) || 0));
+      if (state.mode === 'playing' && cCnt >= 2 && (p.comboTimer || 0) > 0) {
+        cbEl.classList.remove('hidden');
+        cbEl.classList.toggle('tier-hot', cCnt >= 5 && cCnt < 12);
+        cbEl.classList.toggle('tier-god', cCnt >= 12);
+        const ccEl = $('hud-combo-count');
+        const ctEl = $('hud-combo-title');
+        const cfEl = $('hud-combo-fill');
+        if (ccEl) ccEl.textContent = `x${cCnt}`;
+        if (ctEl) ctEl.textContent = cCnt >= 20 ? '神屠' : (cCnt >= 12 ? '狂澜' : (cCnt >= 5 ? '破阵' : '连斩'));
+        if (cfEl) cfEl.style.width = `${Math.max(0, Math.min(100, ((p.comboTimer || 0) / 4.0) * 100))}%`;
+        if (cCnt > lastComboCount) triggerHudPop(cbEl, 'combo-pop');
+        lastComboCount = cCnt;
+      } else {
+        cbEl.classList.add('hidden');
+        lastComboCount = cCnt;
+      }
     }
 
     // Mid-run Dynamic Floor Bounty & Weather pill
@@ -778,7 +816,16 @@
     };
     const activityActive = Boolean(XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state));
     if (activityActive) {
-      if (state.fishing) {
+      if (state.citadelBuild) {
+        const cb = state.citadelBuild;
+        const bDef = XLY.City && XLY.City.BUILDINGS[cb.buildingId];
+        renderPrompt(
+          state.isTouchMode ? '点击' : '左键 / E',
+          `${cb.mode === 'move' ? '迁移' : '摆放'}「${bDef ? bDef.name : '建筑'}」`,
+          cb.valid ? '可建造' : (cb.reason || '不可建造'),
+          '移动鼠标选址 · 右键 / Esc 取消'
+        );
+      } else if (state.fishing) {
         const f = state.fishing;
         const msg = f.phase === 'bite' ? '咬钩啦！快拉竿！' : (f.phase === 'reeling' ? '瞄准金色完美区提竿！' : (f.phase === 'catch_reveal' ? '收竿查看渔获' : '等待鱼群咬钩…'));
         renderPrompt(state.isTouchMode ? '点击' : 'E / 空格', msg, f.baitActive ? '✨ 诱饵加成' : f.spotLabel, '按 Esc 取消垂钓');
@@ -817,8 +864,10 @@
           const ped = nearest.obj;
           if (ped.isHubStation) {
             const tag = ped.npcType === 'fish_spot' ? '暗河钓位'
+              : (ped.npcType === 'citadel_building' ? '聚落建筑'
+              : (ped.npcType === 'hub_event' ? '特殊事件!'
               : (ped.npcType === 'citadel_plot' ? (ped.built ? '已建地块' : '可建空地')
-              : (ped.npcType === 'cauldron' ? '灶台交互' : '营地设施'));
+              : (ped.npcType === 'cauldron' ? '灶台交互' : '营地设施'))));
             renderPrompt(actHint, ped.label, tag, ped.desc);
           } else if (ped.blind) {
             renderPrompt(actHint, '开启未知盲盒遗物', '???', '拾取前效果隐藏，高稀有遗物概率大幅提升。');
@@ -1684,7 +1733,7 @@
       gridWrap.className = 'city-grid-section';
       const gridTitle = document.createElement('div');
       gridTitle.className = 'city-sub-head';
-      gridTitle.textContent = `聚落蓝图（已建 ${sum.builtCount}/${sum.maxPlots} · 点击空地建造，点击建筑可升级或拆除）`;
+      gridTitle.textContent = `聚落建筑（已建 ${sum.builtCount}/${sum.maxPlots} · 在「聚落广场」可像咩咩启示录一样自由摆放与移动！）`;
       gridWrap.appendChild(gridTitle);
 
       const grid = document.createElement('div');

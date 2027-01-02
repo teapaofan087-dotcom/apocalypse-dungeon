@@ -2009,9 +2009,9 @@ check('Weak-early to god-late power curve, shooting VFX, epic intro splash, and 
   }
   assert.equal(lateP.powerTier, 4, `Late-game build should reach Tier 4 (got ${lateP.powerTier})`);
   assert.ok(lateP.maxHp >= 14, `Max vitality late-game HP should be >=14 (got ${lateP.maxHp})`);
-  assert.ok(lateP.stats.damageMult >= earlyP.stats.damageMult * 10, `Late damage (${lateP.stats.damageMult.toFixed(2)}) must be >=10x early (${earlyP.stats.damageMult.toFixed(2)})`);
-  assert.ok(lateP.stats.fireRateMult >= earlyP.stats.fireRateMult * 2.4, `Late fireRate (${lateP.stats.fireRateMult.toFixed(2)}) must be >=2.4x early (${earlyP.stats.fireRateMult.toFixed(2)})`);
-  assert.ok(lateP.stats.extraProjectiles >= 3 && lateP.stats.pierce >= 3 && lateP.stats.bounces >= 2, 'Tier 4 must unlock multi-shot, pierce, and bounces');
+  assert.ok(lateP.stats.damageMult >= earlyP.stats.damageMult * 4.2, `Late damage (${lateP.stats.damageMult.toFixed(2)}) must be >=4.2x early (${earlyP.stats.damageMult.toFixed(2)})`);
+  assert.ok(lateP.stats.fireRateMult >= earlyP.stats.fireRateMult * 1.8, `Late fireRate (${lateP.stats.fireRateMult.toFixed(2)}) must be >=1.8x early (${earlyP.stats.fireRateMult.toFixed(2)})`);
+  assert.ok(lateP.stats.extraProjectiles >= 2 && lateP.stats.pierce >= 2 && lateP.stats.bounces >= 1, 'Tier 4 must unlock multi-shot, pierce, and bounces');
 
   // 3) Upgraded shooting VFX: muzzle_flare, muzzle_ring, powerTier bullet tags, helical rail beam
   lateP.weapons = [XLY.WEAPONS.starfall_rail, XLY.WEAPONS.scrap_shotgun];
@@ -2379,7 +2379,8 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
   assert.equal(hubFloor.rooms.hub.doors.S.target, 'hub_kitchen');
   assert.equal(hubFloor.rooms.hub_kitchen.doors.N.target, 'hub');
   assert.equal(hubFloor.rooms.hub_fishing.swimFish.length, 7);
-  assert.equal(hubFloor.rooms.hub_citadel.pedestals.filter((pd) => pd.npcType === 'citadel_plot').length, 18);
+  assert.equal(hubFloor.rooms.hub_citadel.pedestals.filter((pd) => pd.npcType === 'citadel_plot').length, 0, 'Freeform citadel must not render fixed empty grid pads');
+  assert.ok(hubFloor.rooms.hub_citadel.pedestals.filter((pd) => pd.npcType === 'citadel_building').length >= 1, 'Freeform citadel must render starter placed building');
 
   // Backward-compatible single room helper
   const singleHub = XLY.Hub.createHubRoom(false);
@@ -2483,7 +2484,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102g"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102h"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2665,7 +2666,126 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102g"'), 'Missing ?v=20270102g cache-buster');
+  assert.ok(html.includes('?v=20270102h"'), 'Missing ?v=20270102h cache-buster');
+
+  XLY.Save.reset();
+});
+
+// 34. Hub Special Events, Late-Game Rebalance & Difficulty Depth, Juicy Kill Feedback, Freeform Citadel & Dungeon Decorations
+check('Hub special events, late-game rebalance, juicy kill feedback, freeform citadel placement & rich dungeon decorations', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+
+  // 1) Hub Special Events (8 encounters, dialogue, spawn, resolve & cleanup)
+  assert.equal(XLY.StoryData.HUB_EVENTS.length, 8, 'Must define 8 Hub special events');
+  for (const ev of XLY.StoryData.HUB_EVENTS) {
+    const dlg = XLY.StoryData.buildHubEventDialogue(ev.id);
+    assert.ok(dlg && dlg.lines.length === 1 && dlg.lines[0].choices.length === 3, `Event ${ev.id} must have 3 dialogue choices`);
+  }
+  const hubFloor = XLY.Hub.createHubFloor(false);
+  const stHub = {
+    mode: 'hub', hubZoneKey: 'hub', difficulty: 'normal', time: 1.0, shake: 0,
+    camKickX: 0, camKickY: 0, floor: hubFloor, currentRoom: hubFloor.rooms.hub,
+    player: XLY.Combat.createPlayer(save, 'normal'), lootOrbs: [], worldAnims: [],
+    fx: [], rings: [], particles: [], floatingTexts: [],
+    beams: [], slashes: [], shells: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  const spawnedEv = XLY.Hub.spawnHubEvent(stHub, 'meteor_fall');
+  assert.ok(spawnedEv && spawnedEv.id === 'meteor_fall' && spawnedEv.zoneKey === 'hub_citadel');
+  assert.ok(hubFloor.rooms.hub_citadel.pedestals.some((pd) => pd.npcType === 'hub_event' && pd.eventId === 'meteor_fall'));
+  const crystalBefore = XLY.City.ensureCity(save).resources.crystal;
+  const evRes = XLY.Hub.resolveHubEventChoice(stHub, 0);
+  assert.equal(evRes.ok, true);
+  assert.ok(XLY.City.ensureCity(save).resources.crystal >= crystalBefore + 12, 'Meteor excavation must grant crystal');
+  assert.ok(!hubFloor.rooms.hub_citadel.pedestals.some((pd) => pd.npcType === 'hub_event'), 'Resolved event visitor must despawn');
+
+  // 2) Late-Game Rebalance, Difficulty Depth & Elite Tactical Affixes
+  assert.ok(XLY.CONST.POWER_TIERS[4].dmgMult <= 2.0, 'Power Tier 4 dmgMult must be rebalanced <= 2.0');
+  assert.ok(XLY.CONST.DIFFICULTIES.abyssal.hpMult >= 12.0 && XLY.CONST.DIFFICULTIES.abyssal.armorDR >= 0.4, 'Abyssal difficulty must be deeply reinforced');
+  const opPlayer = XLY.Combat.createPlayer(save, 'abyssal');
+  opPlayer.relics = Object.keys(XLY.RELICS).slice(0, 18);
+  opPlayer.runDamageBonus = 2.0;
+  XLY.Combat.recomputeStats(opPlayer, save);
+  assert.ok(opPlayer.stats.damageMult <= 6.2, `Soft-cap must hold damageMult <= 6.2 (got ${opPlayer.stats.damageMult})`);
+
+  const dFloor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const dRoom = Object.values(dFloor.rooms).find((rm) => rm.type === 'combat');
+  const mob = { id: 'ab_mob', x: 500, y: 300, radius: 18, hp: 1000, maxHp: 1000, energyShield: 250, maxEnergyShield: 250, isElite: true, eliteAffix: 'shielded_aegis', color: '#ef4444', accent: '#38bdf8', hitFlash: 0 };
+  dRoom.enemies = [mob];
+  const stAb = {
+    mode: 'playing', difficulty: 'abyssal', time: 1.0, shake: 0, hitstop: 0, hitstopCd: 0,
+    camKickX: 0, camKickY: 0, floor: dFloor, currentRoom: dRoom, player: opPlayer, kills: 0,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  XLY.Combat.damageEnemy(stAb, mob, 99999, { ignoreShield: true, fromX: 300, fromY: 300 });
+  assert.ok(mob.energyShield < 250 && mob.hp > 700, 'Abyssal single-hit cap + Aegis shield must block one-shots');
+
+  // 3) Juicy Kill Feedback (multi-kill, killPulse, shatter shards, Elite surge)
+  const weak1 = { id: 'wk1', x: 520, y: 300, radius: 16, hp: 10, maxHp: 100, isElite: true, eliteAffix: 'vanguard_haste', color: '#fb923c', accent: '#fde047', hitFlash: 0 };
+  const weak2 = { id: 'wk2', x: 560, y: 300, radius: 16, hp: 10, maxHp: 100, color: '#ef4444', accent: '#fb7185', hitFlash: 0 };
+  dRoom.enemies = [weak1, weak2];
+  XLY.Combat.damageEnemy(stAb, weak1, 500, { fromX: 300, fromY: 300, forceCrit: true });
+  XLY.Combat.damageEnemy(stAb, weak2, 500, { fromX: 300, fromY: 300, forceCrit: true });
+  assert.ok(stAb.multiKillCount >= 2, 'Rapid kills must increment multiKillCount');
+  assert.ok(stAb.killPulse && stAb.killPulse.timer > 0, 'Kill burst must trigger killPulse vignette');
+  assert.ok(stAb.particles.some((pt) => pt.kind === 'kill_shard'), 'Kills must spawn bouncing kill_shard fragments');
+  assert.ok((opPlayer.killSurgeTimer || 0) > 0, 'Elite takedown must grant killSurgeTimer speed boost');
+  XLY.Audio.playKillConfirm(6, true, false, true);
+
+  // 4) Cult-of-the-Lamb Freeform Citadel Placement
+  XLY.City.addResources(save, { wood: 200, alloy: 200, crystal: 80 });
+  assert.equal(XLY.City.validatePlacement(save, 50, 50, -1).ok, false, 'Out-of-bounds placement must fail');
+  assert.equal(XLY.City.validatePlacement(save, 544, 108, -1).ok, false, 'Placing on Ritual Altar fixture must fail');
+  const openSpot = XLY.City.validatePlacement(save, 310, 460, -1);
+  assert.equal(openSpot.ok, true, 'Open courtyard position must be valid');
+  const placed = XLY.City.buildAtPosition(save, 'war_armory', 310, 460);
+  assert.equal(placed.ok, true);
+  assert.equal(placed.plot.x, 310);
+  assert.equal(placed.plot.y, 460);
+  assert.equal(XLY.City.validatePlacement(save, 320, 460, -1).ok, false, 'Overlapping another building must fail');
+  assert.equal(XLY.City.movePlot(save, placed.plotIdx, 760, 460).ok, true, 'Relocating building must succeed');
+  assert.equal(XLY.City.ensureCity(save).plots[placed.plotIdx].x, 760);
+
+  stHub.hubZoneKey = 'hub_citadel';
+  stHub.currentRoom = hubFloor.rooms.hub_citadel;
+  XLY.Hub.syncCitadelRoom(stHub.currentRoom, save);
+  assert.equal(XLY.Hub.startFreeBuild(stHub, 'shelter_dorm'), true);
+  XLY.Hub.updateFreeBuildCursor(stHub, 680, 260);
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {}, measureText: (t) => ({ width: String(t || '').length * 10 }),
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  XLY.Renderer.renderGame(mockCtx, stHub, 2.0);
+  assert.equal(XLY.Hub.confirmFreeBuild(stHub).ok, true);
+  assert.equal(stHub.citadelBuild, null);
+
+  // 5) Rich Dungeon Decorations & Destructible Props
+  assert.ok(Array.isArray(dRoom.decor) && dRoom.decor.length >= 10, `Dungeon room must generate >= 10 decorations (got ${(dRoom.decor || []).length})`);
+  assert.ok(dRoom.props.some((pr) => pr.type === 'brazier'), 'Dungeon room must place flickering brazier props');
+  assert.ok(dRoom.props.some((pr) => pr.type === 'bone_urn' || pr.type === 'crystal_cluster' || pr.type === 'supply_rack'), 'Dungeon room must place destructible biome props');
+  const testUrn = dRoom.props.find((pr) => pr.type === 'bone_urn' || pr.type === 'crystal_cluster' || pr.type === 'supply_rack');
+  testUrn.hp = 1;
+  stAb.hitstop = 0;
+  dRoom.bullets = [{ fromPlayer: true, x: testUrn.x, y: testUrn.y, vx: 0, vy: 0, radius: 10, damage: 10, life: 1, pierce: 0, color: '#fff', hitIds: new Set() }];
+  XLY.Combat.updateCombat(stAb, 0.016);
+  assert.equal(testUrn.broken, true, 'Shooting destructible dungeon prop must break it');
+  XLY.Renderer.renderGame(mockCtx, stAb, 2.0);
+
+  // HTML/CSS markers
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="hud-combo"', 'id="btn-hub-freebuild"', 'id="hub-event-pill"']) {
+    assert.ok(html.includes(m), `Missing HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['.combo-badge', '.hub-freebuild-btn', '.hub-event-pill']) {
+    assert.ok(css.includes(m), `Missing CSS rule ${m}`);
+  }
 
   XLY.Save.reset();
 });

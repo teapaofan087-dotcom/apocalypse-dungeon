@@ -33,7 +33,8 @@
         if (row[c] === C.TILE.ROCK) rockHash = (rockHash * 31 + r * 17 + c) | 0;
       }
     }
-    return `${biomeId}|${room.key || ''}|${room.type || ''}|${tileRenderScale}|${rockHash}`;
+    const decLen = Array.isArray(room.decor) ? room.decor.length : 0;
+    return `${biomeId}|${room.key || ''}|${room.type || ''}|${tileRenderScale}|${rockHash}|d${decLen}`;
   }
 
   function hash(n) {
@@ -2211,6 +2212,47 @@
       ctx.fillText('', 0, -2);
       ctx.fillStyle = '#bae6fd';
       ctx.fillRect(-13, -21, 26, 4);
+    } else if (prop.type === 'brazier') {
+      const fl = 0.88 + 0.12 * Math.sin(time * 11 + prop.x * 0.03);
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.ellipse(0, 14, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
+      // Iron tripod bowl
+      ctx.fillStyle = '#1f2937'; ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, -2, 13, 0, Math.PI); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillRect(-10, 6, 4, 9); ctx.fillRect(6, 6, 4, 9);
+      // Flickering flame core
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath(); ctx.arc(0, -6, 9.5 * fl, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(0, -5, 5 * fl, 0, Math.PI * 2); ctx.fill();
+    } else if (prop.type === 'bone_urn') {
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath(); ctx.ellipse(0, 14, 12, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#57534e'; ctx.strokeStyle = '#a8a29e'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.ellipse(0, 0, 11, 14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#292524';
+      ctx.fillRect(-6, -15, 12, 5);
+      ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-4, -5); ctx.lineTo(1, 2); ctx.lineTo(-2, 7); ctx.stroke();
+    } else if (prop.type === 'crystal_cluster') {
+      const gl = 0.72 + 0.28 * Math.sin(time * 4.5 + prop.x * 0.05);
+      ctx.fillStyle = 'rgba(0,0,0,0.38)';
+      ctx.beginPath(); ctx.ellipse(0, 12, 14, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = gl;
+      ctx.fillStyle = '#0ea5e9'; ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(-2, 10); ctx.lineTo(-10, -8); ctx.lineTo(-3, -15); ctx.lineTo(4, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.moveTo(-1, 10); ctx.lineTo(2, -19); ctx.lineTo(11, -6); ctx.lineTo(7, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (prop.type === 'supply_rack') {
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ctx.fillRect(-16, 8, 32, 8);
+      ctx.fillStyle = '#475569'; ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 1.8;
+      ctx.fillRect(-15, -14, 30, 26); ctx.strokeRect(-15, -14, 30, 26);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(-15, -3, 30, 5);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-7, -3, 5, 5); ctx.fillRect(3, -3, 5, 5);
     } else if (prop.type === 'emp_pylon') {
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.beginPath(); ctx.ellipse(0, 15, 17, 7, 0, 0, Math.PI * 2); ctx.fill();
@@ -2516,6 +2558,71 @@
         ctx.strokeRect(-20, -22, 40, 34);
         ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(ped.npcType === 'cookbook' ? '📖' : '📋', 0, -5);
+      } else if (ped.npcType === 'citadel_building') {
+        const b = ped.built || { icon: '🏛', color: '#fde047', level: 1, cat: 'combat' };
+        const pulse = 0.5 + 0.5 * Math.sin(time * 3.2 + (ped.plotIdx || 0));
+        // Soft ground shadow & carved stone foundation
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+        ctx.beginPath(); ctx.ellipse(0, 16, 36, 15, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = b.color || '#fde047';
+        ctx.lineWidth = 2.2 + b.level * 0.45;
+        ctx.beginPath(); ctx.ellipse(0, 8, 30, 13, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Miniature architectural silhouette by category
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-24, -18, 48, 28);
+        ctx.strokeStyle = b.color || '#fde047';
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(-24, -18, 48, 28);
+        ctx.fillStyle = b.color || '#fde047';
+        if (b.cat === 'combat') {
+          // Pointed citadel turret roof
+          ctx.beginPath(); ctx.moveTo(-29, -16); ctx.lineTo(0, -34); ctx.lineTo(29, -16); ctx.closePath(); ctx.fill();
+        } else if (b.cat === 'prod') {
+          // Industrial sloped roof + smokestack
+          ctx.fillRect(-28, -22, 56, 8);
+          ctx.fillRect(14, -34, 9, 14);
+        } else {
+          // Cozy sanctuary dome/banner roof
+          ctx.beginPath(); ctx.arc(0, -16, 26, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill();
+        }
+        ctx.globalAlpha = 0.2 + 0.16 * pulse;
+        ctx.beginPath(); ctx.arc(0, -4, 24 + b.level * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(b.icon, 0, -4 + bob * 0.3);
+        ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText('★'.repeat(b.level), 0, 26);
+      } else if (ped.npcType === 'hub_event') {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 5.2);
+        const eg = ctx.createRadialGradient(0, -4, 4, 0, -4, 46 + pulse * 10);
+        eg.addColorStop(0, `${col}88`);
+        eg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = eg;
+        ctx.beginPath(); ctx.arc(0, -4, 46 + pulse * 10, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.rotate(time * 1.8);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath(); ctx.arc(0, 4, 26, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = '#1e1b4b';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(0, -4 + bob * 0.6, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(ped.icon || '⚡', 0, -4 + bob * 0.6);
+        // Bouncing golden exclamation alert
+        const ey = -48 + Math.sin(time * 8.5) * 4;
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(18, ey + 14, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 12px sans-serif';
+        ctx.fillText('!', 18, ey + 14.5);
       } else if (ped.npcType === 'citadel_plot') {
         if (ped.built) {
           const pulse = 0.5 + 0.5 * Math.sin(time * 3.5 + ped.plotIdx);
@@ -3350,6 +3457,98 @@
     ctx.restore(); // end canvas scale
   }
 
+  function paintRoomDecorations(ctx, room, biomeId, p, ts) {
+    if (!room || !Array.isArray(room.decor) || room.decor.length === 0) return;
+    ctx.save();
+    for (const d of room.decor) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      if (d.rot) ctx.rotate(d.rot);
+      if (d.kind === 'carpet') {
+        ctx.fillStyle = 'rgba(127, 29, 29, 0.36)';
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.35)';
+        ctx.lineWidth = 2;
+        const w = d.w || 110; const h = d.h || 200;
+        ctx.fillRect(-w / 2, -h / 2, w, h);
+        ctx.strokeRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 8);
+      } else if (d.kind === 'rune_circle') {
+        ctx.strokeStyle = p.wallTrim || '#c084fc';
+        ctx.globalAlpha = 0.24;
+        ctx.lineWidth = 1.6;
+        const rr = d.r || 20;
+        ctx.beginPath(); ctx.arc(0, 0, rr, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, rr * 0.62, 0, Math.PI * 2); ctx.stroke();
+      } else if (d.kind === 'oil_stain') {
+        ctx.fillStyle = 'rgba(9, 13, 22, 0.42)';
+        ctx.beginPath(); ctx.ellipse(0, 0, d.r || 16, (d.r || 16) * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (d.kind === 'warn_stripe') {
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+        ctx.fillRect(-18, -5, 36, 10);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+        ctx.fillRect(-10, -5, 7, 10); ctx.fillRect(4, -5, 7, 10);
+      } else if (d.kind === 'moss_patch') {
+        ctx.fillStyle = 'rgba(20, 83, 45, 0.36)';
+        ctx.beginPath(); ctx.ellipse(0, 0, d.r || 18, (d.r || 18) * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.22)';
+        ctx.beginPath(); ctx.arc(-4, -3, 4, 0, Math.PI * 2); ctx.fill();
+      } else if (d.kind === 'frost_rime') {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.28)';
+        ctx.lineWidth = 1.4;
+        const rr = d.r || 14;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath(); ctx.moveTo(-rr, 0); ctx.lineTo(rr, 0); ctx.stroke();
+          ctx.rotate(Math.PI / 3);
+        }
+      } else if (d.kind === 'bone_pile') {
+        ctx.strokeStyle = 'rgba(214, 211, 209, 0.38)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(-9, -4); ctx.lineTo(9, 4); ctx.moveTo(-7, 6); ctx.lineTo(8, -5); ctx.stroke();
+      } else if (d.kind === 'gear_inlay') {
+        ctx.strokeStyle = 'rgba(217, 159, 63, 0.26)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI * 2); ctx.stroke();
+      } else if (d.kind === 'shard_glint') {
+        ctx.fillStyle = p.torchColor || '#fde047';
+        ctx.globalAlpha = 0.26;
+        ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5, 0); ctx.lineTo(0, 8); ctx.lineTo(-5, 0); ctx.closePath(); ctx.fill();
+      } else if (d.kind === 'rubble' || d.kind === 'crack_cluster') {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(-8, -3, 6, 5); ctx.fillRect(2, 2, 7, 5); ctx.fillRect(-2, -9, 5, 4);
+      } else if (d.kind === 'wall_banner') {
+        ctx.fillStyle = p.wallTrim || '#991b1b';
+        ctx.globalAlpha = 0.62;
+        ctx.fillRect(-9, -12, 18, 28);
+        ctx.fillStyle = '#fbbf24';
+        ctx.fillRect(-10, -13, 20, 4);
+      } else if (d.kind === 'wall_pipe') {
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(-26, -6, 52, 8);
+        ctx.fillStyle = '#94a3b8';
+        ctx.fillRect(-26, -6, 52, 2.5);
+      } else if (d.kind === 'wall_chain') {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(-6, -12); ctx.lineTo(-6, 18); ctx.moveTo(6, -12); ctx.lineTo(6, 14); ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (d.kind === 'wall_glass') {
+        ctx.fillStyle = 'rgba(125, 211, 252, 0.25)';
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(-12, -12, 24, 26); ctx.strokeRect(-12, -12, 24, 26);
+      } else if (d.kind === 'wall_vent' || d.kind === 'wall_alcove') {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.fillRect(-14, -10, 28, 22);
+        ctx.strokeStyle = p.wallTrim || '#64748b';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(-14, -10, 28, 22);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
   function paintStaticRoomBase(ctx, room, biomeId, p, ts) {
     // 1. Floor tiles
     for (let r = C.MIN_ROW; r <= C.MAX_ROW; r++) {
@@ -3437,12 +3636,38 @@
       ctx.fillStyle = '#292524'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, -4, 92, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     } else if (room.type === 'hub_citadel') {
-      ctx.globalAlpha = 0.88;
-      ctx.fillStyle = 'rgba(30, 41, 59, 0.55)'; ctx.fillRect(-460, -252, 920, 504);
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
-      ctx.fillRect(-460, -76, 920, 44); ctx.fillRect(-460, 92, 920, 44); ctx.fillRect(-28, -252, 56, 504);
-      ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, -54, 48, 0, Math.PI * 2); ctx.stroke();
+      // Cozy organic sanctuary courtyard (no rigid grid slots)
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#18241d';
+      ctx.fillRect(-480, -288, 960, 576);
+      // Warm soft mossy lawn patches
+      ctx.fillStyle = 'rgba(34, 84, 61, 0.34)';
+      ctx.beginPath(); ctx.ellipse(-280, -140, 150, 95, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(270, 130, 175, 110, -0.15, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(260, -145, 130, 82, 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-260, 145, 140, 88, -0.2, 0, Math.PI * 2); ctx.fill();
+      // Central circular cobblestone plaza
+      ctx.fillStyle = 'rgba(71, 85, 105, 0.36)';
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.28)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.18)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.stroke();
+      // Meandering flagstone path from West gate to center & Ritual Altar
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
+      [[-410, 0, 34, 20], [-340, 6, 36, 22], [-268, -4, 34, 20], [-198, 2, 36, 22], [-134, 0, 28, 18], [0, -138, 22, 24], [0, -184, 26, 24], [148, -28, 24, 18], [218, -56, 26, 18], [296, -86, 28, 18], [156, 36, 24, 18], [236, 68, 26, 18], [318, 96, 28, 18]].forEach(([sx, sy, sw, sh]) => {
+        ctx.beginPath(); ctx.ellipse(sx, sy, sw * 0.65, sh * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+      });
+      // Corner flowerbeds & wooden fence posts
+      [[-420, -220], [420, -220], [-420, 220], [420, 220], [-210, -238], [210, -238]].forEach(([fx, fy]) => {
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.42)';
+        ctx.beginPath(); ctx.arc(fx, fy, 16, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.arc(fx - 5, fy - 3, 2.6, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fb7185';
+        ctx.beginPath(); ctx.arc(fx + 5, fy + 4, 2.4, 0, Math.PI * 2); ctx.fill();
+      });
     } else if (room.type === 'endless_arena') {
       ctx.globalAlpha = 0.3;
       ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3;
@@ -3453,6 +3678,9 @@
       ctx.strokeRect(-445, -245, 890, 490);
     }
     ctx.restore();
+
+    // Baked biome-themed dungeon decorations (floor dressings & wall fixtures)
+    paintRoomDecorations(ctx, room, biomeId, p, ts);
 
     // Baked 3D beveled ROCK pillars
     for (let r = C.MIN_ROW; r <= C.MAX_ROW; r++) {

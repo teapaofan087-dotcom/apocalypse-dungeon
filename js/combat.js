@@ -313,6 +313,7 @@
       hazardCd: 0,
       combo: 0,
       comboTimer: 0,
+      killSurgeTimer: 0,
       frenzyStacks: 0,
       frenzyTimer: 0,
       openingRushTimer: 0,
@@ -337,7 +338,7 @@
 
   function convexRank(lv) {
     const n = Math.max(0, Number(lv) || 0);
-    return n <= 0 ? 0 : n * (1 + (n - 1) * 0.28);
+    return n <= 0 ? 0 : n * (1 + (n - 1) * 0.12);
   }
 
   function computePowerTierInfo(player, up) {
@@ -531,12 +532,12 @@
 
     const relicOverflow = Math.max(0, player.relics.length - 2);
     if (relicOverflow > 0) {
-      dmgMult *= Math.pow(1.06, Math.min(18, relicOverflow));
-      fireRateMult *= Math.pow(1.025, Math.min(16, relicOverflow));
+      dmgMult += Math.min(0.24, relicOverflow * 0.02);
+      fireRateMult += Math.min(0.12, relicOverflow * 0.01);
     }
     if (activeSyns.length > 0) {
-      dmgMult *= Math.pow(1.18, activeSyns.length);
-      fireRateMult *= Math.pow(1.08, activeSyns.length);
+      dmgMult += activeSyns.length * 0.10;
+      fireRateMult += activeSyns.length * 0.04;
     }
 
     if (goldenGreed > 0) {
@@ -568,10 +569,24 @@
       critChance += 0.15;
     }
     if (player.overdriveTimer > 0) {
-      dmgMult *= 1.45;
-      fireRateMult *= 1.5;
-      moveSpeedPct += 0.18;
+      dmgMult *= 1.28;
+      fireRateMult *= 1.25;
+      moveSpeedPct += 0.15;
     }
+    if ((player.killSurgeTimer || 0) > 0) {
+      moveSpeedPct += 0.15;
+    }
+    // Smooth late-game diminishing-returns soft caps (linear below 2.4 / 1.85 so early builds stay exact)
+    if (dmgMult > 2.4) {
+      dmgMult = 2.4 + Math.sqrt((dmgMult - 2.4) * 1.45);
+    }
+    dmgMult = Math.min(6.2, dmgMult);
+    if (fireRateMult > 1.85) {
+      fireRateMult = 1.85 + Math.sqrt((fireRateMult - 1.85) * 0.72);
+    }
+    fireRateMult = Math.min(3.2, fireRateMult);
+    critMult = Math.min(3.4, critMult);
+    extraProjectiles = Math.min(4, extraProjectiles);
     const chillMult = (player.chillTimer || 0) > 0 ? 0.78 : 1;
 
     player.stats = {
@@ -817,7 +832,7 @@
     const endlessSpdMult = endlessFloor > 0 ? (1 + Math.min(0.75, (endlessFloor - 1) * 0.045)) : 1;
     const allBiomes = XLY.ALL_BIOME_ORDER || XLY.BIOME_ORDER || [];
     const biomeIdx = Math.max(0, allBiomes.indexOf(state.floor.biomeId));
-    const chapterHpMult = state.isEndless ? 1 : (1 + Math.min(1.8, biomeIdx * 0.1));
+    const chapterHpMult = state.isEndless ? 1 : (1 + biomeIdx * 0.18 + Math.pow(biomeIdx, 1.55) * 0.045);
 
     if (room.type === 'boss') {
       const def = XLY.BOSSES[room.bossId || biome.bossId];
@@ -898,7 +913,25 @@
         }
       }
       const depthScale = 1 + state.floor.depth * 0.22;
-      const maxHp = Math.round(def.hp * depthScale * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
+      let maxHp = Math.round(def.hp * depthScale * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
+      let eSpeed = def.speed * diff.speedMult * heatSpdMult * endlessSpdMult * (isElite ? 1.08 : 1) * (bloodMoon ? 1.15 : 1) * (glassCannon ? 1.12 : 1) * (isSwarm ? 1.1 : 1);
+      let eSkillCd = (2.2 + Math.random() * 2.0) * (diff.skillCdMult || 1);
+      let eliteAffix = null;
+      let energyShield = 0;
+      let kbResist = 0;
+      if (isElite) {
+        const affixes = ['shielded_aegis', 'juggernaut', 'vanguard_haste', 'berserker'];
+        eliteAffix = affixes[Math.floor(Math.random() * affixes.length)];
+        if (eliteAffix === 'shielded_aegis') {
+          energyShield = Math.max(12, Math.round(maxHp * 0.35));
+        } else if (eliteAffix === 'juggernaut') {
+          maxHp = Math.round(maxHp * 1.4);
+          kbResist = 0.65;
+        } else if (eliteAffix === 'vanguard_haste') {
+          eSpeed *= 1.22;
+          eSkillCd *= 0.72;
+        }
+      }
       if (isReinforcement && state.rings) {
         state.rings.push({ x: sx, y: sy, r: 8, maxR: 46, color: '#fb923c', life: 0.35 });
       }
@@ -909,7 +942,7 @@
         x: sx, y: sy,
         vx: 0, vy: 0,
         radius: isElite ? def.radius * 1.18 : def.radius,
-        speed: def.speed * diff.speedMult * heatSpdMult * endlessSpdMult * (isElite ? 1.08 : 1) * (bloodMoon ? 1.15 : 1) * (glassCannon ? 1.12 : 1) * (isSwarm ? 1.1 : 1),
+        speed: eSpeed,
         hp: maxHp, maxHp,
         damage: def.damage,
         score: def.score,
@@ -921,12 +954,17 @@
         flying: Boolean(def.flying),
         shielded: Boolean(def.shielded),
         isElite,
+        eliteAffix,
+        energyShield,
+        maxEnergyShield: energyShield,
+        shieldRegenDelay: 0,
+        kbResist,
         bountyTag: isBounty,
         isRiftInvader,
         facing: 0,
         aiTimer: 0.7 + Math.random() * 1.2,
         biome: def.biome || state.floor.biomeId,
-        skillCd: (2.2 + Math.random() * 2.0) * (diff.skillCdMult || 1),
+        skillCd: eSkillCd,
         skillCastFlash: 0,
         buffTimer: 0,
         dashTimer: 0,
@@ -1076,6 +1114,9 @@
     }
 
     let dmg = baseDmg;
+    const diff = C.DIFFICULTIES[state.difficulty] || C.DIFFICULTIES.normal;
+    if (!e.isDummy && diff.armorDR > 0) dmg *= (1 - diff.armorDR);
+    if (e.isBoss && (e.bossArmorTimer || 0) > 0) dmg *= 0.65;
     const floorMut = state.floor ? state.floor.mutator : null;
     if (floorMut === 'glass_cannon') dmg *= 1.35;
     if ((e.isBoss || e.isElite) && p.stats.bossDmgMult > 1) dmg *= p.stats.bossDmgMult;
@@ -1098,12 +1139,41 @@
       finalDmg = Math.max(finalDmg, e.hp);
       executed = true;
     }
-    // Boss armor soft-cap prevents single crits from one-shotting bosses past Phase 2
+    // Difficulty-scaled single-hit armor cap prevents late-game instant one-shots
     if (e.isBoss && !executed) {
-      const cap = Math.max(14, Math.round(e.maxHp * 0.14));
-      if (finalDmg > cap) finalDmg = cap;
+      const bossCap = Math.max(12, Math.round(e.maxHp * (diff.bossHitCap || 0.14)));
+      if (finalDmg > bossCap) finalDmg = bossCap;
+    } else if (!e.isDummy && !e.isBoss && !executed && diff.singleHitCap > 0) {
+      const mobCap = Math.max(8, Math.round(e.maxHp * diff.singleHitCap));
+      if (finalDmg > mobCap) finalDmg = mobCap;
     }
-    e.hp -= finalDmg;
+    const prevHp = e.hp;
+    // Boss adaptive burst hardening
+    if (e.isBoss && !e.isDummy) {
+      e.bossBurstAccum = (e.bossBurstAccum || 0) + finalDmg;
+      if ((e.bossArmorTimer || 0) <= 0 && e.bossBurstAccum > e.maxHp * 0.22) {
+        e.bossArmorTimer = 1.8;
+        e.bossBurstAccum = 0;
+        addFloat(state, e.x, e.y - e.radius - 26, '护甲过载!', '#c084fc', 15);
+        state.rings.push({ x: e.x, y: e.y, r: 16, maxR: e.radius + 42, color: '#a855f7', life: 0.26 });
+      }
+    }
+    // Elite Aegis energy shield absorption
+    if (!e.isDummy && (e.energyShield || 0) > 0) {
+      e.shieldRegenDelay = 3.5;
+      const absorbed = Math.min(e.energyShield, finalDmg);
+      e.energyShield -= absorbed;
+      const remain = finalDmg - absorbed;
+      spawnBurst(state, e.x, e.y, '#38bdf8', 5, 130);
+      if (e.energyShield <= 0) {
+        addFloat(state, e.x, e.y - e.radius - 16, '护盾破损!', '#38bdf8', 15);
+        state.rings.push({ x: e.x, y: e.y, r: 8, maxR: e.radius + 36, color: '#38bdf8', life: 0.24 });
+        triggerHitstop(state, 0.025, true);
+      }
+      e.hp -= remain;
+    } else {
+      e.hp -= finalDmg;
+    }
     e.hitFlash = 0.09;
     if (!opts.dot) {
       e.hitSquash = Math.min(1.15, (e.hitSquash || 0) + (isCrit ? 0.92 : 0.58));
@@ -1129,8 +1199,9 @@
 
     if (opts.knockback && opts.fromX !== undefined && !e.isBoss) {
       const a = Math.atan2(e.y - opts.fromY, e.x - opts.fromX);
-      e.vx += Math.cos(a) * opts.knockback;
-      e.vy += Math.sin(a) * opts.knockback;
+      const kbScale = 1 - (e.kbResist || 0);
+      e.vx += Math.cos(a) * opts.knockback * kbScale;
+      e.vy += Math.sin(a) * opts.knockback * kbScale;
     }
 
     if (!opts.dot) {
@@ -1235,13 +1306,16 @@
     }
 
     if (e.hp <= 0) {
-      onEnemyKilled(state, e);
+      const overkill = !e.isBoss && (isCrit || finalDmg >= prevHp * 1.8);
+      onEnemyKilled(state, e, { isCrit, finalDmg, overkill });
     }
   }
 
-  function onEnemyKilled(state, e) {
+  function onEnemyKilled(state, e, killMeta) {
     if (!e || e._killed) return;
     e._killed = true;
+    const km = killMeta || {};
+    const isOverkill = Boolean(km.overkill);
     const p = state.player;
     const room = state.currentRoom;
     state.kills++;
@@ -1254,24 +1328,90 @@
     }
     XLY.Save.data.totalKills = (XLY.Save.data.totalKills || 0) + 1;
     XLY.Audio.playEnemyDie();
-    spawnBurst(state, e.x, e.y, e.accent || '#fb923c', e.isBoss ? 40 : 16, e.isBoss ? 280 : 175);
+    if (XLY.Audio.playKillConfirm) XLY.Audio.playKillConfirm((p.combo || 0) + 1, e.isElite, e.isBoss, isOverkill);
+
+    // Directional shatter fragments & spark cone along killing blow vector
+    const killAng = Number.isFinite(e.hitAngle) ? e.hitAngle : (p.aimAngle || 0);
+    spawnBurst(state, e.x, e.y, e.accent || '#fb923c', e.isBoss ? 42 : (e.isElite ? 22 : 16), e.isBoss ? 290 : 185);
+    if (state.particles) {
+      const shardN = e.isBoss ? 14 : (e.isElite ? 9 : 5);
+      for (let si = 0; si < shardN; si++) {
+        const a = killAng + (Math.random() - 0.5) * 1.25;
+        const spd = 160 + Math.random() * 240;
+        state.particles.push({
+          x: e.x, y: e.y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          vz: 110 + Math.random() * 140, z: 6,
+          rot: Math.random() * 6.28, vrot: (Math.random() - 0.5) * 16,
+          color: si % 3 === 0 ? '#fde047' : (e.accent || e.color || '#fb923c'),
+          size: 4 + Math.random() * 3.5,
+          kind: 'kill_shard',
+          life: 0.42 + Math.random() * 0.24,
+          maxLife: 0.66
+        });
+      }
+      const sparkN = e.isElite ? 12 : 7;
+      for (let ki = 0; ki < sparkN; ki++) {
+        const a = killAng + (Math.random() - 0.5) * 0.9;
+        const spd = 240 + Math.random() * 260;
+        state.particles.push({
+          x: e.x, y: e.y,
+          vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+          color: '#fef08a', size: 3.2, streak: true,
+          life: 0.16 + Math.random() * 0.08, maxLife: 0.24
+        });
+      }
+    }
+    addCamKick(state, killAng, e.isBoss ? 10 : (e.isElite ? 6.5 : 3.2));
     spawnFx(state, {
       kind: 'kill_pop',
       x: e.x, y: e.y,
-      r: e.isBoss ? 78 : (e.isElite ? 44 : 28),
-      color: e.accent || '#fb923c',
-      life: e.isBoss ? 0.34 : 0.2,
-      maxLife: e.isBoss ? 0.34 : 0.2
+      r: e.isBoss ? 78 : (e.isElite ? 48 : 30),
+      color: e.isElite ? '#fde047' : (e.accent || '#fb923c'),
+      life: e.isBoss ? 0.36 : 0.22,
+      maxLife: e.isBoss ? 0.36 : 0.22
     });
+
+    // Multi-kill burst tracking
+    if ((state.multiKillTimer || 0) > 0) state.multiKillCount = (state.multiKillCount || 0) + 1;
+    else state.multiKillCount = 1;
+    state.multiKillTimer = 0.55;
+    if (state.multiKillCount >= 2 && !e.isBoss) {
+      const mkLabel = state.multiKillCount === 2 ? '双杀!' : (state.multiKillCount === 3 ? '三杀!' : (state.multiKillCount === 4 ? '四连暴杀!' : '横扫千军!'));
+      addFloat(state, e.x, e.y - 26, mkLabel, '#fde047', 17 + Math.min(4, state.multiKillCount));
+      state.killPulse = { timer: 0.24, maxTimer: 0.24, color: '#fbbf24', intensity: 0.22 };
+      gainEntropy(state, 4);
+    }
+    if (isOverkill && !e.isBoss) {
+      addFloat(state, e.x, e.y - 10, '💥 粉碎击杀!', '#fb923c', 15);
+      state.rings.push({ x: e.x, y: e.y, r: 6, maxR: 58, color: '#fde047', life: 0.2 });
+      gainEntropy(state, 3);
+    }
+
     if (e.isBoss) {
       state.slowMoTimer = Math.max(state.slowMoTimer || 0, 0.72);
       addShake(state, 16);
       state.bossKillCam = { timer: 1.45, maxTimer: 1.45, name: e.name || '领主', x: e.x, y: e.y, color: e.accent || '#fde047' };
+      state.killPulse = { timer: 0.55, maxTimer: 0.55, color: '#fde047', intensity: 0.45 };
       state.rings.push({ x: e.x, y: e.y, r: 16, maxR: 260, color: '#fde047', life: 0.45 });
       state.rings.push({ x: e.x, y: e.y, r: 8, maxR: 170, color: '#fb7185', life: 0.36 });
     } else if (e.isElite) {
-      triggerHitstop(state, 0.042, true);
-      addShake(state, 7);
+      triggerHitstop(state, 0.048, true);
+      addShake(state, 8.5);
+      addFloat(state, e.x, e.y - 44, '★ 精英讨伐！', '#fde047', 19);
+      state.rings.push({ x: e.x, y: e.y, r: 10, maxR: 120, color: '#fde047', life: 0.3 });
+      state.killPulse = { timer: 0.38, maxTimer: 0.38, color: '#fde047', intensity: 0.34 };
+      p.killSurgeTimer = 1.8;
+      recomputeStats(p, XLY.Save.data);
+      gainEntropy(state, 12);
+      if (XLY.Hub && XLY.Hub.spawnLootOrbs) {
+        XLY.Hub.spawnLootOrbs(state, e.x, e.y, [
+          { icon: '✦', color: '#c084fc', count: 2 },
+          { icon: '●', color: '#fde047', count: 2 }
+        ]);
+      }
+    } else {
+      triggerHitstop(state, 0.016, false);
     }
     room.decals.push({ type: 'ichor', x: e.x, y: e.y, r: e.isBoss ? 36 : 16, color: e.color, alpha: 0.35 });
     gainEntropy(state, e.isBoss ? 40 : (9 + ((p.combo || 0) >= 5 ? 2 : 0)));
@@ -1281,9 +1421,12 @@
     p.combo = (p.combo || 0) + 1;
     p.comboTimer = 4.0;
     if (state.onBountyEvent) state.onBountyEvent('combo_6', p.combo);
-    if (p.combo === 5 || p.combo === 10 || p.combo === 15 || p.combo === 20 || p.combo === 30) {
+    if (p.combo === 5 || p.combo === 10 || p.combo === 15 || p.combo === 20 || p.combo === 30 || p.combo === 40) {
       addFloat(state, p.x, p.y - 46, `${p.combo} 连杀!`, '#fde047', 19);
-      state.rings.push({ x: p.x, y: p.y, r: 10, maxR: 72, color: '#fde047', life: 0.24 });
+      state.rings.push({ x: p.x, y: p.y, r: 10, maxR: 84, color: '#fde047', life: 0.26 });
+      state.killPulse = { timer: 0.3, maxTimer: 0.3, color: '#fde047', intensity: 0.28 };
+      p.killSurgeTimer = Math.max(p.killSurgeTimer || 0, 2.4);
+      recomputeStats(p, XLY.Save.data);
     }
     if (p.stats.killFrenzy > 0) {
       p.frenzyStacks = Math.min(10, (p.frenzyStacks || 0) + 1);
@@ -1443,6 +1586,45 @@
     }
   }
 
+  function breakDestructibleProp(state, prop, fromExplosion) {
+    if (!prop || prop.broken) return false;
+    const room = state.currentRoom;
+    prop.broken = true;
+    if (prop.type === 'barrel') {
+      triggerExplosion(state, prop.x, prop.y, fromExplosion ? 105 : 108, fromExplosion ? 58 : 60, true);
+      return true;
+    }
+    const p = state.player;
+    const isCrystal = prop.type === 'crystal_cluster';
+    const isUrn = prop.type === 'bone_urn';
+    const isRack = prop.type === 'supply_rack';
+    if (XLY.Audio && XLY.Audio.playPropBreak) XLY.Audio.playPropBreak(prop.type);
+    const col = isCrystal ? '#67e8f9' : (isUrn ? '#d6d3d1' : (isRack ? '#fbbf24' : '#d97706'));
+    spawnBurst(state, prop.x, prop.y, col, isCrystal ? 12 : 8, 145);
+    if (room && Array.isArray(room.decals)) {
+      room.decals.push({ type: 'crack', x: prop.x, y: prop.y + 4, r: 14, color: col, alpha: 0.42 });
+      if (room.decals.length > MAX_DECALS) room.decals.splice(0, room.decals.length - MAX_DECALS);
+    }
+    if (Math.random() < (isCrystal ? 0.55 : 0.48)) {
+      if (isCrystal) {
+        room.pickups.push({ id: `pc_${Math.random()}`, kind: Math.random() < 0.48 ? 'shard' : 'coin', x: prop.x, y: prop.y, value: 2 });
+      } else if (isUrn) {
+        const dropHeart = p && p.hp < p.maxHp && Math.random() < 0.3;
+        room.pickups.push({ id: `pu_${Math.random()}`, kind: dropHeart ? 'heart' : 'coin', x: prop.x, y: prop.y, value: 2 });
+      } else if (isRack) {
+        if (Math.random() < 0.42 && XLY.City && XLY.Save && XLY.Save.data) {
+          XLY.City.addResources(XLY.Save.data, { wood: 1 });
+          addFloat(state, prop.x, prop.y - 18, '🪵+1', '#d97706', 12);
+        } else {
+          room.pickups.push({ id: `pr_${Math.random()}`, kind: 'coin', x: prop.x, y: prop.y, value: 2 });
+        }
+      } else {
+        room.pickups.push({ id: `cr_${Math.random()}`, kind: Math.random() < 0.7 ? 'coin' : 'heart', x: prop.x, y: prop.y, value: 3 });
+      }
+    }
+    return true;
+  }
+
   function triggerExplosion(state, x, y, radius, damage, hurtPlayer) {
     const room = state.currentRoom;
     if (state.floor && state.floor.mutator === 'volatile_floor') {
@@ -1487,16 +1669,12 @@
       }
     });
 
-    // Break crates & chain barrels
+    // Break crates, barrels & biome destructible props
     for (const prop of room.props) {
       if (prop.broken) continue;
-      if ((prop.type === 'crate' || prop.type === 'barrel') && dist(x, y, prop.x, prop.y) <= radius + 20) {
-        prop.broken = true;
-        if (prop.type === 'barrel') {
-          triggerExplosion(state, prop.x, prop.y, 105, 58, true);
-        } else if (Math.random() < 0.65) {
-          room.pickups.push({ id: `cr_${Math.random()}`, kind: Math.random() < 0.7 ? 'coin' : 'heart', x: prop.x, y: prop.y, value: 3 });
-        }
+      const isDestructible = prop.type === 'crate' || prop.type === 'barrel' || prop.type === 'bone_urn' || prop.type === 'crystal_cluster' || prop.type === 'supply_rack';
+      if (isDestructible && dist(x, y, prop.x, prop.y) <= radius + 20) {
+        breakDestructibleProp(state, prop, true);
       }
     }
 
@@ -1564,9 +1742,10 @@
     p.shotCount++;
     XLY.Audio.playShoot(w.soundType);
 
-    const dmg = w.damage * p.stats.damageMult;
-    const baseAngle = p.aimAngle;
     const count = Math.max(1, w.count + p.stats.extraProjectiles);
+    const pelletScale = count > 4 ? Math.max(0.55, 4 / count + 0.25) : 1;
+    const dmg = w.damage * p.stats.damageMult * pelletScale;
+    const baseAngle = p.aimAngle;
     const isSuper = Boolean(p.stats.superShot && p.shotCount % 5 === 0);
     const sizeScale = (1 + (p.stats.bulletSizeMult || 0)) * (isSuper ? 1.65 : 1);
 
@@ -3535,6 +3714,14 @@
     if (state.bossKillCam && state.bossKillCam.timer > 0) {
       state.bossKillCam.timer = Math.max(0, state.bossKillCam.timer - rawDt);
     }
+    if ((state.multiKillTimer || 0) > 0) {
+      state.multiKillTimer = Math.max(0, state.multiKillTimer - rawDt);
+      if (state.multiKillTimer <= 0) state.multiKillCount = 0;
+    }
+    if (state.killPulse && state.killPulse.timer > 0) {
+      state.killPulse.timer = Math.max(0, state.killPulse.timer - rawDt);
+      if (state.killPulse.timer <= 0) state.killPulse = null;
+    }
     state.hitstopCd = Math.max(0, (state.hitstopCd || 0) - rawDt);
     const kickDecay = Math.exp(-24 * rawDt);
     state.camKickX = (state.camKickX || 0) * kickDecay;
@@ -3565,6 +3752,10 @@
         recomputeStats(p, XLY.Save.data);
       }
     }
+    if ((p.killSurgeTimer || 0) > 0) {
+      p.killSurgeTimer = Math.max(0, p.killSurgeTimer - rawDt);
+      if (p.killSurgeTimer <= 0) recomputeStats(p, XLY.Save.data);
+    }
     if ((p.frenzyTimer || 0) > 0) {
       p.frenzyTimer = Math.max(0, p.frenzyTimer - rawDt);
       if (p.frenzyTimer <= 0 && (p.frenzyStacks || 0) > 0) {
@@ -3588,8 +3779,8 @@
       if (p.overdriveTimer <= 0) recomputeStats(p, XLY.Save.data);
     }
 
-    // Movement (combine keyboard booleans + analog virtual joystick)
-    const activityLocked = Boolean(XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state));
+    // Movement (combine keyboard booleans + analog virtual joystick; allow walking while carrying citadel building ghost)
+    const activityLocked = Boolean(XLY.Hub && ((XLY.Hub.isFishingActive && XLY.Hub.isFishingActive(state)) || (XLY.Hub.isCookingActive && XLY.Hub.isCookingActive(state))));
     const input = state.input || {};
     let mx = 0; let my = 0;
     if (!activityLocked) {
@@ -3812,14 +4003,11 @@
             if ((b.pierce || 0) <= 0) dead = true;
             break;
           }
-          if (prop.type !== 'crate' && prop.type !== 'barrel') continue;
+          const isDestructible = prop.type === 'crate' || prop.type === 'barrel' || prop.type === 'bone_urn' || prop.type === 'crystal_cluster' || prop.type === 'supply_rack';
+          if (!isDestructible) continue;
           if (dist(b.x, b.y, prop.x, prop.y) < 18 + b.radius) {
             prop.hp -= b.damage;
-            if (prop.hp <= 0) {
-              prop.broken = true;
-              if (prop.type === 'barrel') triggerExplosion(state, prop.x, prop.y, 108, 60, true);
-              else if (Math.random() < 0.6) room.pickups.push({ id: `cr_${Math.random()}`, kind: Math.random() < 0.7 ? 'coin' : 'heart', x: prop.x, y: prop.y, value: 3 });
-            }
+            if (prop.hp <= 0) breakDestructibleProp(state, prop, false);
             if ((b.pierce || 0) <= 0) dead = true;
             break;
           }
@@ -3906,6 +4094,23 @@
       e.hitFlash = Math.max(0, e.hitFlash - rawDt);
       if ((e.hitSquash || 0) > 0) e.hitSquash = Math.max(0, e.hitSquash - rawDt * 7.5);
       if (e.spawnTimer > 0) { e.spawnTimer -= dt; continue; }
+      if (e.isBoss) {
+        if ((e.bossArmorTimer || 0) > 0) e.bossArmorTimer = Math.max(0, e.bossArmorTimer - dt);
+        e.bossBurstAccum = Math.max(0, (e.bossBurstAccum || 0) - e.maxHp * 0.14 * dt);
+      }
+      if ((e.maxEnergyShield || 0) > 0) {
+        if ((e.shieldRegenDelay || 0) > 0) e.shieldRegenDelay = Math.max(0, e.shieldRegenDelay - dt);
+        else if ((e.energyShield || 0) < e.maxEnergyShield) {
+          e.energyShield = Math.min(e.maxEnergyShield, (e.energyShield || 0) + e.maxEnergyShield * 0.12 * dt);
+        }
+      }
+      if (e.eliteAffix === 'berserker' && !e._berserkActive && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+        e._berserkActive = true;
+        e.speed *= 1.3;
+        e.skillCd = Math.min(e.skillCd || 1, 0.8);
+        addFloat(state, e.x, e.y - e.radius - 12, '狂暴!', '#fb7185', 14);
+        state.rings.push({ x: e.x, y: e.y, r: 8, maxR: 42, color: '#ef4444', life: 0.24 });
+      }
       if (e.frostTimer > 0) e.frostTimer -= dt;
       if (e.poisonTimer > 0) {
         e.poisonTimer -= dt;
@@ -4120,7 +4325,15 @@
     // VFX decay (in-place compaction cuts GC churn during dense Endless Swarm waves)
     compactInPlace(state.particles, (pt) => {
       pt.x += pt.vx * rawDt; pt.y += pt.vy * rawDt;
-      pt.vx *= 0.92; pt.vy *= 0.92;
+      if (pt.kind === 'kill_shard') {
+        pt.vx *= 0.9; pt.vy *= 0.9;
+        pt.vz = (pt.vz || 0) - 520 * rawDt;
+        pt.z = (pt.z || 0) + pt.vz * rawDt;
+        if (pt.z < 0) { pt.z = 0; pt.vz = Math.abs(pt.vz) * 0.42; pt.vx *= 0.72; pt.vy *= 0.72; }
+        pt.rot = (pt.rot || 0) + (pt.vrot || 0) * rawDt;
+      } else {
+        pt.vx *= 0.92; pt.vy *= 0.92;
+      }
       pt.life -= rawDt;
       return pt.life > 0;
     });

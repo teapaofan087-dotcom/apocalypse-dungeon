@@ -5879,6 +5879,66 @@ body.layout-editing .layout-selected {
   display: none !important;
 }
 
+/* Juicy Kill Combo Badge */
+.combo-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(120, 53, 15, 0.88), rgba(24, 16, 26, 0.92));
+  border: 1.5px solid rgba(251, 191, 36, 0.75);
+  box-shadow: 0 4px 14px rgba(251, 191, 36, 0.25);
+  color: #fef08a;
+  font-weight: 800;
+  font-size: 13px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.combo-badge.hidden {
+  display: none !important;
+}
+.combo-badge.tier-hot {
+  background: linear-gradient(135deg, rgba(154, 52, 18, 0.92), rgba(30, 14, 24, 0.94));
+  border-color: rgba(251, 146, 60, 0.9);
+  box-shadow: 0 4px 18px rgba(251, 146, 60, 0.35);
+}
+.combo-badge.tier-god {
+  background: linear-gradient(135deg, rgba(159, 18, 57, 0.95), rgba(40, 10, 30, 0.96));
+  border-color: rgba(251, 113, 133, 0.95);
+  box-shadow: 0 4px 20px rgba(244, 63, 94, 0.45);
+}
+.combo-count {
+  font-size: 16px;
+  font-weight: 900;
+  color: #fde047;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+.combo-title {
+  font-size: 11px;
+  color: #fed7aa;
+  letter-spacing: 0.04em;
+}
+.combo-timer-track {
+  width: 48px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.8);
+  overflow: hidden;
+}
+.combo-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  transition: width 0.06s linear;
+}
+@keyframes comboPop {
+  0% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+.combo-pop {
+  animation: comboPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .hub-city-btn,
 .city-cta-btn {
   border-color: rgba(251, 191, 36, 0.65) !important;
@@ -6896,6 +6956,29 @@ body.layout-editing .layout-selected {
   color: #fef08a;
   box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
   transform: translateY(-1px);
+}
+.hub-freebuild-btn {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(15, 23, 42, 0.92)) !important;
+  border-color: rgba(52, 211, 153, 0.72) !important;
+  color: #a7f3d0 !important;
+}
+.hub-freebuild-btn.hub-zone-active {
+  border-color: #fde047 !important;
+  color: #fef08a !important;
+}
+.hub-event-pill {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.42), rgba(185, 28, 28, 0.38)) !important;
+  border-color: rgba(253, 224, 71, 0.85) !important;
+  color: #fef08a !important;
+  font-weight: 800;
+  animation: hudEventPulse 1.8s ease-in-out infinite;
+}
+.hub-event-pill.hidden {
+  display: none !important;
+}
+@keyframes hudEventPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(253, 224, 71, 0.3); }
+  50% { box-shadow: 0 0 16px rgba(192, 132, 252, 0.65); }
 }
 
 /* Floating World Action Dock */

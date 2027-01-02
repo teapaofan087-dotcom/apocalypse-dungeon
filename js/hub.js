@@ -5,10 +5,10 @@
   const C = XLY.CONST;
 
   const HUB_ZONES = {
-    hub: { key: 'hub', title: '🏕 避难所主广场', sub: '营地核心 · 裂隙出征与武装休整', color: '#f59e0b' },
+    hub: { key: 'hub', title: '🏕 避难所主广场', sub: '营地核心 · 裂隙出征、特殊事件与武装休整', color: '#f59e0b' },
     hub_fishing: { key: 'hub_fishing', title: '🌊 暗河钓港', sub: '荧光暗河 · 三处钓位实时抛竿提钓', color: '#38bdf8' },
     hub_kitchen: { key: 'hub_kitchen', title: '🍲 末世灶坊', sub: '烟火暖炉 · 备菜加料与铁锅爆炒烹制', color: '#fb923c' },
-    hub_citadel: { key: 'hub_citadel', title: '🏰 末世聚落广场', sub: '18块实体地块 · 敲锤建城、鼓舞居民与举行仪式', color: '#fde047' }
+    hub_citadel: { key: 'hub_citadel', title: '🏰 末世聚落广场', sub: '自由建造营地 · 像咩咩启示录一样随心摆放建筑、对话子民与举行仪式', color: '#fde047' }
   };
 
   const CITADEL_COLS_X = [215, 345, 475, 615, 745, 875];
@@ -478,26 +478,7 @@
     const tiles = makeEmptyTiles();
     const tileVariants = makeTileVariants();
 
-    const pedestals = [];
-    for (let i = 0; i < 18; i++) {
-      const col = i % 6;
-      const row = Math.floor(i / 6);
-      pedestals.push({
-        id: `citadel_plot_${i}`,
-        isHubStation: true,
-        npcType: 'citadel_plot',
-        plotIdx: i,
-        x: CITADEL_COLS_X[col],
-        y: CITADEL_ROWS_Y[row],
-        label: `空地 #${i + 1}`,
-        desc: '按 [E] 建造末世功能建筑，实时强化角色战力！',
-        color: '#38bdf8',
-        built: null,
-        taken: false
-      });
-    }
-
-    pedestals.push(
+    const pedestals = [
       {
         id: 'citadel_ritual_altar',
         isHubStation: true,
@@ -540,13 +521,13 @@
         npcType: 'blueprint_board',
         x: 130,
         y: 176,
-        label: '📋 聚落蓝图总览',
-        desc: '打开完整聚落规划面板，总览全部建筑与居民岗位',
-        speech: '想一口气调整所有建筑和居民分工，就看蓝图总板！',
+        label: '🏗 建造工坊台',
+        desc: '开启自由摆放模式在广场随心建房，或查看聚落总览',
+        speech: '挑一座建筑，直接在广场上随便选个喜欢的位置摆下来吧！',
         color: '#34d399',
         taken: false
       }
-    );
+    ];
 
     const room = {
       key: 'hub_citadel',
@@ -582,22 +563,31 @@
     XLY.City.tickProduction(saveData, 0);
 
     if (room.type === 'hub_citadel') {
+      // Rebuild freeform placed buildings from saveData (no fixed grid empty pads)
+      room.pedestals = room.pedestals.filter((pd) => pd.npcType !== 'citadel_building' && pd.npcType !== 'citadel_plot');
+      for (let i = 0; i < city.plots.length; i++) {
+        const plot = city.plots[i];
+        if (!plot || !XLY.City.BUILDINGS[plot.id]) continue;
+        const def = XLY.City.BUILDINGS[plot.id];
+        const fallback = XLY.City.defaultPosForPlot ? XLY.City.defaultPosForPlot(i) : { x: 544, y: 352 };
+        const px = Number.isFinite(plot.x) ? plot.x : fallback.x;
+        const py = Number.isFinite(plot.y) ? plot.y : fallback.y;
+        room.pedestals.push({
+          id: `citadel_bldg_${i}`,
+          isHubStation: true,
+          npcType: 'citadel_building',
+          plotIdx: i,
+          x: px,
+          y: py,
+          built: { id: plot.id, level: plot.level, icon: def.icon, name: def.name, color: def.color, maxLevel: def.maxLevel, combatDesc: def.combatDesc, cat: def.cat },
+          label: `${def.icon} ${def.name} Lv.${plot.level}`,
+          desc: `${def.combatDesc} · 按 [E] 升级、自由移动或拆除`,
+          color: def.color || '#fde047',
+          taken: false
+        });
+      }
       for (const ped of room.pedestals) {
-        if (ped.npcType === 'citadel_plot') {
-          const plot = city.plots[ped.plotIdx];
-          if (plot && XLY.City.BUILDINGS[plot.id]) {
-            const def = XLY.City.BUILDINGS[plot.id];
-            ped.built = { id: plot.id, level: plot.level, icon: def.icon, name: def.name, color: def.color, maxLevel: def.maxLevel, combatDesc: def.combatDesc };
-            ped.label = `${def.icon} ${def.name} Lv.${plot.level}`;
-            ped.desc = `${def.combatDesc} · 按 [E] 升级或管理地块`;
-            ped.color = def.color || '#fde047';
-          } else {
-            ped.built = null;
-            ped.label = `空地 #${ped.plotIdx + 1}`;
-            ped.desc = '按 [E] 建造末世功能建筑，实时强化角色战力！';
-            ped.color = '#38bdf8';
-          }
-        } else if (ped.npcType === 'harvest_crate') {
+        if (ped.npcType === 'harvest_crate') {
           const cyc = city.pendingCycles || 0;
           ped.pendingCycles = cyc;
           ped.label = cyc > 0 ? `📦 丰收仓 (${cyc}轮可领!)` : '📦 聚落丰收仓';
@@ -1101,7 +1091,7 @@
     const res = XLY.City.buildOnPlot(XLY.Save.data, plotIdx, buildingId);
     if (!res.ok) return res;
     syncCitadelRoom(state.currentRoom, XLY.Save.data);
-    const ped = state.currentRoom && state.currentRoom.pedestals.find((p) => p.npcType === 'citadel_plot' && p.plotIdx === plotIdx);
+    const ped = state.currentRoom && state.currentRoom.pedestals.find((p) => (p.npcType === 'citadel_building' || p.npcType === 'citadel_plot') && p.plotIdx === plotIdx);
     if (ped) {
       ped.bounceTimer = 0.55;
       pushWorldAnim(state, { kind: 'build_hammer', x: ped.x, y: ped.y, duration: 0.68, color: res.def.color || '#fde047' });
@@ -1120,7 +1110,7 @@
     const res = XLY.City.upgradePlot(XLY.Save.data, plotIdx);
     if (!res.ok) return res;
     syncCitadelRoom(state.currentRoom, XLY.Save.data);
-    const ped = state.currentRoom && state.currentRoom.pedestals.find((p) => p.npcType === 'citadel_plot' && p.plotIdx === plotIdx);
+    const ped = state.currentRoom && state.currentRoom.pedestals.find((p) => (p.npcType === 'citadel_building' || p.npcType === 'citadel_plot') && p.plotIdx === plotIdx);
     if (ped) {
       ped.bounceTimer = 0.6;
       pushWorldAnim(state, { kind: 'build_hammer', x: ped.x, y: ped.y, duration: 0.68, color: '#fde047' });
@@ -1137,20 +1127,85 @@
 
   function demolishPlotInWorld(state, plotIdx) {
     if (!XLY.City) return { ok: false, error: '未加载聚落系统' };
+    const oldPed = state.currentRoom && state.currentRoom.pedestals.find((p) => (p.npcType === 'citadel_building' || p.npcType === 'citadel_plot') && p.plotIdx === plotIdx);
+    const ox = oldPed ? oldPed.x : (state.player ? state.player.x : 544);
+    const oy = oldPed ? oldPed.y : (state.player ? state.player.y : 352);
     const res = XLY.City.demolishPlot(XLY.Save.data, plotIdx);
     if (!res.ok) return res;
     syncCitadelRoom(state.currentRoom, XLY.Save.data);
-    const ped = state.currentRoom && state.currentRoom.pedestals.find((p) => p.npcType === 'citadel_plot' && p.plotIdx === plotIdx);
-    if (ped) {
-      ped.bounceTimer = 0.35;
-      spawnInteractFx(state, ped.x, ped.y, '#94a3b8');
-      spawnLootOrbs(state, ped.x, ped.y, [
-        { icon: '🪵', color: '#d97706', count: 1 },
-        { icon: '🔩', color: '#94a3b8', count: 1 }
-      ]);
-    }
+    spawnInteractFx(state, ox, oy, '#94a3b8');
+    spawnLootOrbs(state, ox, oy, [
+      { icon: '🪵', color: '#d97706', count: 1 },
+      { icon: '🔩', color: '#94a3b8', count: 1 }
+    ]);
     if (XLY.Audio) XLY.Audio.playUiClick();
     if (state.player && XLY.Combat && XLY.Combat.recomputeStats) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+    return res;
+  }
+
+  // ==================== Cult-of-the-Lamb Freeform Citadel Placement ====================
+  function startFreeBuild(state, buildingId) {
+    if (!XLY.City || !XLY.City.BUILDINGS[buildingId]) return false;
+    const p = state.player;
+    const tx = p ? Math.round(p.x + Math.cos(p.aimAngle || 0) * 72) : 544;
+    const ty = p ? Math.round(p.y + Math.sin(p.aimAngle || 0) * 72) : 352;
+    const v = XLY.City.validatePlacement(XLY.Save.data, tx, ty, -1);
+    state.citadelBuild = { mode: 'place', buildingId, plotIdx: -1, x: v.x, y: v.y, valid: v.ok, reason: v.reason || '' };
+    return true;
+  }
+
+  function startMoveBuilding(state, plotIdx) {
+    if (!XLY.City) return false;
+    const city = XLY.City.ensureCity(XLY.Save.data);
+    const plot = city.plots[plotIdx];
+    if (!plot || !XLY.City.BUILDINGS[plot.id]) return false;
+    state.citadelBuild = { mode: 'move', buildingId: plot.id, plotIdx, x: plot.x || 544, y: plot.y || 352, valid: true, reason: '' };
+    return true;
+  }
+
+  function cancelFreeBuild(state) {
+    if (!state || !state.citadelBuild) return false;
+    state.citadelBuild = null;
+    return true;
+  }
+
+  function updateFreeBuildCursor(state, targetX, targetY) {
+    const cb = state && state.citadelBuild;
+    if (!cb || !XLY.City) return;
+    const v = XLY.City.validatePlacement(XLY.Save.data, targetX, targetY, cb.mode === 'move' ? cb.plotIdx : -1);
+    cb.x = v.x;
+    cb.y = v.y;
+    cb.valid = v.ok;
+    cb.reason = v.reason || '';
+  }
+
+  function confirmFreeBuild(state) {
+    const cb = state && state.citadelBuild;
+    if (!cb || !XLY.City) return { ok: false, error: '未处于建造模式' };
+    if (!cb.valid) {
+      if (XLY.Combat && XLY.Combat.addFloat) XLY.Combat.addFloat(state, cb.x, cb.y - 44, cb.reason || '该位置不可建造', '#fb7185', 14);
+      if (XLY.Audio) XLY.Audio.playUiClick();
+      return { ok: false, error: cb.reason || '该位置不可建造' };
+    }
+    let res;
+    if (cb.mode === 'move') {
+      res = XLY.City.movePlot(XLY.Save.data, cb.plotIdx, cb.x, cb.y);
+    } else {
+      res = XLY.City.buildAtPosition(XLY.Save.data, cb.buildingId, cb.x, cb.y);
+    }
+    if (!res.ok) {
+      if (XLY.Combat && XLY.Combat.addFloat) XLY.Combat.addFloat(state, cb.x, cb.y - 44, res.error || '操作失败', '#fb7185', 14);
+      return res;
+    }
+    state.citadelBuild = null;
+    syncCitadelRoom(state.currentRoom, XLY.Save.data);
+    pushWorldAnim(state, { kind: 'build_hammer', x: cb.x, y: cb.y, duration: 0.68, color: res.def.color || '#fde047' });
+    spawnInteractFx(state, cb.x, cb.y, res.def.color || '#fde047');
+    if (XLY.Audio && XLY.Audio.playHammer) XLY.Audio.playHammer();
+    if (state.player && XLY.Combat && XLY.Combat.recomputeStats) XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+    if (XLY.Combat && XLY.Combat.addFloat) {
+      XLY.Combat.addFloat(state, cb.x, cb.y - 46, cb.mode === 'move' ? `✋ 已迁移 ${res.def.icon} ${res.def.name}` : `🔨 自由建成 ${res.def.icon} ${res.def.name}！`, '#fde047', 16);
+    }
     return res;
   }
 
@@ -1291,10 +1346,11 @@
 
   // ==================== Unified Activity & World Update ====================
   function isActivityActive(state) {
-    return isFishingActive(state) || isCookingActive(state);
+    return isFishingActive(state) || isCookingActive(state) || Boolean(state && state.citadelBuild);
   }
 
   function handleActivityAction(state) {
+    if (state && state.citadelBuild) return Boolean(confirmFreeBuild(state).ok);
     if (isFishingActive(state)) return handleFishingAction(state);
     if (isCookingActive(state)) return handleCookingAction(state);
     return false;
@@ -1304,6 +1360,7 @@
     const did = isActivityActive(state);
     cancelFishing(state);
     cancelCooking(state);
+    cancelFreeBuild(state);
     return did;
   }
 
@@ -1419,6 +1476,9 @@
       }
       updateCooking(state, dt);
     } else if (room.type === 'hub_citadel' || room.type === 'hub') {
+      if (room.type === 'hub_citadel' && state.citadelBuild && state.player && Math.hypot(state.player.vx || 0, state.player.vy || 0) > 15) {
+        updateFreeBuildCursor(state, state.player.x + Math.cos(state.player.aimAngle || 0) * 76, state.player.y + Math.sin(state.player.aimAngle || 0) * 76);
+      }
       if (Array.isArray(room.citadelSurvivors)) {
         for (const s of room.citadelSurvivors) {
           s.phase += dt * 4.5;
@@ -1525,6 +1585,137 @@
     return { ok: true };
   }
 
+  // ==================== Live Hub Special Events (8 Sanctuary Encounters) ====================
+  function spawnHubEvent(state, forcedId) {
+    if (!state || !state.floor || !state.floor.rooms || !XLY.StoryData || !Array.isArray(XLY.StoryData.HUB_EVENTS)) return null;
+    const list = XLY.StoryData.HUB_EVENTS;
+    const ev = forcedId ? list.find((x) => x.id === forcedId) : list[Math.floor(Math.random() * list.length)];
+    if (!ev) return null;
+    Object.keys(state.floor.rooms).forEach((rk) => {
+      const rm = state.floor.rooms[rk];
+      if (rm && Array.isArray(rm.pedestals)) {
+        rm.pedestals = rm.pedestals.filter((pd) => pd.npcType !== 'hub_event');
+      }
+    });
+    const targetRoom = state.floor.rooms[ev.zoneKey] || state.floor.rooms.hub;
+    if (!targetRoom) return null;
+    targetRoom.pedestals.push({
+      id: 'hub_event_actor',
+      isHubStation: true,
+      npcType: 'hub_event',
+      eventId: ev.id,
+      x: ev.x,
+      y: ev.y,
+      icon: ev.icon,
+      label: `⚡ ${ev.title}`,
+      desc: `${ev.desc} · 按 [E] 处理事件`,
+      color: ev.color || '#fde047',
+      taken: false
+    });
+    state.hubEvent = { id: ev.id, def: ev, zoneKey: targetRoom.key || ev.zoneKey, x: ev.x, y: ev.y, resolved: false };
+    return state.hubEvent;
+  }
+
+  function resolveHubEventChoice(state, choiceIdx) {
+    const he = state && state.hubEvent;
+    if (!he || he.resolved || !XLY.Save || !XLY.Save.data) return { ok: false, error: '无活跃事件' };
+    const save = XLY.Save.data;
+    const city = XLY.City ? XLY.City.ensureCity(save) : null;
+    const ind = XLY.Indie ? XLY.Indie.ensureIndie(save) : null;
+    const idx = Math.max(0, Math.min(2, Math.floor(Number(choiceIdx) || 0)));
+    let summary = '事件已处理';
+    let orbs = [{ icon: '✦', color: '#fde047', count: 2 }];
+
+    if (he.id === 'wandering_smuggler') {
+      if (idx === 0 && (save.shards || 0) >= 20 && city) {
+        save.shards -= 20; XLY.City.addResources(save, { wood: 32, alloy: 24, crystal: 8 });
+        summary = '交易达成：🪵+32 🔩+24 ⚡+8'; orbs = [{ icon: '🪵', color: '#d97706', count: 2 }, { icon: '🔩', color: '#94a3b8', count: 2 }];
+      } else if (idx === 2 && city) {
+        XLY.City.addResources(save, { faith: 22 }); city.survivors.forEach((s) => { s.mood = Math.min(100, (s.mood || 80) + 15); });
+        summary = '已驱离走私客：🙏+22 · 士气+15';
+      } else {
+        save.shards = (save.shards || 0) + 18; summary = '获得废土情报：✦+18 碎片';
+      }
+    } else if (he.id === 'refugee_knock') {
+      if (idx === 0 && city) {
+        const rec = XLY.City.recruitSurvivor(save, true);
+        if (rec.ok) summary = `欢迎新子民「${rec.survivor.name}」加入聚落！`;
+        else { XLY.City.addResources(save, { wood: 24, faith: 18 }); summary = '营舍已满，流民赠礼：🪵+24 🙏+18'; }
+      } else if (idx === 1 && ind && (ind.ingredients || 0) >= 2 && city) {
+        ind.ingredients -= 2; save.shards = (save.shards || 0) + 30; XLY.City.addResources(save, { faith: 24 });
+        city.survivors.forEach((s) => { s.mood = 100; });
+        summary = '暖汤款待：全员士气100% · ✦+30 🙏+24';
+      } else if (city) {
+        XLY.City.addResources(save, { wood: 14, alloy: 10 }); summary = '赠礼：🪵+14 🔩+10';
+      }
+    } else if (he.id === 'meteor_fall') {
+      if (idx === 0 && city) { XLY.City.addResources(save, { crystal: 12 }); save.shards = (save.shards || 0) + 24; summary = '开采星陨：⚡+12 ✦+24'; }
+      else if (idx === 1) { save.activeBlessing = 'blessing_crit'; save.shards = (save.shards || 0) + 16; summary = '解析星陨：暴击赐福激活 · ✦+16'; }
+      else if (city) { XLY.City.addResources(save, { faith: 26, alloy: 14 }); summary = '安全封印：🙏+26 🔩+14'; }
+    } else if (he.id === 'citizen_dispute' && city) {
+      if (idx === 0) { XLY.City.addResources(save, { wood: 32, alloy: 20 }); summary = '扩建工坊：🪵+32 🔩+20'; }
+      else if (idx === 1) { XLY.City.addResources(save, { faith: 36 }); city.survivors.forEach((s) => { s.loyalty = Math.min(100, (s.loyalty || 70) + 8); }); summary = '圣坛祈愿：🙏+36 · 忠诚+8'; }
+      else if (ind && (ind.ingredients || 0) >= 2) {
+        ind.ingredients -= 2; save.shards = (save.shards || 0) + 25;
+        city.survivors.forEach((s) => { s.mood = 100; s.loyalty = Math.min(100, (s.loyalty || 70) + 15); });
+        summary = '和解宴：士气100% · 忠诚+15 · ✦+25';
+      } else { XLY.City.addResources(save, { faith: 18 }); summary = '平息争执：🙏+18'; }
+    } else if (he.id === 'abyss_whisperer') {
+      if (idx === 0 && city && (city.resources.faith || 0) >= 18) {
+        city.resources.faith -= 18; save.shards = (save.shards || 0) + 48; save.activeBlessing = 'blessing_fury';
+        summary = '暗影契约：✦+48 · 狂怒赐福激活！';
+      } else if (idx === 1 && city) {
+        XLY.City.addResources(save, { crystal: 8, faith: 16 }); summary = '驱散低语：⚡+8 🙏+16';
+      } else { save.shards = (save.shards || 0) + 10; summary = '淡然拒绝：✦+10'; }
+    } else if (he.id === 'bountiful_shoal') {
+      if (idx === 0 && ind) { state.fishingBaitLeft = (state.fishingBaitLeft || 0) + 5; ind.ingredients = (ind.ingredients || 0) + 4; summary = '鱼汛收获：✨诱饵+5 · 🍖+4'; }
+      else if (idx === 1 && ind && city) { ind.ingredients = (ind.ingredients || 0) + 6; XLY.City.addResources(save, { wood: 15 }); summary = '撒网丰收：🍖+6 🪵+15'; }
+      else if (city) { XLY.City.addResources(save, { faith: 24 }); city.survivors.forEach((s) => { s.mood = Math.min(100, (s.mood || 80) + 12); }); summary = '全营共享：🙏+24 · 士气+12'; }
+    } else if (he.id === 'master_chef_visit') {
+      if (idx === 0 && city && (city.resources.wood || 0) >= 14 && ind) {
+        city.resources.wood -= 14;
+        const m = XLY.Indie.MEALS.find((x) => x.id === 'meal_crimson_pot') || XLY.Indie.MEALS[0];
+        ind.activeMeal = { id: m.id, name: m.name, icon: m.icon, desc: m.desc, mods: m.mods, badge: '★厨神' };
+        XLY.City.addResources(save, { faith: 15 });
+        summary = '厨神秘制：获「赤焰炖锅」出征增益 · 🙏+15';
+      } else if (idx === 1 && ind && (ind.ingredients || 0) >= 2 && city) {
+        ind.ingredients -= 2; save.shards = (save.shards || 0) + 36; XLY.City.addResources(save, { faith: 16 });
+        summary = '交换秘料：✦+36 · 🙏+16';
+      } else if (ind) { ind.ingredients = (ind.ingredients || 0) + 3; summary = '旁观偷师：🍖+3 鲜鱼食材'; }
+    } else if (he.id === 'relic_appraiser') {
+      if (idx === 0 && city) { XLY.City.addResources(save, { wood: 26, alloy: 22, crystal: 6 }); summary = '聚落补给箱：🪵+26 🔩+22 ⚡+6'; }
+      else if (idx === 1) { save.shards = (save.shards || 0) + 34; summary = '密封灵魂匣：✦+34 碎片'; }
+      else {
+        const pool = Object.keys(XLY.RELICS || {}).filter((rid) => {
+          const r = XLY.RELICS[rid]; return r && (r.rarity === 'rare' || r.rarity === 'epic');
+        });
+        const rid = pool.length > 0 ? pool[Math.floor(Math.random() * pool.length)] : null;
+        if (rid && save.stash && Array.isArray(save.stash.relics) && !save.stash.relics.includes(rid)) save.stash.relics.push(rid);
+        save.shards = (save.shards || 0) + 14;
+        summary = `鉴定遗物：${rid && XLY.RELICS[rid] ? XLY.RELICS[rid].name : '珍宝'}已入仓 · ✦+14`;
+      }
+    }
+
+    if (XLY.Save.persist) XLY.Save.persist(save);
+    he.resolved = true;
+    if (state.floor && state.floor.rooms) {
+      Object.keys(state.floor.rooms).forEach((rk) => {
+        const rm = state.floor.rooms[rk];
+        if (rm && Array.isArray(rm.pedestals)) {
+          rm.pedestals = rm.pedestals.filter((pd) => pd.npcType !== 'hub_event');
+        }
+      });
+      if (state.floor.rooms.hub) syncCitadelRoom(state.floor.rooms.hub, save);
+      if (state.floor.rooms.hub_citadel) syncCitadelRoom(state.floor.rooms.hub_citadel, save);
+    }
+    spawnInteractFx(state, he.x, he.y, he.def.color || '#fde047');
+    spawnLootOrbs(state, he.x, he.y - 8, orbs);
+    if (XLY.Audio && XLY.Audio.playVictoryFanfare) XLY.Audio.playVictoryFanfare();
+    if (XLY.Combat && XLY.Combat.addFloat) XLY.Combat.addFloat(state, he.x, he.y - 46, summary, '#fde047', 15);
+    if (state.player && XLY.Combat && XLY.Combat.recomputeStats) XLY.Combat.recomputeStats(state.player, save);
+    return { ok: true, summary };
+  }
+
   XLY.Hub = {
     HUB_ZONES,
     createHubRoom,
@@ -1550,10 +1741,17 @@
     buildPlotInWorld,
     upgradePlotInWorld,
     demolishPlotInWorld,
+    startFreeBuild,
+    startMoveBuilding,
+    cancelFreeBuild,
+    updateFreeBuildCursor,
+    confirmFreeBuild,
     harvestInWorld,
     inspireSurvivorInWorld,
     grantCitizenGiftInWorld,
     treatCitizenInWorld,
+    spawnHubEvent,
+    resolveHubEventChoice,
     expeditionInteractInWorld,
     channelRitualInWorld,
     isActivityActive,

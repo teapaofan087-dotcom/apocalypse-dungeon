@@ -272,6 +272,33 @@
       tone(290 * pv, 52, 0.19, 'triangle', 0.15);
       tone(110, 38, 0.15, 'sine', 0.16);
     },
+    playKillConfirm(combo, isElite, isBoss, isOverkill) {
+      if (!ensureContext()) return;
+      const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
+      const idx = Math.min(scale.length - 1, Math.max(0, Math.floor((combo || 1) / 2)));
+      const baseF = scale[idx];
+      tone(baseF, baseF * 1.12, isElite || isBoss ? 0.24 : 0.12, 'triangle', isElite || isBoss ? 0.15 : 0.09);
+      if (isOverkill || isElite || isBoss) {
+        tone(128, 42, isBoss ? 0.34 : 0.18, 'sine', isBoss ? 0.22 : 0.16);
+        tone(baseF * 1.5, baseF * 2.0, 0.22, 'sine', 0.1, 0.04);
+      }
+      if (isElite) {
+        tone(baseF * 1.25, baseF * 1.5, 0.26, 'sawtooth', 0.07, 0.05);
+      }
+    },
+    playPropBreak(kind) {
+      if (!ensureContext()) return;
+      if (kind === 'crystal_cluster') {
+        tone(1240, 1860, 0.11, 'sine', 0.09);
+        tone(1620, 2180, 0.1, 'triangle', 0.07, 0.03);
+      } else if (kind === 'bone_urn') {
+        noise(0.09, 2400, 0.12, 'highpass');
+        tone(420, 160, 0.08, 'triangle', 0.08);
+      } else {
+        noise(0.11, 950, 0.12, 'bandpass');
+        tone(190, 74, 0.09, 'square', 0.07);
+      }
+    },
     playCoin() {
       if (!ensureContext()) return;
       tone(980, 1320, 0.07, 'sine', 0.1);

@@ -48,18 +48,18 @@
     },
     POWER_TIERS: [
       { tier: 0, minScore: 0, name: '残火 · 凡躯', short: '凡躯', color: '#94a3b8', dmgMult: 1.0, fireRateMult: 1.0, extraProj: 0, pierce: 0, bounces: 0, critChance: 0, critMult: 0, bulletSize: 0, moveSpeed: 0 },
-      { tier: 1, minScore: 2, name: '燃魂 · 觉醒', short: '觉醒', color: '#38bdf8', dmgMult: 1.24, fireRateMult: 1.15, extraProj: 0, pierce: 0, bounces: 0, critChance: 0.08, critMult: 0.12, bulletSize: 0.1, moveSpeed: 0.04 },
-      { tier: 2, minScore: 5, name: '裂界 · 狂潮', short: '裂界', color: '#c084fc', dmgMult: 1.62, fireRateMult: 1.32, extraProj: 1, pierce: 1, bounces: 0, critChance: 0.16, critMult: 0.28, bulletSize: 0.22, moveSpeed: 0.08 },
-      { tier: 3, minScore: 9, name: '湮灭 · 霸主', short: '湮灭', color: '#fbbf24', dmgMult: 2.25, fireRateMult: 1.52, extraProj: 2, pierce: 2, bounces: 1, critChance: 0.26, critMult: 0.52, bulletSize: 0.36, moveSpeed: 0.12 },
-      { tier: 4, minScore: 14, name: '灾厄神格 · 终焉', short: '神格', color: '#fb7185', dmgMult: 3.25, fireRateMult: 1.76, extraProj: 3, pierce: 3, bounces: 2, critChance: 0.38, critMult: 0.95, bulletSize: 0.52, moveSpeed: 0.16 }
+      { tier: 1, minScore: 3, name: '燃魂 · 觉醒', short: '觉醒', color: '#38bdf8', dmgMult: 1.12, fireRateMult: 1.06, extraProj: 0, pierce: 0, bounces: 0, critChance: 0.04, critMult: 0.08, bulletSize: 0.08, moveSpeed: 0.03 },
+      { tier: 2, minScore: 7, name: '裂界 · 狂潮', short: '裂界', color: '#c084fc', dmgMult: 1.28, fireRateMult: 1.14, extraProj: 1, pierce: 1, bounces: 0, critChance: 0.09, critMult: 0.18, bulletSize: 0.15, moveSpeed: 0.06 },
+      { tier: 3, minScore: 12, name: '湮灭 · 霸主', short: '湮灭', color: '#fbbf24', dmgMult: 1.48, fireRateMult: 1.24, extraProj: 1, pierce: 1, bounces: 1, critChance: 0.15, critMult: 0.30, bulletSize: 0.24, moveSpeed: 0.09 },
+      { tier: 4, minScore: 18, name: '灾厄神格 · 终焉', short: '神格', color: '#fb7185', dmgMult: 1.75, fireRateMult: 1.35, extraProj: 2, pierce: 2, bounces: 1, critChance: 0.22, critMult: 0.48, bulletSize: 0.34, moveSpeed: 0.12 }
     ],
     DISPLAY_DAMAGE_SCALE: 3680,
     DIFFICULTIES: {
-      normal: { id: 'normal', label: '标准', hpMult: 1.65, dmgMult: 1.0, speedMult: 1.14, bulletSpdMult: 1.18, skillCdMult: 0.82, eliteChanceBonus: 0.1, extraEnemies: 1, bossAggro: 1.24, shardMult: 1.0 },
-      cataclysm: { id: 'cataclysm', label: '灾变', hpMult: 2.35, dmgMult: 1.4, speedMult: 1.24, bulletSpdMult: 1.3, skillCdMult: 0.68, eliteChanceBonus: 0.24, extraEnemies: 2, bossAggro: 1.38, shardMult: 1.5 },
-      nightmare: { id: 'nightmare', label: '噩梦', hpMult: 3.35, dmgMult: 1.75, speedMult: 1.35, bulletSpdMult: 1.44, skillCdMult: 0.56, eliteChanceBonus: 0.38, extraEnemies: 2, bossAggro: 1.54, shardMult: 2.2 },
-      hell: { id: 'hell', label: '炼狱', hpMult: 4.65, dmgMult: 2.0, speedMult: 1.46, bulletSpdMult: 1.58, skillCdMult: 0.45, eliteChanceBonus: 0.54, extraEnemies: 3, bossAggro: 1.72, shardMult: 3.0 },
-      abyssal: { id: 'abyssal', label: '终末', hpMult: 6.4, dmgMult: 3.0, speedMult: 1.58, bulletSpdMult: 1.72, skillCdMult: 0.36, eliteChanceBonus: 0.72, extraEnemies: 3, bossAggro: 1.92, shardMult: 4.2 }
+      normal: { id: 'normal', label: '标准', hpMult: 1.95, dmgMult: 1.0, armorDR: 0, singleHitCap: 0, bossHitCap: 0.14, speedMult: 1.16, bulletSpdMult: 1.22, skillCdMult: 0.78, eliteChanceBonus: 0.14, extraEnemies: 1, bossAggro: 1.28, shardMult: 1.0 },
+      cataclysm: { id: 'cataclysm', label: '灾变', hpMult: 3.1, dmgMult: 1.4, armorDR: 0.10, singleHitCap: 0.55, bossHitCap: 0.12, speedMult: 1.28, bulletSpdMult: 1.36, skillCdMult: 0.64, eliteChanceBonus: 0.28, extraEnemies: 2, bossAggro: 1.45, shardMult: 1.6 },
+      nightmare: { id: 'nightmare', label: '噩梦', hpMult: 4.9, dmgMult: 1.75, armorDR: 0.20, singleHitCap: 0.42, bossHitCap: 0.10, speedMult: 1.40, bulletSpdMult: 1.50, skillCdMult: 0.52, eliteChanceBonus: 0.44, extraEnemies: 2, bossAggro: 1.62, shardMult: 2.4 },
+      hell: { id: 'hell', label: '炼狱', hpMult: 7.8, dmgMult: 2.0, armorDR: 0.30, singleHitCap: 0.32, bossHitCap: 0.085, speedMult: 1.52, bulletSpdMult: 1.66, skillCdMult: 0.42, eliteChanceBonus: 0.62, extraEnemies: 3, bossAggro: 1.82, shardMult: 3.4 },
+      abyssal: { id: 'abyssal', label: '终末', hpMult: 12.5, dmgMult: 3.0, armorDR: 0.42, singleHitCap: 0.22, bossHitCap: 0.065, speedMult: 1.66, bulletSpdMult: 1.82, skillCdMult: 0.34, eliteChanceBonus: 0.82, extraEnemies: 3, bossAggro: 2.05, shardMult: 5.0 }
     }
   };
 
