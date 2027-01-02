@@ -218,18 +218,64 @@
     });
   }
 
-  function detectTouchDevice() {
-    if (seenTouch) return true;
+  function isDesktopElectron() {
     const nav = global.navigator;
-    if (nav && nav.maxTouchPoints > 0) return true;
-    if ('ontouchstart' in global) return true;
+    const ua = (nav && nav.userAgent) ? String(nav.userAgent) : '';
+    if (/electron/i.test(ua) || global.__XLY_DESKTOP__) return true;
+    try {
+      const loc = global.location;
+      if (loc && typeof loc.search === 'string' && /(?:[?&])desktop=1(?:&|$)/.test(loc.search)) {
+        return true;
+      }
+    } catch (_) {
+      // Ignore location access issues
+    }
+    return false;
+  }
+
+  function isMobileDevice() {
+    const nav = global.navigator;
+    const ua = (nav && nav.userAgent) ? String(nav.userAgent) : '';
+    if (global.Capacitor && typeof global.Capacitor.isNativePlatform === 'function') {
+      try {
+        if (global.Capacitor.isNativePlatform()) return true;
+      } catch (_) {
+        // Ignore Capacitor probe errors
+      }
+    }
+    if (/android|iphone|ipad|ipod|mobile|harmonyos|webos|blackberry|iemobile|opera mini/i.test(ua)) {
+      return true;
+    }
+    // iPadOS Safari reports MacIntel with multi-touch
+    if (nav && nav.platform === 'MacIntel' && nav.maxTouchPoints > 1) {
+      return true;
+    }
+    return false;
+  }
+
+  function detectTouchDevice() {
+    // Desktop Electron app (.exe) always defaults to PC keyboard + mouse controls
+    if (isDesktopElectron()) return false;
+    if (seenTouch) return true;
+    if (isMobileDevice()) return true;
+
+    const nav = global.navigator;
+    const ua = (nav && nav.userAgent) ? String(nav.userAgent) : '';
+    const isDesktopOs = /windows nt|win32|win64|macintosh|mac os x|x11|cros/i.test(ua);
+
     if (typeof global.matchMedia === 'function') {
       try {
+        const fineHover = global.matchMedia('(pointer: fine)').matches && global.matchMedia('(hover: hover)').matches;
+        if (fineHover) return false;
         if (global.matchMedia('(pointer: coarse)').matches) return true;
       } catch (_) {
         // Ignore matchMedia errors
       }
     }
+
+    // Windows/macOS touchscreen laptops should default to PC keyboard controls rather than mobile overlay
+    if (isDesktopOs) return false;
+    if (nav && nav.maxTouchPoints > 0) return true;
     return false;
   }
 
@@ -505,16 +551,35 @@
     if (bound) return;
     bound = true;
 
-    // Dynamically enable touch controls on hybrid devices or DevTools touch toggle
+    // Dynamically switch between touch and PC keyboard/mouse on hybrid devices in 'auto' mode
     if (typeof global.addEventListener === 'function') {
       global.addEventListener('touchstart', () => {
+        if (isDesktopElectron()) return;
         if (!seenTouch) {
           seenTouch = true;
           if ((XLY.Save.data.settings.touchMode || 'auto') === 'auto') {
             applyTouchMode(state, 'auto');
           }
         }
-      }, { passive: true, once: true });
+      }, { passive: true });
+
+      global.addEventListener('keydown', (e) => {
+        if (!seenTouch || isMobileDevice()) return;
+        if ((XLY.Save.data.settings.touchMode || 'auto') !== 'auto') return;
+        const code = (e && e.code) || '';
+        if (/^(Key[WASDEQRFP]|Arrow|Space|Digit[123]|Shift)/.test(code)) {
+          seenTouch = false;
+          applyTouchMode(state, 'auto');
+        }
+      });
+
+      global.addEventListener('pointerdown', (e) => {
+        if (!seenTouch || isMobileDevice()) return;
+        if (e && e.pointerType === 'mouse' && (XLY.Save.data.settings.touchMode || 'auto') === 'auto') {
+          seenTouch = false;
+          applyTouchMode(state, 'auto');
+        }
+      }, { passive: true });
 
       const onResize = () => {
         if (!isEditingLayout) {

@@ -66,7 +66,7 @@ async function createMainWindow() {
     }
   });
 
-  const targetUrl = `http://127.0.0.1:${started.port}/`;
+  const targetUrl = `http://127.0.0.1:${started.port}/?desktop=1`;
   await win.loadURL(targetUrl);
 
   win.on('closed', () => {

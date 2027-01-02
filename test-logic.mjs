@@ -1184,6 +1184,25 @@ check('Custom touch layout clamping/isolation/presets, keybind conflict auto-swa
   assert.equal(XLY.Touch.CONTROL_DEFS.length, 9);
   assert.equal(XLY.Touch.getOrientation(), 'landscape');
 
+  // Verify PC / Electron / Windows touchscreen laptops default to keyboard controls while Android defaults to touch
+  const prevNav = ctxObj.navigator;
+  const prevMM = ctxObj.matchMedia;
+  const prevLoc = ctxObj.location;
+  ctxObj.navigator = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Electron/33.3.1', maxTouchPoints: 10, platform: 'Win32' };
+  ctxObj.location = { search: '?desktop=1' };
+  ctxObj.matchMedia = (q) => ({ matches: q.includes('coarse') });
+  assert.equal(XLY.Touch.detectTouchDevice(), false, 'Desktop Electron EXE must always default to PC keyboard mode');
+  ctxObj.navigator = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0.0.0', maxTouchPoints: 10, platform: 'Win32' };
+  ctxObj.location = { search: '' };
+  ctxObj.matchMedia = (q) => ({ matches: q.includes('fine') || q.includes('hover') });
+  assert.equal(XLY.Touch.detectTouchDevice(), false, 'Windows touchscreen laptop must default to PC keyboard mode');
+  ctxObj.navigator = { userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile Safari/537.36', maxTouchPoints: 5, platform: 'Linux armv8l' };
+  ctxObj.matchMedia = (q) => ({ matches: q.includes('coarse') });
+  assert.equal(XLY.Touch.detectTouchDevice(), true, 'Android mobile device must default to touch mode');
+  ctxObj.navigator = prevNav;
+  ctxObj.matchMedia = prevMM;
+  ctxObj.location = prevLoc;
+
   for (const ori of ['landscape', 'portrait']) {
     for (const preset of ['default', 'symmetric', 'claw', 'lefthand']) {
       const lay = XLY.Touch.getDefaultLayout(ori, preset);
@@ -2499,7 +2518,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102l"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102m"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2681,7 +2700,7 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102l"'), 'Missing ?v=20270102l cache-buster');
+  assert.ok(html.includes('?v=20270102m"'), 'Missing ?v=20270102m cache-buster');
 
   XLY.Save.reset();
 });
@@ -2922,7 +2941,7 @@ check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inhe
   assert.ok(elMap['armory-detail'].innerHTML.includes('穿甲膛线'), 'Detail panel must display breakthrough trait');
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102l"']) {
+  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102m"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3301,7 +3320,7 @@ await check('Multiplayer Co-op & PvP BO3: exports, 1.55x scaling, revive, PvP so
   assert.ok(elMap['btn-mp-start-match'].textContent.includes('对战'));
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['js/multiplayer.js?v=20270102l', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
+  for (const m of ['js/multiplayer.js?v=20270102m', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
     assert.ok(html.includes(m), `Missing Multiplayer HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
