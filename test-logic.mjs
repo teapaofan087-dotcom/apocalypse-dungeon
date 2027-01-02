@@ -479,6 +479,13 @@ check('Interactive Hub room, invincible Training Dummy, custom heroName, dread b
   assert.ok(hubRoom.pedestals.some((p) => p.id === 'hub_codex'));
   assert.ok(hubRoom.pedestals.some((p) => p.id === 'hub_terminal'));
   assert.ok(hubRoom.pedestals.some((p) => p.id === 'hub_continue'));
+  for (let i = 0; i < hubRoom.pedestals.length; i++) {
+    for (let j = i + 1; j < hubRoom.pedestals.length; j++) {
+      const a = hubRoom.pedestals[i];
+      const b = hubRoom.pedestals[j];
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 110, `Hub stations ${a.id} and ${b.id} must not overlap`);
+    }
+  }
   const dummy = hubRoom.enemies.find((e) => e.isDummy);
   assert.ok(dummy, 'Missing Training Dummy in Hub');
 
@@ -2492,7 +2499,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102k"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102l"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2674,7 +2681,7 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102k"'), 'Missing ?v=20270102k cache-buster');
+  assert.ok(html.includes('?v=20270102l"'), 'Missing ?v=20270102l cache-buster');
 
   XLY.Save.reset();
 });
@@ -2915,7 +2922,7 @@ check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inhe
   assert.ok(elMap['armory-detail'].innerHTML.includes('穿甲膛线'), 'Detail panel must display breakthrough trait');
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102k"']) {
+  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102l"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3294,7 +3301,7 @@ await check('Multiplayer Co-op & PvP BO3: exports, 1.55x scaling, revive, PvP so
   assert.ok(elMap['btn-mp-start-match'].textContent.includes('对战'));
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['js/multiplayer.js?v=20270102k', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
+  for (const m of ['js/multiplayer.js?v=20270102l', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
     assert.ok(html.includes(m), `Missing Multiplayer HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
