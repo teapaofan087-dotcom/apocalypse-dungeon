@@ -536,8 +536,32 @@
     const typeName = { hub: '主广场', hub_fishing: '暗河钓港', hub_kitchen: '末世灶坊', hub_citadel: '聚落广场', start: '起点', combat: '战斗区', elite: '精英区', gauntlet: '竞技试炼', horde: '狂潮血战', shop: '黑市商铺', altar: '血之祭坛', campfire: '营地篝火', treasure: '遗物宝库', mystery: '未知裂隙', secret: '隐藏密室', boss: '领主殿堂' }[room.type] || room.type;
     const tagLabel = { bounty: ' · 赏金', volatile: ' · 爆破', sanctified: ' · 圣光', swarm: ' · 虫潮' }[room.roomTag] || '';
     $('hud-stage-label').textContent = state.isEndless
-      ? `♾ 无尽第 ${state.endlessFloor || 1} 层 · ${biome.name} · ${typeName}${tagLabel}`
+      ? `♾ 无尽狂潮 · 第 ${(state.endless && state.endless.wave) || state.endlessFloor || 1} 波 · ${biome.name}`
       : `${biome.chapterLabel} · ${biome.name} · ${typeName}${tagLabel}`;
+
+    const endlessHud = $('endless-hud');
+    if (endlessHud) {
+      if (state.isEndless && state.endless && state.mode === 'playing') {
+        const ew = state.endless;
+        const left = Math.max(0, (ew.waveTargetSpawns || 0) - (ew.enemiesSpawnedInWave || 0)) + (room.enemies ? room.enemies.filter((e) => e.hp > 0).length : 0);
+        const secs = Math.floor(ew.totalTime || 0);
+        const mm = String(Math.floor(secs / 60)).padStart(2, '0');
+        const ss = String(secs % 60).padStart(2, '0');
+        const wl = $('endless-wave-label');
+        const ws = $('endless-wave-sub');
+        const wp = $('endless-stats-pill');
+        const xl = $('endless-xp-lvl');
+        const xf = $('endless-xp-fill');
+        if (wl) wl.textContent = `♾ 第 ${ew.wave} 波`;
+        if (ws) ws.textContent = ew.intermissionTimer > 0 ? `下一波 ${ew.intermissionTimer.toFixed(1)}s` : (ew.bossActive ? '⚠ 领主激战中' : `剩余敌潮 ${left}`);
+        if (wp) wp.textContent = `💀 ${state.kills || 0} · ⏱ ${mm}:${ss}`;
+        if (xl) xl.textContent = `Lv.${ew.level || 1}`;
+        if (xf) xf.style.width = `${Math.min(100, Math.round(((ew.xp || 0) / Math.max(1, ew.xpToNext || 22)) * 100))}%`;
+        endlessHud.classList.remove('hidden');
+      } else {
+        endlessHud.classList.add('hidden');
+      }
+    }
 
     const hubBar = $('hub-bar');
     if (hubBar) {
@@ -759,11 +783,12 @@
             nearest.obj.isBossVictory ? '领主已被击溃，结算本局碎片并推进主线剧情。' : '展开远征路线图，挑选下一处要探索的地牢节点。'
           );
         } else if (nearest.kind === 'survivor') {
+          const rMap = { gather: '采集', pray: '祈祷', scout: '侦察', idle: '休整' };
           renderPrompt(
             actHint,
-            `鼓舞「${nearest.obj.name}」`,
-            `士气 ${nearest.obj.mood}%`,
-            '摸头鼓舞提升士气与忠诚度，并收获 🙏 信念！'
+            `与子民「${nearest.obj.name}」对话`,
+            `Lv.${nearest.obj.level || 1} ${rMap[nearest.obj.role] || '采集'} · 士气${nearest.obj.mood}%`,
+            '闲聊近况、摸头鼓舞、调整聚落岗位或收下心意！'
           );
         } else if (nearest.kind === 'prop') {
           const pr = nearest.obj;
@@ -813,11 +838,11 @@
 
   function renderTitleResume() {
     const eb = (XLY.Save && XLY.Save.data && XLY.Save.data.endlessBest) || { floor: 0 };
-    const eLabel = (eb.floor || 0) > 0 ? `♾ 无尽模式 · 最高第 ${eb.floor} 层` : '♾ 无尽模式';
+    const eLabel = (eb.floor || 0) > 0 ? `♾ 无尽狂潮 · 最高第 ${eb.floor} 波` : '♾ 无尽狂潮模式';
     const tEndBtn = $('btn-title-endless');
     if (tEndBtn) tEndBtn.textContent = eLabel;
     const cEndBtn = $('btn-chapters-endless');
-    if (cEndBtn) cEndBtn.textContent = (eb.floor || 0) > 0 ? `♾ 无尽(最高${eb.floor}层)` : '♾ 无尽模式';
+    if (cEndBtn) cEndBtn.textContent = (eb.floor || 0) > 0 ? `♾ 无尽(最高${eb.floor}波)` : '♾ 无尽狂潮';
 
     const btn = $('btn-continue-run');
     if (!btn) return;
@@ -826,7 +851,7 @@
       const b = XLY.BIOMES[saved.biomeId];
       const diffLabel = (C.DIFFICULTIES[saved.difficulty] && C.DIFFICULTIES[saved.difficulty].label) || '';
       if (saved.isEndless) {
-        btn.textContent = `继续无尽深渊（第 ${saved.endlessFloor || 1} 层 · ${b.name} ${diffLabel}）`;
+        btn.textContent = `继续无尽狂潮（第 ${(saved.endless && saved.endless.wave) || saved.endlessFloor || 1} 波 · ${b.name} ${diffLabel}）`;
       } else {
         const layerNum = saved.floor ? (saved.floor.depth || 0) + 1 : 1;
         btn.textContent = `继续上次征途（${b.chapterLabel}·${b.name} 第${layerNum}层 ${diffLabel}）`;
@@ -946,7 +971,7 @@
     const cEndBtn = $('btn-chapters-endless');
     if (cEndBtn) {
       const eb = (data.endlessBest && data.endlessBest.floor) || 0;
-      cEndBtn.textContent = eb > 0 ? `♾ 无尽(最高${eb}层)` : '♾ 无尽模式';
+      cEndBtn.textContent = eb > 0 ? `♾ 无尽(最高${eb}波)` : '♾ 无尽狂潮';
     }
 
     const q = XLY.StoryData && XLY.StoryData.getCurrentQuest ? XLY.StoryData.getCurrentQuest(data) : null;
@@ -1457,10 +1482,10 @@
         : (victory ? 'CHAPTER CLEARED' : 'EXPEDITION FAILED'));
     const hName = XLY.Save.getHeroName ? XLY.Save.getHeroName() : '末世行者';
     $('end-title').textContent = isEndless
-      ? `无尽深渊 · 止步第 ${state.endlessFloor || 1} 层`
+      ? `无尽狂潮 · 止步第 ${state.endlessFloor || 1} 波`
       : (victory ? `征服「${biome.name}」！` : `${hName}倒下了…`);
     $('end-subtitle').textContent = isEndless
-      ? `历史最高纪录：第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 层（共斩杀 ${state.kills} 敌）· 灵魂碎片已全部带回避难所。`
+      ? `历史最高纪录：第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 波（共斩杀 ${state.kills} 敌）· 灵魂碎片已全部带回避难所。`
       : (victory
         ? `成功击败${biome.chapterLabel}领主！灵魂碎片已全部带回末世避难所。`
         : '本局获得的灵魂碎片已安全保留，前往避难所强化后卷土重来吧。');
@@ -1542,8 +1567,8 @@
       ['剩余金币', `${state.player.coins}`]
     ];
     if (state.isEndless) {
-      summaryRows.unshift(['无尽纪录', `第 ${state.endlessFloor || 1} 层（历史最高第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 层）`]);
-      summaryRows.unshift(['挑战模式', '♾ 无尽深渊模式']);
+      summaryRows.unshift(['无尽纪录', `第 ${state.endlessFloor || 1} 波（历史最高第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 波）`]);
+      summaryRows.unshift(['挑战模式', '♾ 无尽狂潮模式']);
     } else if (state.isDaily) {
       summaryRows.unshift(['挑战模式', `每日裂隙 (${state.dailyDateKey || ''})`]);
     }
@@ -1553,7 +1578,7 @@
     $('end-summary').innerHTML = summaryRows.map(([k, v]) => `<div class="stat-row"><span>${k}</span><b>${v}</b></div>`).join('');
 
     const retryBtn = $('btn-end-retry');
-    if (retryBtn) retryBtn.textContent = state.isEndless ? '再战无尽深渊' : '再试一次';
+    if (retryBtn) retryBtn.textContent = state.isEndless ? '再战无尽狂潮' : '再试一次';
 
     const nextBtn = $('btn-end-next-chapter');
     if (!state.isEndless && victory && nextBiomeId) {
@@ -1901,6 +1926,10 @@
 
   function renderBoonModal(choices, rerollsLeft, handlers) {
     const h = handlers || {};
+    const titleEl = $('boon-title');
+    const subEl = $('boon-subtitle');
+    if (titleEl) titleEl.textContent = h.titleText || '⚡ 深渊祝福 · 三选一';
+    if (subEl) subEl.textContent = h.subText || '战斗肃清奖励：挑选一项高维祝福立刻强化本局流派！';
     const wrap = $('boon-cards');
     const rrBtn = $('btn-boon-reroll');
     if (rrBtn) {
@@ -2041,7 +2070,7 @@
         ['总击败敌人', `${save.totalKills || 0}`],
         ['累计远征次数', `${save.totalRuns || 0}`],
         ['末世之城等级', `Lv.${cSum.level} · ${cSum.title}`],
-        ['无尽最高层数', `第 ${(save.endlessBest && save.endlessBest.floor) || 0} 层`],
+        ['无尽最高波次', `第 ${(save.endlessBest && save.endlessBest.floor) || 0} 波`],
         ['武器神话进化', `${ind.weaponsEvolved || 0} 次`],
         ['暗河累计渔获', `${ind.totalFish || 0} 条`],
         ['烹制出征料理', `${ind.mealsCooked || 0} 份`],

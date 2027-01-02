@@ -55,11 +55,11 @@
     ],
     DISPLAY_DAMAGE_SCALE: 3680,
     DIFFICULTIES: {
-      normal: { id: 'normal', label: '标准', hpMult: 1.1, dmgMult: 1.0, speedMult: 1.02, bulletSpdMult: 1.0, skillCdMult: 1.05, eliteChanceBonus: 0, extraEnemies: 0, bossAggro: 1.0, shardMult: 1.0 },
-      cataclysm: { id: 'cataclysm', label: '灾变', hpMult: 1.5, dmgMult: 1.25, speedMult: 1.1, bulletSpdMult: 1.1, skillCdMult: 0.88, eliteChanceBonus: 0.12, extraEnemies: 1, bossAggro: 1.08, shardMult: 1.45 },
-      nightmare: { id: 'nightmare', label: '噩梦', hpMult: 2.1, dmgMult: 1.5, speedMult: 1.18, bulletSpdMult: 1.2, skillCdMult: 0.75, eliteChanceBonus: 0.25, extraEnemies: 1, bossAggro: 1.16, shardMult: 2.1 },
-      hell: { id: 'hell', label: '炼狱', hpMult: 2.85, dmgMult: 2.0, speedMult: 1.25, bulletSpdMult: 1.3, skillCdMult: 0.62, eliteChanceBonus: 0.38, extraEnemies: 2, bossAggro: 1.25, shardMult: 2.8 },
-      abyssal: { id: 'abyssal', label: '终末', hpMult: 3.8, dmgMult: 2.5, speedMult: 1.32, bulletSpdMult: 1.4, skillCdMult: 0.5, eliteChanceBonus: 0.5, extraEnemies: 2, bossAggro: 1.35, shardMult: 3.6 }
+      normal: { id: 'normal', label: '标准', hpMult: 1.65, dmgMult: 1.0, speedMult: 1.14, bulletSpdMult: 1.18, skillCdMult: 0.82, eliteChanceBonus: 0.1, extraEnemies: 1, bossAggro: 1.24, shardMult: 1.0 },
+      cataclysm: { id: 'cataclysm', label: '灾变', hpMult: 2.35, dmgMult: 1.4, speedMult: 1.24, bulletSpdMult: 1.3, skillCdMult: 0.68, eliteChanceBonus: 0.24, extraEnemies: 2, bossAggro: 1.38, shardMult: 1.5 },
+      nightmare: { id: 'nightmare', label: '噩梦', hpMult: 3.35, dmgMult: 1.75, speedMult: 1.35, bulletSpdMult: 1.44, skillCdMult: 0.56, eliteChanceBonus: 0.38, extraEnemies: 2, bossAggro: 1.54, shardMult: 2.2 },
+      hell: { id: 'hell', label: '炼狱', hpMult: 4.65, dmgMult: 2.0, speedMult: 1.46, bulletSpdMult: 1.58, skillCdMult: 0.45, eliteChanceBonus: 0.54, extraEnemies: 3, bossAggro: 1.72, shardMult: 3.0 },
+      abyssal: { id: 'abyssal', label: '终末', hpMult: 6.4, dmgMult: 3.0, speedMult: 1.58, bulletSpdMult: 1.72, skillCdMult: 0.36, eliteChanceBonus: 0.72, extraEnemies: 3, bossAggro: 1.92, shardMult: 4.2 }
     }
   };
 
@@ -882,6 +882,14 @@
         isDaily: Boolean(state.isDaily),
         isEndless: Boolean(state.isEndless),
         endlessFloor: Math.max(1, Math.floor(Number(state.endlessFloor) || 1)),
+        endless: state.endless ? {
+          wave: Math.max(1, Math.floor(Number(state.endless.wave) || 1)),
+          level: Math.max(1, Math.floor(Number(state.endless.level) || 1)),
+          xp: Math.max(0, Number(state.endless.xp) || 0),
+          xpToNext: Math.max(10, Number(state.endless.xpToNext) || 22),
+          totalTime: Math.max(0, Number(state.endless.totalTime) || 0),
+          biomeCycleIdx: Math.max(0, Math.floor(Number(state.endless.biomeCycleIdx) || 0))
+        } : null,
         dailyDateKey: state.dailyDateKey || null,
         dailySeed: state.dailySeed || null,
         dailyMutator: state.dailyMutator || null,

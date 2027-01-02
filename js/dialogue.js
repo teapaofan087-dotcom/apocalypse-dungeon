@@ -29,6 +29,17 @@
   }
 
   function resolveSpeaker(speakerId) {
+    if (speakerId && typeof speakerId === 'object') {
+      const name = resolveText(speakerId.name || '聚落子民');
+      return {
+        id: speakerId.id || 'citizen',
+        name,
+        role: resolveText(speakerId.role || '聚落居民'),
+        badge: speakerId.badge || name.charAt(0) || '民',
+        color: speakerId.color || '#fde047',
+        pitch: Number(speakerId.pitch) || 440
+      };
+    }
     const map = (XLY.StoryData && XLY.StoryData.SPEAKERS) || {};
     const raw = map[speakerId] || map.narrator || { id: speakerId || 'narrator', name: '纪元旁白', role: '', badge: '✦', color: '#fbbf24', pitch: 400 };
     const name = resolveText(raw.name);
@@ -270,7 +281,7 @@
       if (e.preventDefault) e.preventDefault();
       return advance();
     }
-    if (waitingChoice && (k === '1' || k === '2' || k === '3')) {
+    if (waitingChoice && (k === '1' || k === '2' || k === '3' || k === '4')) {
       if (e.preventDefault) e.preventDefault();
       return choose(Number(k) - 1);
     }

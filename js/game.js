@@ -70,6 +70,8 @@
       XLY.Audio.startBgm(state.biomeId, 'boss_p2');
     },
     onHubInteract: (ped) => handleHubInteract(ped),
+    onCitizenInteract: (surv) => openCitizenDialogue(surv),
+    onEndlessLevelUp: (isBossBonus) => openEndlessUpgradeDraft(isBossBonus),
     onCheckAchievements: () => checkAchievements(),
     onRoomCleared: (room) => handleRoomCleared(room),
     onBountyEvent: (type, val) => handleBountyEvent(type, val),
@@ -90,7 +92,8 @@
     lootOrbs: [],
     worldAnims: [],
     zoneTransition: null,
-    wadAnchor: null
+    wadAnchor: null,
+    endless: null
   };
 
   const RANDOM_NAMES = ['星火', '夜枭', '赤鸦', '霜刃', '灰狼', '铁心', '零号', '逆光', '烬影', '孤辰'];
@@ -262,6 +265,81 @@
         XLY.UI.showPickupBanner('BOUNTY CLEAR', `🎯 悬赏完成：${bt.title}`, `获赠 ✦${rw.shards} 碎片 + 🪵${rw.wood} 🔩${rw.alloy} ⚡${rw.crystal}！`, 'legendary');
       }
     }
+  }
+
+  function openEndlessUpgradeDraft(isBossBonus) {
+    if (!state.isEndless || !state.player || !XLY.Dungeon || !XLY.Dungeon.rollEndlessUpgradeChoices) return;
+    if (state.mode === 'boon') return;
+    const choices = XLY.Dungeon.rollEndlessUpgradeChoices(state.player, XLY.Save.data, 3);
+    state.boonChoices = choices;
+    state.mode = 'boon';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    const lv = (state.endless && state.endless.level) || 1;
+    const wv = (state.endless && state.endless.wave) || 1;
+    XLY.UI.renderBoonModal(choices, state.boonRerollsLeft, {
+      titleText: isBossBonus ? `👑 领主讨伐强化 · 三选一` : `⬆ 战斗升级 Lv.${lv} · 三选一`,
+      subText: isBossBonus ? `第 ${wv} 波领主已陨落！立刻挑选一项强力强化继续迎战狂潮！` : '吸收经验晶核突破极限，立刻选择一项武器/遗物/祝福强化！',
+      onPick: (card) => {
+        if (!card) return;
+        if (!state.player.boonMods) state.player.boonMods = {};
+        if (!state.player.boonList) state.player.boonList = [];
+        card.apply(state.player, state);
+        if (card.kind === 'boon') state.player.boonList.push(card.id);
+        XLY.Combat.recomputeStats(state.player, XLY.Save.data);
+        if (XLY.Audio && XLY.Audio.playPowerAscend) XLY.Audio.playPowerAscend(state.player.powerTier || 2);
+        if (state.endless && state.endless.pendingLevelUps > 0) {
+          state.endless.pendingLevelUps = Math.max(0, state.endless.pendingLevelUps - 1);
+        }
+        if (state.endless && state.endless.pendingLevelUps > 0) {
+          state.mode = 'playing';
+          openEndlessUpgradeDraft(false);
+          return;
+        }
+        state.mode = 'playing';
+        XLY.UI.showScreen(null);
+        XLY.UI.showPickupBanner('LEVEL UP!', `${card.icon} ${card.name}`, card.desc, card.rarity || 'epic');
+        XLY.Save.saveActiveRun(state);
+      }
+    });
+    XLY.UI.showScreen('screen-boon');
+  }
+
+  function openCitizenDialogue(surv) {
+    if (!surv || !XLY.Dialogue || !XLY.StoryData || !XLY.StoryData.buildCitizenDialogue) return;
+    const city = XLY.City ? XLY.City.ensureCity(XLY.Save.data) : null;
+    const liveData = (city && city.survivors.find((x) => x.id === surv.id)) || surv;
+    const dlg = XLY.StoryData.buildCitizenDialogue({ ...liveData, giftedThisVisit: surv.giftedThisVisit }, XLY.Save.data);
+    if (!dlg) return;
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    XLY.Dialogue.start(dlg, {
+      onAction: (act) => {
+        if (act === 'citizen_inspire') {
+          XLY.Hub.inspireSurvivorInWorld(state, surv);
+        } else if (act === 'citizen_role_gather' || act === 'citizen_role_pray' || act === 'citizen_role_scout') {
+          const newRole = act.replace('citizen_role_', '');
+          if (XLY.City) XLY.City.assignSurvivorRole(XLY.Save.data, surv.id, newRole);
+          surv.role = newRole;
+          surv.hopTimer = 0.55;
+          const rLbl = newRole === 'pray' ? '圣坛祈祷' : (newRole === 'scout' ? '荒原侦察' : '建材采集');
+          surv.speech = `收到！我马上去负责${rLbl}！`;
+          surv.speechTimer = 2.4;
+          if (XLY.Audio) XLY.Audio.playUiClick();
+          if (XLY.Combat && XLY.Combat.addFloat) {
+            XLY.Combat.addFloat(state, surv.x, surv.y - 42, `已指派 ${surv.name} → ${rLbl}`, '#38bdf8', 14);
+          }
+        } else if (act === 'citizen_gift') {
+          XLY.Hub.grantCitizenGiftInWorld(state, surv);
+        } else if (act === 'citizen_treat') {
+          XLY.Hub.treatCitizenInWorld(state, surv);
+        }
+        if (state.floor && state.floor.rooms) {
+          if (state.floor.rooms.hub && XLY.Hub.syncCitadelRoom) XLY.Hub.syncCitadelRoom(state.floor.rooms.hub, XLY.Save.data);
+          if (state.floor.rooms.hub_citadel && XLY.Hub.syncCitadelRoom) XLY.Hub.syncCitadelRoom(state.floor.rooms.hub_citadel, XLY.Save.data);
+        }
+      }
+    });
   }
 
   function openBoonDraft() {
@@ -556,6 +634,8 @@
     state.currentRoom = hubFloor.rooms[targetZone];
     if (targetZone === 'hub_citadel' && XLY.Hub.syncCitadelRoom) {
       XLY.Hub.syncCitadelRoom(state.currentRoom, XLY.Save.data);
+    } else if (targetZone === 'hub' && XLY.Hub.syncCitadelRoom) {
+      XLY.Hub.syncCitadelRoom(state.currentRoom, XLY.Save.data);
     }
     if (XLY.City) {
       XLY.City.tickProduction(XLY.Save.data, 0);
@@ -607,6 +687,8 @@
     state.floor.currentKey = zoneKey;
     state.currentRoom = state.floor.rooms[zoneKey];
     if (zoneKey === 'hub_citadel' && XLY.Hub.syncCitadelRoom) {
+      XLY.Hub.syncCitadelRoom(state.currentRoom, XLY.Save.data);
+    } else if (zoneKey === 'hub' && XLY.Hub.syncCitadelRoom) {
       XLY.Hub.syncCitadelRoom(state.currentRoom, XLY.Save.data);
     }
 
@@ -1164,6 +1246,7 @@
     state.isDaily = false;
     state.isEndless = false;
     state.endlessFloor = 0;
+    state.endless = null;
     state.dailyDateKey = null;
     state.dailySeed = null;
     state.dailyMutator = null;
@@ -1233,6 +1316,7 @@
     state.heatLevel = XLY.Save.data.heatLevel || 0;
     state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
     state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    state.player.endlessLevel = 1;
     initRunCitadelSystems(state.biomeId || 'vault');
     if (XLY.Save.data.activeBlessing) {
       XLY.Save.data.activeBlessing = null;
@@ -1240,21 +1324,24 @@
     }
     state.kills = 0;
     state.route = null;
-    const pCtx = {
-      ownedRelics: state.player.relics,
-      ownedWeapons: state.player.weapons.map((w) => w.id),
-      fortuneRank: (XLY.Save.data.upgrades && XLY.Save.data.upgrades.fortune) || 0
-    };
-    state.floor = XLY.Dungeon.generateEndlessFloor(1, null, pCtx);
+    state.floor = XLY.Dungeon.createEndlessArenaFloor(1);
     state.biomeId = state.floor.biomeId;
+    state.endless = XLY.Combat.initEndlessState(1);
+    state.currentRoom = state.floor.rooms[state.floor.currentKey];
+    state.player.x = C.CENTER_X;
+    state.player.y = C.CENTER_Y;
+    state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
     XLY.Save.data.totalRuns = (XLY.Save.data.totalRuns || 0) + 1;
     XLY.Save.recordCodex('biomes', state.biomeId);
     XLY.Save.recordEndlessProgress(1, 0, state.player.characterId);
     state.mode = 'playing';
     XLY.UI.showScreen(null);
-    enterRoom(state.floor.currentKey, null, false);
+    XLY.Audio.startBgm(state.biomeId, 'explore');
+    XLY.Save.saveActiveRun(state);
+    XLY.UI.updateHud(state);
+    if (miniCtx) XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator, state);
     const b = XLY.BIOMES[state.biomeId] || XLY.BIOMES.vault;
-    XLY.UI.showPickupBanner('ENDLESS ABYSS', `♾ 无尽第 1 层 · ${b.name}`, '无限进阶深渊！每 3 层遭遇强化领主，战利品与遗物全程保留！', 'epic');
+    XLY.UI.showPickupBanner('ENDLESS SWARM', `♾ 无尽狂潮 · 第 1 波来袭 · ${b.name}`, '击杀敌潮收集经验晶核不断升级！每 3 波突袭领主，每 5 波切换战场！', 'epic');
   }
 
   function advanceEndlessFloor() {
@@ -1308,6 +1395,22 @@
     state.isDaily = Boolean(snap.isDaily);
     state.isEndless = Boolean(snap.isEndless);
     state.endlessFloor = snap.isEndless ? Math.max(1, Number(snap.endlessFloor) || 1) : 0;
+    if (state.isEndless) {
+      const wave = (snap.endless && snap.endless.wave) || state.endlessFloor || 1;
+      state.endless = XLY.Combat.initEndlessState(wave);
+      if (snap.endless) {
+        state.endless.level = Math.max(1, Number(snap.endless.level) || 1);
+        state.endless.xp = Math.max(0, Number(snap.endless.xp) || 0);
+        state.endless.xpToNext = Math.max(10, Number(snap.endless.xpToNext) || 22);
+        state.endless.totalTime = Math.max(0, Number(snap.endless.totalTime) || 0);
+        state.endless.biomeCycleIdx = Math.max(0, Number(snap.endless.biomeCycleIdx) || 0);
+      }
+      if (!snap.floor || !snap.floor.rooms || !snap.floor.rooms.arena) {
+        state.floor = XLY.Dungeon.createEndlessArenaFloor(wave, snap.biomeId);
+      }
+    } else {
+      state.endless = null;
+    }
     state.dailyDateKey = snap.dailyDateKey || null;
     state.dailySeed = snap.dailySeed || null;
     state.dailyMutator = snap.dailyMutator || null;
@@ -1470,7 +1573,7 @@
       state.zoneTransition = { timer: 0, duration: 0.42, title: '', sub: '', color: '#38bdf8' };
     }
     XLY.UI.updateHud(state);
-    if (miniCtx) XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
+    if (miniCtx) XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator, state);
   }
 
   function checkDoorTransitions() {
@@ -1882,7 +1985,8 @@
       if (state.mode !== 'boon' || (state.boonRerollsLeft || 0) <= 0) return;
       XLY.Audio.playUiClick();
       state.boonRerollsLeft--;
-      openBoonDraft();
+      if (state.isEndless) openEndlessUpgradeDraft(false);
+      else openBoonDraft();
     });
     $('btn-boon-skip').addEventListener('click', () => {
       if (state.mode !== 'boon') return;
@@ -2712,7 +2816,7 @@
         }
       }
       XLY.Renderer.renderGame(gameCtx, state, state.time);
-      if (state.mode === 'playing') XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
+      if (state.mode === 'playing') XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator, state);
       XLY.UI.updateHud(state);
     }
 
@@ -2752,7 +2856,7 @@
         miniCanvas.height = mth;
       }
       if (miniCtx && state.mode === 'playing' && state.floor) {
-        XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
+        XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator, state);
       }
     }
     if (XLY.Sprites && XLY.Sprites.setRenderScale) {
@@ -2812,5 +2916,5 @@
     document.addEventListener('DOMContentLoaded', init);
   }
 
-  XLY.Game = { state, enterHub, startChapter, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openLeisureModal, reelFishNow, openNarrativeEvent, openBagModal, closeBagModal, handleRoomCleared, handleBountyEvent, init };
+  XLY.Game = { state, enterHub, startChapter, startEndlessRun, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openEndlessUpgradeDraft, openCitizenDialogue, openLeisureModal, reelFishNow, openNarrativeEvent, openBagModal, closeBagModal, handleRoomCleared, handleBountyEvent, init };
 })(globalThis);

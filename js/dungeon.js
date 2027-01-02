@@ -1287,6 +1287,170 @@
     return floor;
   }
 
+  function getEndlessWaveConfig(waveNum) {
+    const wave = Math.max(1, Math.floor(Number(waveNum) || 1));
+    const pool = (XLY.ALL_BIOME_ORDER && XLY.ALL_BIOME_ORDER.length > 0) ? XLY.ALL_BIOME_ORDER : XLY.BIOME_ORDER;
+    const biomeCycleIdx = Math.floor((wave - 1) / 5) % pool.length;
+    const biomeId = pool[biomeCycleIdx] || 'vault';
+    return {
+      wave,
+      biomeCycleIdx,
+      biomeId,
+      isBossWave: wave % 3 === 0,
+      targetSpawns: 14 + wave * 5,
+      spawnInterval: Math.max(0.28, 1.05 - wave * 0.055),
+      maxConcurrent: Math.min(34, 10 + wave * 2),
+      surgeCount: Math.min(16, 6 + Math.floor(wave * 1.2)),
+      eliteChance: Math.min(0.55, 0.06 + wave * 0.045),
+      hpMult: 1 + (wave - 1) * 0.34,
+      speedMult: 1 + Math.min(0.75, (wave - 1) * 0.045)
+    };
+  }
+
+  function createEndlessArenaFloor(waveNum, biomeIdOverride) {
+    const cfg = getEndlessWaveConfig(waveNum);
+    const biomeId = biomeIdOverride && XLY.BIOMES[biomeIdOverride] ? biomeIdOverride : cfg.biomeId;
+    const arena = createRoomObj(0, 0, 'endless_arena');
+    arena.key = 'arena';
+    arena.doors = {};
+    arena.cleared = false;
+    arena.hasExit = false;
+    arena.portal = null;
+    arena.tiles = Array.from({ length: C.ROOM_ROWS }, (_, r) =>
+      Array.from({ length: C.ROOM_COLS }, (_, c) => {
+        if (r === 0 || r === C.ROOM_ROWS - 1 || c === 0 || c === C.ROOM_COLS - 1) return C.TILE.WALL;
+        return C.TILE.FLOOR;
+      })
+    );
+    // Four symmetric tactical corner cover pillars leaving huge open kiting space
+    arena.tiles[3][3] = C.TILE.ROCK;
+    arena.tiles[3][13] = C.TILE.ROCK;
+    arena.tiles[7][3] = C.TILE.ROCK;
+    arena.tiles[7][13] = C.TILE.ROCK;
+    arena.tileVariants = Array.from({ length: C.ROOM_ROWS }, (_, r) =>
+      Array.from({ length: C.ROOM_COLS }, (_, c) => (r * 5 + c * 3) % 4)
+    );
+    return {
+      biomeId,
+      nodeType: 'endless_arena',
+      depth: Math.min(10, cfg.wave - 1),
+      mutator: null,
+      isEndless: true,
+      endlessFloor: cfg.wave,
+      rooms: { arena },
+      currentKey: 'arena',
+      exitRoomKey: 'arena'
+    };
+  }
+
+  function rollEndlessUpgradeChoices(player, saveData, count) {
+    const n = Math.max(1, Math.min(3, count || 3));
+    const candidates = [];
+    const ownedRelics = (player && player.relics) || [];
+    const level = (player && player.endlessLevel) || 1;
+
+    // 1) Abyssal Boons
+    const boons = (XLY.City && XLY.City.ABYSS_BOONS) ? XLY.City.ABYSS_BOONS.slice() : [];
+    boons.forEach((b) => {
+      candidates.push({
+        id: `boon_${b.id}`,
+        kind: 'boon',
+        icon: b.icon || '⚡',
+        name: b.name,
+        rarity: b.rarity || 'rare',
+        color: b.color || '#38bdf8',
+        desc: b.desc,
+        apply: (p, st) => {
+          b.apply(p, st);
+          if (XLY.Combat && XLY.Combat.recomputeStats) XLY.Combat.recomputeStats(p, saveData);
+        }
+      });
+    });
+
+    // 2) Relics (auto-triggers Synergies & Mythic Evolutions!)
+    for (let i = 0; i < 3; i++) {
+      const rid = pickRelicId(level >= 5 ? ['rare', 'epic', 'legendary'] : ['common', 'rare', 'epic'], ownedRelics, Math.min(3, Math.floor(level / 2)));
+      const rDef = XLY.RELICS && XLY.RELICS[rid];
+      if (rDef && !candidates.some((c) => c.id === `rel_${rid}`)) {
+        candidates.push({
+          id: `rel_${rid}`,
+          kind: 'relic',
+          icon: rDef.icon || '💎',
+          name: rDef.name,
+          rarity: rDef.rarity || 'rare',
+          color: rDef.color || '#c084fc',
+          desc: rDef.desc || rDef.tagline || '强力战斗遗物',
+          apply: (p, st) => {
+            if (XLY.Combat && XLY.Combat.grantRelic) XLY.Combat.grantRelic(st, rid, true);
+          }
+        });
+      }
+    }
+
+    // 3) Weapon Overdrive boost
+    candidates.push({
+      id: 'endless_overdrive_boost',
+      kind: 'weapon',
+      icon: '🔥',
+      name: '全弹超频强化',
+      rarity: 'epic',
+      color: '#fb923c',
+      desc: '当前所有武器伤害 +26%、射击攻速 +14%，并回复 +20% 熵能！',
+      apply: (p) => {
+        p.runDamageBonus = (p.runDamageBonus || 0) + 0.26;
+        if (!p.boonMods) p.boonMods = {};
+        p.boonMods.fireRateMult = (p.boonMods.fireRateMult || 0) + 0.14;
+        p.entropy = Math.min(100, (p.entropy || 0) + 20);
+        if (XLY.Combat && XLY.Combat.recomputeStats) XLY.Combat.recomputeStats(p, saveData);
+      }
+    });
+
+    // 4) Mythic Weapon Overclock when Lv >= 4 and active weapon isn't evolved
+    const activeWep = player && player.weapons && player.weapons[player.activeWeaponIdx || 0];
+    if (level >= 4 && activeWep && !activeWep.isEvolved && XLY.Indie && XLY.Indie.overclockActiveWeapon) {
+      candidates.push({
+        id: 'endless_mythic_overclock',
+        kind: 'overclock',
+        icon: '🌟',
+        name: `武器神话觉醒`,
+        rarity: 'legendary',
+        color: '#fde047',
+        desc: `立刻将「${activeWep.name}」超频进化为 ✦神话进化 形态，火力质变！`,
+        apply: (p, st) => {
+          XLY.Indie.overclockActiveWeapon(st);
+          if (XLY.Combat && XLY.Combat.recomputeStats) XLY.Combat.recomputeStats(p, saveData);
+        }
+      });
+    }
+
+    // 5) Emergency Field Supply when hurt
+    if (player && player.hp < Math.ceil(player.maxHp * 0.78)) {
+      candidates.push({
+        id: 'endless_field_supply',
+        kind: 'supply',
+        icon: '🍗',
+        name: '空投野战急救',
+        rarity: 'rare',
+        color: '#34d399',
+        desc: '立即回复 +4 生命、获得 +4 蓝色护盾心与 +2 战术炸弹！',
+        apply: (p) => {
+          p.hp = Math.min(p.maxHp, p.hp + 4);
+          p.shield += 4;
+          p.bombs += 2;
+        }
+      });
+    }
+
+    // Shuffle and pick unique cards
+    const picked = [];
+    const pool = candidates.slice();
+    for (let i = 0; i < n && pool.length > 0; i++) {
+      const idx = Math.floor(Math.random() * pool.length);
+      picked.push(pool.splice(idx, 1)[0]);
+    }
+    return picked;
+  }
+
   const Dungeon = {
     NODE_META,
     roomKey,
@@ -1294,6 +1458,9 @@
     generateRouteMap,
     generateStageFloor,
     generateEndlessFloor,
+    getEndlessWaveConfig,
+    createEndlessArenaFloor,
+    rollEndlessUpgradeChoices,
     buildRoomTiles,
     rollMutator,
     pickRelicId,

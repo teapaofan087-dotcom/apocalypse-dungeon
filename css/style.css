@@ -7049,3 +7049,80 @@ body.layout-editing .layout-selected {
     animation: none !important;
   }
 }
+
+/* ==================== Survivor.io Endless Swarm HUD ==================== */
+@keyframes xpShimmer {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.endless-hud {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  min-width: 240px;
+  background: linear-gradient(155deg, rgba(16, 20, 36, 0.9), rgba(28, 12, 42, 0.92));
+  border: 1.5px solid rgba(192, 132, 252, 0.62);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 16px rgba(168, 85, 247, 0.25);
+}
+
+.endless-hud.hidden {
+  display: none !important;
+}
+
+.endless-hud-top {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.endless-wave-badge {
+  color: #fde047;
+  text-shadow: 0 0 8px rgba(253, 224, 71, 0.55);
+}
+
+.endless-wave-sub {
+  color: #e9d5ff;
+}
+
+.endless-stats-pill {
+  color: #7dd3fc;
+}
+
+.endless-xp-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.endless-xp-lvl {
+  font-size: 11px;
+  font-weight: 900;
+  color: #6ee7b7;
+  min-width: 32px;
+}
+
+.endless-xp-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  overflow: hidden;
+}
+
+.endless-xp-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #34d399, #fde047, #38bdf8);
+  background-size: 200% 100%;
+  animation: xpShimmer 2.8s linear infinite;
+  transition: width 0.14s ease-out;
+}

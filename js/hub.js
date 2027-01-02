@@ -577,64 +577,73 @@
   }
 
   function syncCitadelRoom(room, saveData) {
-    if (!room || room.type !== 'hub_citadel' || !XLY.City) return;
+    if (!room || (room.type !== 'hub_citadel' && room.type !== 'hub') || !XLY.City) return;
     const city = XLY.City.ensureCity(saveData);
     XLY.City.tickProduction(saveData, 0);
 
-    for (const ped of room.pedestals) {
-      if (ped.npcType === 'citadel_plot') {
-        const plot = city.plots[ped.plotIdx];
-        if (plot && XLY.City.BUILDINGS[plot.id]) {
-          const def = XLY.City.BUILDINGS[plot.id];
-          ped.built = { id: plot.id, level: plot.level, icon: def.icon, name: def.name, color: def.color, maxLevel: def.maxLevel, combatDesc: def.combatDesc };
-          ped.label = `${def.icon} ${def.name} Lv.${plot.level}`;
-          ped.desc = `${def.combatDesc} · 按 [E] 升级或管理地块`;
-          ped.color = def.color || '#fde047';
-        } else {
-          ped.built = null;
-          ped.label = `空地 #${ped.plotIdx + 1}`;
-          ped.desc = '按 [E] 建造末世功能建筑，实时强化角色战力！';
-          ped.color = '#38bdf8';
-        }
-      } else if (ped.npcType === 'harvest_crate') {
-        const cyc = city.pendingCycles || 0;
-        ped.pendingCycles = cyc;
-        ped.label = cyc > 0 ? `📦 丰收仓 (${cyc}轮可领!)` : '📦 聚落丰收仓';
-        ped.desc = cyc > 0 ? `积累了 ${cyc} 轮建材产出，按 [E] 磁吸收获！` : '暂无可领产出，稍候或闯关即可积累';
-      } else if (ped.npcType === 'expedition_gate') {
-        if (city.expedition) {
-          const left = Math.max(0, Math.ceil(city.expedition.durationSec - (Date.now() - city.expedition.startedAt) / 1000));
-          ped.label = left <= 0 ? `🎁 远征凯旋 (${city.expedition.survivorName})` : `🧭 远征中 (${left}s)`;
-          ped.desc = left <= 0 ? '按 [E] 开启凯旋战利品箱！' : `${city.expedition.survivorName} 正在荒原探索（剩余 ${left}s）`;
-        } else {
-          ped.label = '🧭 荒原远征哨岗';
-          ped.desc = '按 [E] 立刻派遣幸存者前往荒原搜刮物资与碎片！';
+    if (room.type === 'hub_citadel') {
+      for (const ped of room.pedestals) {
+        if (ped.npcType === 'citadel_plot') {
+          const plot = city.plots[ped.plotIdx];
+          if (plot && XLY.City.BUILDINGS[plot.id]) {
+            const def = XLY.City.BUILDINGS[plot.id];
+            ped.built = { id: plot.id, level: plot.level, icon: def.icon, name: def.name, color: def.color, maxLevel: def.maxLevel, combatDesc: def.combatDesc };
+            ped.label = `${def.icon} ${def.name} Lv.${plot.level}`;
+            ped.desc = `${def.combatDesc} · 按 [E] 升级或管理地块`;
+            ped.color = def.color || '#fde047';
+          } else {
+            ped.built = null;
+            ped.label = `空地 #${ped.plotIdx + 1}`;
+            ped.desc = '按 [E] 建造末世功能建筑，实时强化角色战力！';
+            ped.color = '#38bdf8';
+          }
+        } else if (ped.npcType === 'harvest_crate') {
+          const cyc = city.pendingCycles || 0;
+          ped.pendingCycles = cyc;
+          ped.label = cyc > 0 ? `📦 丰收仓 (${cyc}轮可领!)` : '📦 聚落丰收仓';
+          ped.desc = cyc > 0 ? `积累了 ${cyc} 轮建材产出，按 [E] 磁吸收获！` : '暂无可领产出，稍候或闯关即可积累';
+        } else if (ped.npcType === 'expedition_gate') {
+          if (city.expedition) {
+            const left = Math.max(0, Math.ceil(city.expedition.durationSec - (Date.now() - city.expedition.startedAt) / 1000));
+            ped.label = left <= 0 ? `🎁 远征凯旋 (${city.expedition.survivorName})` : `🧭 远征中 (${left}s)`;
+            ped.desc = left <= 0 ? '按 [E] 开启凯旋战利品箱！' : `${city.expedition.survivorName} 正在荒原探索（剩余 ${left}s）`;
+          } else {
+            ped.label = '🧭 荒原远征哨岗';
+            ped.desc = '按 [E] 立刻派遣幸存者前往荒原搜刮物资与碎片！';
+          }
         }
       }
     }
 
-    // Sync wandering survivor entities while preserving smooth positions
+    // Sync wandering interactive citizen entities (all in hub_citadel, up to 4 around central campfire in hub)
     const prevMap = {};
     for (const s of (room.citadelSurvivors || [])) prevMap[s.id] = s;
-    room.citadelSurvivors = city.survivors.map((s, idx) => {
+    const sourceList = room.type === 'hub' ? city.survivors.slice(0, 4) : city.survivors;
+    room.citadelSurvivors = sourceList.map((s, idx) => {
       const prev = prevMap[s.id];
-      const ang = (idx * 2.1) % (Math.PI * 2);
-      const sx = prev ? prev.x : Math.max(180, Math.min(900, 544 + Math.cos(ang) * (120 + (idx % 3) * 55)));
-      const sy = prev ? prev.y : Math.max(170, Math.min(590, 352 + Math.sin(ang) * (90 + (idx % 2) * 55)));
+      const ang = (idx * 2.1 + 0.6) % (Math.PI * 2);
+      const sx = prev ? prev.x : (room.type === 'hub'
+        ? C.CENTER_X + Math.cos(ang) * 140
+        : Math.max(180, Math.min(900, 544 + Math.cos(ang) * (120 + (idx % 3) * 55))));
+      const sy = prev ? prev.y : (room.type === 'hub'
+        ? C.CENTER_Y + 24 + Math.sin(ang) * 76
+        : Math.max(170, Math.min(590, 352 + Math.sin(ang) * (90 + (idx % 2) * 55))));
       return {
         id: s.id,
         name: s.name,
+        trait: s.trait || 'artisan',
         color: s.color || '#fbbf24',
         role: s.role || 'gather',
         mood: s.mood || 80,
         loyalty: s.loyalty || 70,
         level: s.level || 1,
+        giftedThisVisit: Boolean(prev && prev.giftedThisVisit),
         x: sx,
         y: sy,
         targetX: prev ? prev.targetX : sx,
         targetY: prev ? prev.targetY : sy,
         waitTimer: prev ? prev.waitTimer : (0.5 + Math.random() * 1.6),
-        speed: 44 + (idx % 3) * 8,
+        speed: room.type === 'hub' ? 32 : (44 + (idx % 3) * 8),
         hopTimer: prev ? prev.hopTimer : 0,
         inspireCd: prev ? prev.inspireCd : 0,
         speech: prev ? prev.speech : '',
@@ -679,7 +688,7 @@
         best = ped;
       }
     }
-    if (room.type === 'hub_citadel' && Array.isArray(room.citadelSurvivors)) {
+    if ((room.type === 'hub_citadel' || room.type === 'hub') && Array.isArray(room.citadelSurvivors)) {
       for (const s of room.citadelSurvivors) {
         if (!s.speech || s.speechTimer <= 0) continue;
         const d = Math.hypot(s.x - player.x, s.y - player.y);
@@ -1409,7 +1418,7 @@
         room.diningCheers = Math.max(0, room.diningCheers - dt);
       }
       updateCooking(state, dt);
-    } else if (room.type === 'hub_citadel') {
+    } else if (room.type === 'hub_citadel' || room.type === 'hub') {
       if (Array.isArray(room.citadelSurvivors)) {
         for (const s of room.citadelSurvivors) {
           s.phase += dt * 4.5;
@@ -1422,8 +1431,15 @@
           if (d < 8) {
             s.waitTimer -= dt;
             if (s.waitTimer <= 0) {
-              s.targetX = 180 + Math.random() * 720;
-              s.targetY = 168 + Math.random() * 420;
+              if (room.type === 'hub') {
+                const ang = Math.random() * Math.PI * 2;
+                const rad = 115 + Math.random() * 75;
+                s.targetX = C.CENTER_X + Math.cos(ang) * rad * 1.15;
+                s.targetY = C.CENTER_Y + 24 + Math.sin(ang) * rad * 0.62;
+              } else {
+                s.targetX = 180 + Math.random() * 720;
+                s.targetY = 168 + Math.random() * 420;
+              }
               s.waitTimer = 1.6 + Math.random() * 2.8;
             }
           } else {
@@ -1433,6 +1449,80 @@
         }
       }
     }
+  }
+
+  function grantCitizenGiftInWorld(state, surv) {
+    if (!state || !surv || surv.giftedThisVisit) return false;
+    const save = XLY.Save && XLY.Save.data;
+    if (!save) return false;
+    surv.giftedThisVisit = true;
+    surv.hopTimer = 0.85;
+    surv.speech = '一点小心意，请务必收下！';
+    surv.speechTimer = 2.6;
+    const tr = surv.trait || 'artisan';
+    let label = '🪵+10 木材';
+    let orbs = [{ icon: '🪵', color: '#d97706', count: 2 }];
+    if (tr === 'mechanic') {
+      if (XLY.City) XLY.City.addResources(save, { alloy: 8 });
+      label = '🔩+8 合金'; orbs = [{ icon: '🔩', color: '#94a3b8', count: 2 }];
+    } else if (tr === 'scavenger') {
+      save.shards = (save.shards || 0) + 8;
+      if (XLY.Save.persist) XLY.Save.persist(save);
+      label = '✦+8 灵魂碎片'; orbs = [{ icon: '✦', color: '#c084fc', count: 2 }];
+    } else if (tr === 'oracle') {
+      if (XLY.City) XLY.City.addResources(save, { crystal: 4 });
+      label = '⚡+4 晶核'; orbs = [{ icon: '⚡', color: '#38bdf8', count: 2 }];
+    } else if (tr === 'medic' && XLY.Indie) {
+      XLY.Indie.ensureIndie(save).ingredients += 3;
+      if (XLY.Save.persist) XLY.Save.persist(save);
+      label = '🍖+3 鲜鱼食材'; orbs = [{ icon: '🍖', color: '#fb923c', count: 2 }];
+    } else if (tr === 'zealot') {
+      if (XLY.City) XLY.City.addResources(save, { faith: 14 });
+      label = '🙏+14 信念'; orbs = [{ icon: '🙏', color: '#fde047', count: 2 }];
+    } else {
+      if (XLY.City) XLY.City.addResources(save, { wood: 10 });
+    }
+    spawnInteractFx(state, surv.x, surv.y, '#fde047');
+    spawnLootOrbs(state, surv.x, surv.y - 8, orbs);
+    if (XLY.Audio && XLY.Audio.playInspire) XLY.Audio.playInspire();
+    if (XLY.Combat && XLY.Combat.addFloat) {
+      XLY.Combat.addFloat(state, surv.x, surv.y - 44, `🎁 收到 ${surv.name} 的赠礼：${label}`, '#fde047', 14);
+    }
+    return true;
+  }
+
+  function treatCitizenInWorld(state, surv) {
+    if (!state || !surv || !XLY.Indie || !XLY.City) return { ok: false, error: '不可加餐' };
+    const save = XLY.Save && XLY.Save.data;
+    const ind = XLY.Indie.ensureIndie(save);
+    if ((ind.ingredients || 0) < 2) {
+      if (XLY.Combat && XLY.Combat.addFloat) XLY.Combat.addFloat(state, surv.x, surv.y - 38, '食材不足（需 🍖2）', '#fb7185', 13);
+      return { ok: false, error: '鲜鱼食材不足（需 🍖2）' };
+    }
+    ind.ingredients -= 2;
+    const city = XLY.City.ensureCity(save);
+    const target = city.survivors.find((x) => x.id === surv.id);
+    if (target) {
+      target.mood = 100;
+      target.loyalty = Math.min(100, (target.loyalty || 70) + 22);
+      surv.mood = target.mood;
+      surv.loyalty = target.loyalty;
+    }
+    XLY.City.addResources(save, { faith: 14 });
+    if (XLY.Save.persist) XLY.Save.persist(save);
+    surv.hopTimer = 0.9;
+    surv.speech = '哇——太好吃啦！谢谢首领！';
+    surv.speechTimer = 2.8;
+    spawnInteractFx(state, surv.x, surv.y, '#fb7185');
+    spawnLootOrbs(state, surv.x, surv.y - 8, [
+      { icon: '❤', color: '#fb7185', count: 2 },
+      { icon: '🙏', color: '#fde047', count: 2 }
+    ]);
+    if (XLY.Audio && XLY.Audio.playPowerAscend) XLY.Audio.playPowerAscend(2);
+    if (XLY.Combat && XLY.Combat.addFloat) {
+      XLY.Combat.addFloat(state, surv.x, surv.y - 46, `🍖 投喂 ${surv.name}！士气100% · 忠诚+22 · 🙏+14`, '#6ee7b7', 14);
+    }
+    return { ok: true };
   }
 
   XLY.Hub = {
@@ -1462,6 +1552,8 @@
     demolishPlotInWorld,
     harvestInWorld,
     inspireSurvivorInWorld,
+    grantCitizenGiftInWorld,
+    treatCitizenInWorld,
     expeditionInteractInWorld,
     channelRitualInWorld,
     isActivityActive,

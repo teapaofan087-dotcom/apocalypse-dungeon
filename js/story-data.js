@@ -990,12 +990,155 @@
     return null;
   }
 
+  function buildCitizenDialogue(survivor, saveData) {
+    if (!survivor || !survivor.name) return null;
+    const traits = (XLY.City && XLY.City.SURVIVOR_TRAITS) || [];
+    const tr = traits.find((t) => t.id === survivor.trait) || { id: 'artisan', name: '聚落工匠', desc: '踏实能干' };
+    const roleMap = { gather: '建材采集', pray: '圣坛祈祷', scout: '荒原侦察', idle: '休整待命' };
+    const roleEmojiMap = { gather: '🪵', pray: '🙏', scout: '🧭', idle: '☕' };
+    const roleLabel = roleMap[survivor.role] || '建材采集';
+    const badge = roleEmojiMap[survivor.role] || '民';
+    const mood = Math.max(10, Math.min(100, Math.round(Number(survivor.mood) || 80)));
+    const loyalty = Math.max(10, Math.min(100, Math.round(Number(survivor.loyalty) || 70)));
+    const lv = Math.max(1, Math.floor(Number(survivor.level) || 1));
+
+    let hash = 0;
+    for (let i = 0; i < survivor.name.length; i++) hash = (hash * 31 + survivor.name.charCodeAt(i)) % 997;
+
+    const sp = {
+      id: survivor.id || 'citizen',
+      name: `聚落子民 · ${survivor.name}`,
+      role: `Lv.${lv} ${tr.name} · ${roleLabel} · 士气${mood}%`,
+      badge,
+      color: survivor.color || '#fde047',
+      pitch: 380 + (hash % 220)
+    };
+
+    const traitOpenings = {
+      artisan: `{hero}！木桩和钢梁我都检查过一遍啦，只要你在，这座营地就塌不了。`,
+      zealot: `愿不灭篝火护佑你，{hero}。今天圣坛的火焰烧得格外安稳呢。`,
+      scavenger: `嘘——我刚才好像听到东面荒原还有补给信号，随时都能出发寻宝！`,
+      medic: `{hero}，别太拼命啦，出门前记得把护盾和料理都备齐，大家都很担心你。`,
+      mechanic: `嘿嘿，新拆下来的伺服阀超好用！再给兵工厂运点合金，火力还能再翻一番！`,
+      oracle: `昨夜的星轨和奇点光晕对上啦，{hero}……深渊里的敌人正在变强，务必小心。`
+    };
+    const traitStories = {
+      artisan: '旧纪元崩溃前我是修桥工，没想到现在也能用双手替大家搭起遮风挡雨的家。',
+      zealot: '大坍缩那天我以为光再也不会亮了，直到远远看见你点起的那簇营火。',
+      scavenger: '废土虽然凶险，可只要顺着老地铁的通风管道摸过去，总能捡到好东西！',
+      medic: '最近避难所里有人睡得越来越踏实了，大家都说这全靠你一次次从裂隙带回希望。',
+      mechanic: '我偷偷改造了铁锅的鼓风管，阿暖炒菜都香了好几个度呢！',
+      oracle: '无尽狂潮的波动频率每隔几波就会切换一次维度……如果扛不住，就多收集经验晶核快速升级！'
+    };
+
+    const city = XLY.City && saveData ? XLY.City.ensureCity(saveData) : null;
+    const ind = XLY.Indie && saveData ? XLY.Indie.ensureIndie(saveData) : null;
+    const hasColossus = Boolean(city && city.plots && city.plots.some((p) => p && p.id === 'colossus_monument'));
+    const hasArmory = Boolean(city && city.plots && city.plots.some((p) => p && p.id === 'war_armory'));
+    const hasBonfire = Boolean(city && city.plots && city.plots.some((p) => p && p.id === 'bonfire_plaza'));
+
+    let extraGreet = '';
+    if (ind && ind.activeMeal) extraGreet = `对了，闻到灶坊那边飘来的「${ind.activeMeal.name}」香味了，祝你出征凯旋！`;
+    else if (hasColossus) extraGreet = '每天抬头看到那座巨神雕像，大家干活都有使不完的劲儿！';
+    else if (hasArmory) extraGreet = '兵工厂叮叮当当响了一整天，下回地牢里的怪物肯定够它们受的。';
+    else if (hasBonfire) extraGreet = '晚上围着篝火广场唱歌的时候，大家都觉得末世也没那么冷啦。';
+    else if (mood >= 90) extraGreet = '大家最近心情好极了！';
+    else if (mood < 60) extraGreet = '大家有点疲惫了，要是有空能办场大锅饭盛宴就好了。';
+
+    const greeting = `${traitOpenings[tr.id] || traitOpenings.artisan}${extraGreet ? '\n' + extraGreet : ''}`;
+    const storyText = traitStories[tr.id] || traitStories.artisan;
+
+    const canGift = loyalty >= 75 && !survivor.giftedThisVisit;
+    const giftLabelMap = {
+      artisan: '🪵+10 木材',
+      mechanic: '🔩+8 合金',
+      scavenger: '✦+8 灵魂碎片',
+      oracle: '⚡+4 晶核',
+      medic: '🍖+3 鲜鱼食材',
+      zealot: '🙏+14 信念'
+    };
+    const giftDesc = giftLabelMap[tr.id] || '🪵+10 木材';
+    const hasIngredients = Boolean(ind && (ind.ingredients || 0) >= 2);
+
+    const chatReply = canGift
+      ? [
+          { speaker: sp, text: storyText },
+          {
+            speaker: sp,
+            text: `对了 {hero}，这是我悄悄攒下来的一点心意（${giftDesc}），请一定收下！`,
+            choices: [
+              { label: `🎁 收下${survivor.name}的心意（${giftDesc}）`, action: 'citizen_gift' },
+              { label: '你留着吧，保护好自己' }
+            ]
+          }
+        ]
+      : [
+          { speaker: sp, text: storyText },
+          {
+            speaker: sp,
+            text: hasIngredients
+              ? `聊着聊着肚子都有点咕咕叫啦……{hero}，能分我点鲜鱼食材加个餐吗？`
+              : `好啦，不耽误{hero}正事了。等回头钓到新鲜鱼儿，咱们再一起尝尝！`,
+            choices: hasIngredients
+              ? [
+                  { label: '🍖 分给TA 2份食材加餐（士气回满 · 忠诚+22 · 🙏+14）', action: 'citizen_treat' },
+                  { label: '下次一定补上！' }
+                ]
+              : [
+                  { label: '没问题，回头带大鱼回来' }
+                ]
+          }
+        ];
+
+    return {
+      id: `citizen_${survivor.id}`,
+      title: `子民 · ${survivor.name}`,
+      lines: [
+        {
+          speaker: sp,
+          text: greeting,
+          choices: [
+            {
+              label: '✨ 摸头鼓舞，夸夸TA（士气+14 · 忠诚+10 · 🙏+4）',
+              action: 'citizen_inspire',
+              reply: [{ speaker: sp, text: `嘿嘿，被{hero}这么夸奖，感觉浑身都是劲儿啦！我一定会拼尽全力守好聚落！` }]
+            },
+            {
+              label: `🛠 调整聚落岗位（当前：${roleLabel}）`,
+              reply: [
+                {
+                  speaker: sp,
+                  text: `随时听候安排，{hero}！需要我现在去负责哪一项工作？`,
+                  choices: [
+                    { label: '🪵 调去采集建材', action: 'citizen_role_gather' },
+                    { label: '🙏 调去圣坛祈祷', action: 'citizen_role_pray' },
+                    { label: '🧭 调去荒原侦察', action: 'citizen_role_scout' },
+                    { label: '先维持现状' }
+                  ]
+                }
+              ]
+            },
+            {
+              label: '💬 聊聊近况 / 收下心意',
+              reply: chatReply
+            },
+            {
+              label: '👋 辛苦了，继续忙吧',
+              reply: [{ speaker: sp, text: `一路平安，{hero}！聚落的灯火会一直等着你回来！` }]
+            }
+          ]
+        }
+      ]
+    };
+  }
+
   XLY.StoryData = {
     WORLD_LORE,
     SPEAKERS,
     MAIN_QUESTS,
     SCENES,
     getCurrentQuest,
-    buildNpcDialogue
+    buildNpcDialogue,
+    buildCitizenDialogue
   };
 })(globalThis);

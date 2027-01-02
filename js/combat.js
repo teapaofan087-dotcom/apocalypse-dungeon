@@ -762,12 +762,15 @@
     const heatHpMult = 1 + heat * 0.10;
     const heatSpdMult = 1 + heat * 0.025;
     const endlessFloor = state.isEndless ? Math.max(1, Math.floor(Number(state.endlessFloor) || 1)) : 0;
-    const endlessHpMult = endlessFloor > 0 ? (1 + (endlessFloor - 1) * 0.24) : 1;
-    const endlessSpdMult = endlessFloor > 0 ? (1 + Math.min(0.65, (endlessFloor - 1) * 0.035)) : 1;
+    const endlessHpMult = endlessFloor > 0 ? (1 + (endlessFloor - 1) * 0.34) : 1;
+    const endlessSpdMult = endlessFloor > 0 ? (1 + Math.min(0.75, (endlessFloor - 1) * 0.045)) : 1;
+    const allBiomes = XLY.ALL_BIOME_ORDER || XLY.BIOME_ORDER || [];
+    const biomeIdx = Math.max(0, allBiomes.indexOf(state.floor.biomeId));
+    const chapterHpMult = state.isEndless ? 1 : (1 + Math.min(1.8, biomeIdx * 0.1));
 
     if (room.type === 'boss') {
       const def = XLY.BOSSES[room.bossId || biome.bossId];
-      const maxHp = Math.round(def.hp * diff.hpMult * heatHpMult * endlessHpMult);
+      const maxHp = Math.round(def.hp * 1.38 * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult);
       room.enemies.push({
         id: `boss_${def.id}`,
         isBoss: true,
@@ -843,8 +846,8 @@
           sx = cx; sy = cy; break;
         }
       }
-      const depthScale = 1 + state.floor.depth * 0.14;
-      const maxHp = Math.round(def.hp * depthScale * diff.hpMult * heatHpMult * endlessHpMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
+      const depthScale = 1 + state.floor.depth * 0.22;
+      const maxHp = Math.round(def.hp * depthScale * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
       if (isReinforcement && state.rings) {
         state.rings.push({ x: sx, y: sy, r: 8, maxR: 46, color: '#fb923c', life: 0.35 });
       }
@@ -910,7 +913,7 @@
     const diff = C.DIFFICULTIES[state.difficulty] || C.DIFFICULTIES.normal;
     const finalAmt = Math.max(1, Math.round(amount * (diff.dmgMult || 1)));
     p.roomHitTaken = true;
-    p.invulnTimer = 0.85;
+    p.invulnTimer = (state.difficulty === 'hell' || state.difficulty === 'abyssal') ? 0.48 : (state.difficulty === 'nightmare' ? 0.56 : 0.64);
     p.hitFlash = 0.2;
     let rem = finalAmt;
     if (p.shield > 0) {
@@ -1044,6 +1047,11 @@
       finalDmg = Math.max(finalDmg, e.hp);
       executed = true;
     }
+    // Boss armor soft-cap prevents single crits from one-shotting bosses past Phase 2
+    if (e.isBoss && !executed) {
+      const cap = Math.max(14, Math.round(e.maxHp * 0.14));
+      if (finalDmg > cap) finalDmg = cap;
+    }
     e.hp -= finalDmg;
     e.hitFlash = 0.09;
     if (!opts.dot) {
@@ -1158,7 +1166,7 @@
     }
 
     // Boss Phase 2 transition
-    if (e.isBoss && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
+    if (e.isBoss && e.phase === 1 && e.hp > 0 && e.hp <= e.maxHp * 0.55) {
       e.phase = 2;
       e.speed *= 1.25;
       addShake(state, 12);
@@ -1303,33 +1311,66 @@
           value: 4
         });
       }
-      room.pickups.push({ id: `bh_${Math.random()}`, kind: 'heart', x: e.x - 24, y: e.y + 10 });
-      room.pickups.push({ id: `bs_${Math.random()}`, kind: 'shield', x: e.x + 24, y: e.y + 10 });
-      // Drop legendary/epic relic pedestal + biome-exclusive special weapon pedestal
-      const bRel = XLY.Dungeon.pickRelicId(['legendary', 'epic'], p.relics, 3);
-      const biomeObj = state.floor && XLY.BIOMES ? XLY.BIOMES[state.floor.biomeId] : null;
-      const specWepId = biomeObj && biomeObj.specialWeapon && XLY.WEAPONS[biomeObj.specialWeapon] ? biomeObj.specialWeapon : null;
-      const alreadyHasSpec = specWepId && (p.weapons || []).some((w) => w && w.id === specWepId);
-      room.pedestals.push({
-        id: `boss_rel_${Date.now()}`,
-        kind: 'relic',
-        itemId: bRel,
-        x: specWepId && !alreadyHasSpec ? C.CENTER_X - 86 : C.CENTER_X,
-        y: C.CENTER_Y + 75,
-        taken: false
-      });
-      if (specWepId && !alreadyHasSpec) {
+      if (state.isEndless && room.type === 'endless_arena') {
+        if (state.endless) state.endless.bossActive = false;
+        room.pickups.push({ id: `emag_${Math.random()}`, kind: 'magnet', x: e.x, y: e.y - 16 });
+        room.pickups.push({ id: `emeat_${Math.random()}`, kind: 'meat', x: e.x + 28, y: e.y + 12 });
+        for (let k = 0; k < 5; k++) {
+          room.pickups.push({ id: `bxp_${k}_${Math.random()}`, kind: 'xp_gem', tier: 3, value: 16, x: e.x + (Math.random() - 0.5) * 95, y: e.y + (Math.random() - 0.5) * 70 });
+        }
+        if (state.endless) {
+          state.endless.pendingLevelUps = (state.endless.pendingLevelUps || 0) + 1;
+          if (state.onEndlessLevelUp) state.onEndlessLevelUp(true);
+        }
+      } else {
+        room.pickups.push({ id: `bh_${Math.random()}`, kind: 'heart', x: e.x - 24, y: e.y + 10 });
+        room.pickups.push({ id: `bs_${Math.random()}`, kind: 'shield', x: e.x + 24, y: e.y + 10 });
+        // Drop legendary/epic relic pedestal + biome-exclusive special weapon pedestal
+        const bRel = XLY.Dungeon.pickRelicId(['legendary', 'epic'], p.relics, 3);
+        const biomeObj = state.floor && XLY.BIOMES ? XLY.BIOMES[state.floor.biomeId] : null;
+        const specWepId = biomeObj && biomeObj.specialWeapon && XLY.WEAPONS[biomeObj.specialWeapon] ? biomeObj.specialWeapon : null;
+        const alreadyHasSpec = specWepId && (p.weapons || []).some((w) => w && w.id === specWepId);
         room.pedestals.push({
-          id: `boss_spec_wep_${Date.now()}`,
-          kind: 'weapon',
-          itemId: specWepId,
-          x: C.CENTER_X + 86,
+          id: `boss_rel_${Date.now()}`,
+          kind: 'relic',
+          itemId: bRel,
+          x: specWepId && !alreadyHasSpec ? C.CENTER_X - 86 : C.CENTER_X,
           y: C.CENTER_Y + 75,
           taken: false
         });
+        if (specWepId && !alreadyHasSpec) {
+          room.pedestals.push({
+            id: `boss_spec_wep_${Date.now()}`,
+            kind: 'weapon',
+            itemId: specWepId,
+            x: C.CENTER_X + 86,
+            y: C.CENTER_Y + 75,
+            taken: false
+          });
+        }
       }
     } else {
       if (XLY.Save && XLY.Save.recordCodex && e.defId) XLY.Save.recordCodex('enemies', e.defId, 1);
+      if (state.isEndless && room.type === 'endless_arena') {
+        if (state.endless) state.endless.waveKills = (state.endless.waveKills || 0) + 1;
+        const tier = e.isElite ? 2 : 1;
+        room.pickups.push({
+          id: `xp_${Math.random()}`,
+          kind: 'xp_gem',
+          tier,
+          value: e.isElite ? 8 : 3,
+          x: e.x + (Math.random() - 0.5) * 14,
+          y: e.y + (Math.random() - 0.5) * 14
+        });
+        const dropRoll = Math.random();
+        if (e.isElite && dropRoll < 0.24) {
+          room.pickups.push({ id: `em_${Math.random()}`, kind: 'magnet', x: e.x - 10, y: e.y + 8 });
+        } else if (e.isElite && dropRoll < 0.48) {
+          room.pickups.push({ id: `emt_${Math.random()}`, kind: 'meat', x: e.x - 10, y: e.y + 8 });
+        } else if (dropRoll < (e.isElite ? 0.64 : 0.025)) {
+          room.pickups.push({ id: `enk_${Math.random()}`, kind: 'nuke', x: e.x + 12, y: e.y - 8 });
+        }
+      }
       const coins = Math.max(1, Math.round((e.coinDrop || 2) * p.stats.coinMult * mutCoinMult * heatRewardMult * (e.bountyTag ? 2 : 1)));
       room.pickups.push({
         id: `c_${Math.random()}`,
@@ -2313,7 +2354,7 @@
       const d = dist(p.x, p.y, room.portal.x, room.portal.y);
       if (d < 78 && d < bestD + 16) { best = { kind: 'portal', obj: room.portal }; }
     }
-    if (room.type === 'hub_citadel' && Array.isArray(room.citadelSurvivors)) {
+    if ((room.type === 'hub_citadel' || room.type === 'hub') && Array.isArray(room.citadelSurvivors)) {
       for (const s of room.citadelSurvivors) {
         const d = dist(p.x, p.y, s.x, s.y);
         if (d < 68 && d < bestD) { bestD = d; best = { kind: 'survivor', obj: s }; }
@@ -2816,6 +2857,10 @@
     if (!target) return false;
     const p = state.player;
     if (target.kind === 'survivor') {
+      if (typeof state.onCitizenInteract === 'function') {
+        state.onCitizenInteract(target.obj);
+        return true;
+      }
       if (XLY.Hub && XLY.Hub.inspireSurvivorInWorld) {
         return XLY.Hub.inspireSurvivorInWorld(state, target.obj);
       }
@@ -2988,7 +3033,7 @@
       const pat = b.patterns[b.patternIdx % b.patterns.length];
       b.patternIdx++;
       b.castGlow = 0.65;
-      b.patternTimer = (b.phase === 2 ? 1.55 : 2.1) / (diffCfg.bossAggro || 1);
+      b.patternTimer = (b.phase === 2 ? 1.18 : 1.65) / (diffCfg.bossAggro || 1);
       spawnFx(state, { kind: 'boss_sigil', x: b.x, y: b.y, r: b.radius * 1.9, color: b.phase === 2 ? '#ef4444' : (b.accent || '#fbbf24'), life: 0.55, maxLife: 0.55 });
 
       if (pat === 'charge') {
@@ -3292,13 +3337,15 @@
       e.x += Math.cos(moveA) * e.speed * slow * dt;
       e.y += Math.sin(moveA) * e.speed * slow * dt;
       if (e.aiTimer <= 0) {
-        e.aiTimer = 1.65 + Math.random() * 0.6;
+        const cdScale = Math.max(0.55, diffCfg.skillCdMult || 0.85);
+        const bSpd = diffCfg.bulletSpdMult || 1.15;
+        e.aiTimer = (1.65 + Math.random() * 0.6) * cdScale;
         if (e.ai === 'spiral_mage') {
-          fireRadial(room, e.x, e.y, 6, 175, e.accent, 6, state.time);
+          fireRadial(room, e.x, e.y, 6, 175 * bSpd, e.accent, 6, state.time);
         } else if (e.ai === 'prism_beam') {
-          state.telegraphs.push({ x: e.x, y: e.y, angle: ang, timer: 0.65, color: '#38bdf8' });
+          state.telegraphs.push({ x: e.x, y: e.y, angle: ang, timer: 0.58, color: '#38bdf8' });
         } else {
-          room.bullets.push({ fromPlayer: false, x: e.x, y: e.y, vx: Math.cos(ang) * 230, vy: Math.sin(ang) * 230, radius: 6, color: e.accent, life: 2.8 });
+          room.bullets.push({ fromPlayer: false, x: e.x, y: e.y, vx: Math.cos(ang) * 230 * bSpd, vy: Math.sin(ang) * 230 * bSpd, radius: 6, color: e.accent, life: 2.8 });
         }
       }
     } else if (e.ai === 'cardinal_shooter') {
@@ -3869,15 +3916,65 @@
       return true;
     });
 
-    // Magnet & collect pickups
+    // Magnet & collect pickups (including Survivor.io XP Gems, Magnet, Meat, Nuke)
+    let triggerMagnetNow = false;
     room.pickups = room.pickups.filter((pk) => {
       const d = dist(pk.x, pk.y, p.x, p.y);
-      if (d < p.stats.pickupRange) {
+      const effRange = pk.magnetized ? 2000 : p.stats.pickupRange;
+      const pullSpd = pk.magnetized ? 720 : 320;
+      if (d < effRange) {
         const a = Math.atan2(p.y - pk.y, p.x - pk.x);
-        pk.x += Math.cos(a) * 320 * rawDt;
-        pk.y += Math.sin(a) * 320 * rawDt;
+        pk.x += Math.cos(a) * pullSpd * rawDt;
+        pk.y += Math.sin(a) * pullSpd * rawDt;
       }
-      if (d < 22) {
+      if (d < 24) {
+        if (pk.kind === 'xp_gem') {
+          if (state.endless) {
+            state.endless.xp = (state.endless.xp || 0) + (pk.value || 3);
+            if (XLY.Audio && XLY.Audio.playOrbPop) XLY.Audio.playOrbPop(state.endless.level || 0);
+            if (state.endless.xp >= state.endless.xpToNext) {
+              state.endless.xp -= state.endless.xpToNext;
+              state.endless.level = (state.endless.level || 1) + 1;
+              p.endlessLevel = state.endless.level;
+              state.endless.xpToNext = Math.round(22 + (state.endless.level - 1) * 16 + Math.pow(state.endless.level - 1, 1.35) * 4);
+              state.endless.pendingLevelUps = (state.endless.pendingLevelUps || 0) + 1;
+              // Safety shockwave clears nearby enemy bullets on level-up
+              room.bullets = room.bullets.filter((b) => b.fromPlayer || dist(p.x, p.y, b.x, b.y) > 155);
+              state.rings.push({ x: p.x, y: p.y, r: 12, maxR: 160, color: '#fde047', life: 0.35 });
+              if (XLY.Audio && XLY.Audio.playPowerAscend) XLY.Audio.playPowerAscend(2);
+              addFloat(state, p.x, p.y - 44, `⬆ 战斗升级 Lv.${state.endless.level}！`, '#fde047', 19);
+              if (state.onEndlessLevelUp) state.onEndlessLevelUp(false);
+            }
+          }
+          return false;
+        }
+        if (pk.kind === 'magnet') {
+          triggerMagnetNow = true;
+          state.rings.push({ x: p.x, y: p.y, r: 16, maxR: 520, color: '#38bdf8', life: 0.55 });
+          addFloat(state, p.x, p.y - 42, '🧲 全屏磁吸！', '#38bdf8', 18);
+          if (XLY.Audio && XLY.Audio.playOverdrive) XLY.Audio.playOverdrive();
+          return false;
+        }
+        if (pk.kind === 'meat') {
+          p.hp = Math.min(p.maxHp, p.hp + 4);
+          p.shield += 2;
+          if (XLY.Audio) XLY.Audio.playHeal();
+          addFloat(state, p.x, p.y - 34, '🍗 烤肉补给 +2心 +1盾', '#6ee7b7', 16);
+          return false;
+        }
+        if (pk.kind === 'nuke') {
+          room.bullets = room.bullets.filter((b) => b.fromPlayer);
+          state.rings.push({ x: p.x, y: p.y, r: 18, maxR: 620, color: '#fde047', life: 0.45 });
+          addShake(state, 16);
+          if (XLY.Audio && XLY.Audio.playExplosion) XLY.Audio.playExplosion();
+          for (const e of room.enemies) {
+            if (e.hp > 0) {
+              damageEnemy(state, e, e.isBoss ? Math.round(e.maxHp * 0.12) : e.hp + 99, { fromX: p.x, fromY: p.y, ignoreShield: true, noChain: true });
+            }
+          }
+          addFloat(state, p.x, p.y - 48, '☢ 终末核爆清场！', '#fde047', 22);
+          return false;
+        }
         if (pk.kind === 'coin') {
           p.coins += pk.value || 1;
           recomputeStats(p, XLY.Save.data);
@@ -3911,6 +4008,9 @@
       }
       return true;
     });
+    if (triggerMagnetNow) {
+      for (const pk of room.pickups) pk.magnetized = true;
+    }
 
     // Friendly Turrets (arc_turret skill)
     if (state.turrets && state.turrets.length > 0) {
@@ -3998,6 +4098,12 @@
     }
     state.floatingTexts = state.floatingTexts.filter((f) => { f.y += f.vy * rawDt; f.life -= rawDt; return f.life > 0; });
 
+    // Survivor.io Endless Swarm Wave Engine (bypasses room-node portals completely)
+    if (state.isEndless && room.type === 'endless_arena') {
+      updateEndlessSwarm(state, dt);
+      return;
+    }
+
     // Room clear check (supports multi-wave reinforcements, horde & generous relic rewards)
     if (!room.cleared && room.enemies.length === 0) {
       if ((room.wavesLeft || 0) > 0) {
@@ -4074,12 +4180,263 @@
     }
   }
 
+  // ==================== Survivor.io (弹壳特攻队) Endless Swarm Engine ====================
+  function initEndlessState(waveNum) {
+    const w = Math.max(1, Math.floor(Number(waveNum) || 1));
+    const cfg = XLY.Dungeon && XLY.Dungeon.getEndlessWaveConfig ? XLY.Dungeon.getEndlessWaveConfig(w) : {
+      wave: w, targetSpawns: 14 + w * 5, biomeCycleIdx: Math.floor((w - 1) / 5)
+    };
+    return {
+      wave: w,
+      spawnAccum: 0.2,
+      enemiesSpawnedInWave: 0,
+      waveTargetSpawns: cfg.targetSpawns,
+      surgeTriggered: false,
+      bossSpawned: false,
+      bossActive: false,
+      intermissionTimer: 0,
+      totalTime: 0,
+      xp: 0,
+      xpToNext: 22,
+      level: 1,
+      pendingLevelUps: 0,
+      waveKills: 0,
+      biomeCycleIdx: cfg.biomeCycleIdx || 0
+    };
+  }
+
+  function spawnEndlessEnemy(state, opts) {
+    const o = opts || {};
+    const room = state.currentRoom;
+    const p = state.player;
+    const ew = state.endless;
+    if (!room || !p || !ew) return null;
+    const cfg = XLY.Dungeon.getEndlessWaveConfig(ew.wave);
+    const biome = XLY.BIOMES[state.floor.biomeId] || XLY.BIOMES.vault;
+    const diff = C.DIFFICULTIES[state.difficulty] || C.DIFFICULTIES.normal;
+    const heat = Math.max(0, Math.min(10, Number(state.heatLevel) || 0));
+    const heatHpMult = 1 + heat * 0.12;
+    const heatSpdMult = 1 + heat * 0.03;
+
+    const isElite = Boolean(o.forceElite) || Math.random() < cfg.eliteChance;
+    const pool = isElite ? biome.elitePool : biome.enemyPool;
+    const eid = pool[Math.floor(Math.random() * pool.length)];
+    const def = XLY.ENEMIES[eid];
+    if (!def) return null;
+
+    let sx = o.x;
+    let sy = o.y;
+    if (sx === undefined || sy === undefined) {
+      // Spawn cleanly along arena perimeter away from hero
+      const edge = Math.floor(Math.random() * 4);
+      if (edge === 0) { sx = C.ROOM_MIN_X + 60 + Math.random() * (C.ROOM_MAX_X - C.ROOM_MIN_X - 120); sy = C.ROOM_MIN_Y + 34; }
+      else if (edge === 1) { sx = C.ROOM_MIN_X + 60 + Math.random() * (C.ROOM_MAX_X - C.ROOM_MIN_X - 120); sy = C.ROOM_MAX_Y - 34; }
+      else if (edge === 2) { sx = C.ROOM_MIN_X + 34; sy = C.ROOM_MIN_Y + 60 + Math.random() * (C.ROOM_MAX_Y - C.ROOM_MIN_Y - 120); }
+      else { sx = C.ROOM_MAX_X - 34; sy = C.ROOM_MIN_Y + 60 + Math.random() * (C.ROOM_MAX_Y - C.ROOM_MIN_Y - 120); }
+    }
+    sx = clamp(sx, C.ROOM_MIN_X + 28, C.ROOM_MAX_X - 28);
+    sy = clamp(sy, C.ROOM_MIN_Y + 28, C.ROOM_MAX_Y - 28);
+
+    const maxHp = Math.round(def.hp * cfg.hpMult * diff.hpMult * heatHpMult * (isElite ? 2.0 : 1));
+    const spd = def.speed * cfg.speedMult * diff.speedMult * heatSpdMult * (isElite ? 1.08 : 1) * (o.fast ? 1.15 : 1);
+    const enemy = {
+      id: `ew_${ew.wave}_${ew.enemiesSpawnedInWave}_${Math.floor(Math.random() * 9999)}`,
+      defId: eid,
+      name: def.name,
+      x: sx, y: sy, vx: 0, vy: 0,
+      radius: isElite ? def.radius * 1.18 : def.radius,
+      speed: spd,
+      hp: maxHp, maxHp,
+      damage: def.damage,
+      score: def.score,
+      coinDrop: def.coinDrop,
+      ai: def.ai,
+      color: def.color,
+      accent: isElite ? '#fbbf24' : def.accent,
+      visualType: def.visualType,
+      flying: Boolean(def.flying),
+      shielded: Boolean(def.shielded),
+      isElite,
+      facing: 0,
+      aiTimer: (0.65 + Math.random() * 1.0) * (diff.skillCdMult || 1),
+      biome: def.biome || state.floor.biomeId,
+      skillCd: (2.2 + Math.random() * 1.8) * (diff.skillCdMult || 1),
+      skillCastFlash: 0,
+      buffTimer: 0,
+      dashTimer: 0, dashVx: 0, dashVy: 0,
+      hitFlash: 0, poisonTimer: 0,
+      frostTimer: p.stats.entrySlow || 0,
+      spawnTimer: 0.34,
+      seed: Math.random() * 100
+    };
+    room.enemies.push(enemy);
+    if (state.rings) state.rings.push({ x: sx, y: sy, r: 8, maxR: 42, color: isElite ? '#fbbf24' : '#fb7185', life: 0.32 });
+    if (XLY.Save && XLY.Save.recordCodex) XLY.Save.recordCodex('enemies', eid, 0);
+    return enemy;
+  }
+
+  function spawnEndlessBoss(state) {
+    const room = state.currentRoom;
+    const ew = state.endless;
+    if (!room || !ew) return null;
+    const cfg = XLY.Dungeon.getEndlessWaveConfig(ew.wave);
+    const biome = XLY.BIOMES[state.floor.biomeId] || XLY.BIOMES.vault;
+    const def = XLY.BOSSES[biome.bossId];
+    if (!def) return null;
+    const diff = C.DIFFICULTIES[state.difficulty] || C.DIFFICULTIES.normal;
+    const heat = Math.max(0, Math.min(10, Number(state.heatLevel) || 0));
+    const maxHp = Math.round(def.hp * 1.25 * cfg.hpMult * diff.hpMult * (1 + heat * 0.12));
+    const boss = {
+      id: `ew_boss_${ew.wave}_${def.id}`,
+      isBoss: true,
+      bossId: def.id,
+      name: `狂潮·${def.name}`,
+      subtitle: `第 ${ew.wave} 波突袭领主`,
+      x: C.CENTER_X,
+      y: C.ROOM_MIN_Y + 95,
+      vx: 0, vy: 0,
+      radius: def.radius,
+      speed: def.speed * cfg.speedMult * diff.speedMult * (1 + heat * 0.03),
+      hp: maxHp, maxHp,
+      damage: def.damage,
+      color: def.color,
+      accent: def.accent,
+      patterns: def.patterns,
+      shardReward: def.shardReward,
+      phase: 1,
+      patternTimer: 1.25,
+      patternIdx: 0,
+      hitFlash: 0,
+      poisonTimer: 0,
+      frostTimer: state.player.stats.entrySlow || 0,
+      spawnTimer: 0.5,
+      seed: Math.random() * 100
+    };
+    room.enemies.push(boss);
+    ew.bossSpawned = true;
+    ew.bossActive = true;
+    if (XLY.Save && XLY.Save.recordCodex) XLY.Save.recordCodex('bosses', def.id, 0);
+    if (XLY.Audio && XLY.Audio.playBossRoar) XLY.Audio.playBossRoar();
+    addShake(state, 10);
+    addFloat(state, C.CENTER_X, C.CENTER_Y - 78, `⚠ 第 ${ew.wave} 波领主降临：${def.name}！`, '#ef4444', 20);
+    return boss;
+  }
+
+  function updateEndlessSwarm(state, dt) {
+    const ew = state.endless;
+    const room = state.currentRoom;
+    const p = state.player;
+    if (!ew || !room || !p) return;
+
+    ew.totalTime = (ew.totalTime || 0) + dt;
+    state.endlessFloor = ew.wave;
+
+    // 1) Wave Intermission → Launch Next Wave seamlessly in the same arena!
+    if (ew.intermissionTimer > 0) {
+      ew.intermissionTimer = Math.max(0, ew.intermissionTimer - dt);
+      if (ew.intermissionTimer <= 0) {
+        ew.wave += 1;
+        state.endlessFloor = ew.wave;
+        const cfg = XLY.Dungeon.getEndlessWaveConfig(ew.wave);
+        ew.waveTargetSpawns = cfg.targetSpawns;
+        ew.enemiesSpawnedInWave = 0;
+        ew.spawnAccum = 0.15;
+        ew.surgeTriggered = false;
+        ew.bossSpawned = false;
+        ew.bossActive = false;
+        ew.waveKills = 0;
+        // Seamless biome shift every 5 waves!
+        if (cfg.biomeCycleIdx !== ew.biomeCycleIdx) {
+          ew.biomeCycleIdx = cfg.biomeCycleIdx;
+          state.floor.biomeId = cfg.biomeId;
+          state.biomeId = cfg.biomeId;
+          if (XLY.City) state.weather = XLY.City.pickWeatherForBiome(cfg.biomeId);
+          if (XLY.Audio && XLY.Audio.startBgm) XLY.Audio.startBgm(cfg.biomeId, 'explore');
+        }
+        if (XLY.Save && XLY.Save.recordEndlessProgress) {
+          XLY.Save.recordEndlessProgress(ew.wave, state.kills || 0, p.characterId);
+        }
+        if (state.onCheckAchievements) state.onCheckAchievements();
+        if (state.onAutoSave) state.onAutoSave();
+        const b = XLY.BIOMES[state.floor.biomeId] || XLY.BIOMES.vault;
+        if (state.onBanner) {
+          state.onBanner(
+            `WAVE ${ew.wave}`,
+            `♾ 第 ${ew.wave} 波狂潮来袭 · ${b.name}`,
+            cfg.isBossWave ? '【领主突袭波】击败敌潮与强化领主！' : `本波目标 ${cfg.targetSpawns} 敌 · 敌血 ×${cfg.hpMult.toFixed(1)}`,
+            cfg.isBossWave ? 'cursed' : 'epic'
+          );
+        }
+        addFloat(state, C.CENTER_X, C.CENTER_Y - 72, `♾ 第 ${ew.wave} 波开始！`, cfg.isBossWave ? '#ef4444' : '#fde047', 22);
+      }
+      return;
+    }
+
+    const cfg = XLY.Dungeon.getEndlessWaveConfig(ew.wave);
+
+    // 2) Continuous perimeter wave stream (accelerates 2.2x when arena looks sparse)
+    if (ew.enemiesSpawnedInWave < cfg.targetSpawns && room.enemies.length < cfg.maxConcurrent) {
+      const accel = room.enemies.length <= 2 ? 2.2 : 1.0;
+      ew.spawnAccum -= dt * accel;
+      if (ew.spawnAccum <= 0) {
+        ew.spawnAccum = cfg.spawnInterval;
+        const burst = ew.wave >= 4 ? (room.enemies.length <= 4 ? 2 : 1) : 1;
+        for (let i = 0; i < burst && ew.enemiesSpawnedInWave < cfg.targetSpawns; i++) {
+          spawnEndlessEnemy(state);
+          ew.enemiesSpawnedInWave++;
+        }
+      }
+    }
+
+    // 3) Mid-wave circular encirclement surge!
+    if (!ew.surgeTriggered && ew.enemiesSpawnedInWave >= Math.floor(cfg.targetSpawns * 0.5)) {
+      ew.surgeTriggered = true;
+      const sc = cfg.surgeCount;
+      for (let i = 0; i < sc; i++) {
+        const a = (Math.PI * 2 / sc) * i;
+        spawnEndlessEnemy(state, {
+          x: p.x + Math.cos(a) * 245,
+          y: p.y + Math.sin(a) * 245,
+          fast: true,
+          forceElite: i === 0 && ew.wave >= 2
+        });
+      }
+      addShake(state, 7);
+      if (XLY.Audio && XLY.Audio.playBossRoar) XLY.Audio.playBossRoar();
+      addFloat(state, p.x, p.y - 68, '⚠ 狂潮突袭！敌群合围！', '#fb923c', 20);
+    }
+
+    // 4) Boss storm-in on every 3rd wave
+    if (cfg.isBossWave && !ew.bossSpawned && ew.enemiesSpawnedInWave >= Math.floor(cfg.targetSpawns * 0.3)) {
+      spawnEndlessBoss(state);
+    }
+
+    // 5) Wave clear detection → Reward & 2.4s breather before next wave
+    const bossDone = !cfg.isBossWave || ew.bossSpawned;
+    if (ew.enemiesSpawnedInWave >= cfg.targetSpawns && bossDone && room.enemies.length === 0) {
+      const shardBonus = 10 + ew.wave * 5;
+      p.runShards += shardBonus;
+      if (p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + 2);
+      else p.shield = Math.min(16, (p.shield || 0) + 2);
+      if (XLY.City && XLY.Save && XLY.Save.data) {
+        XLY.City.addResources(XLY.Save.data, { wood: 4 + ew.wave, alloy: 3 + Math.floor(ew.wave * 0.8), crystal: Math.ceil(ew.wave * 0.5) });
+      }
+      ew.intermissionTimer = 2.4;
+      if (XLY.Audio && XLY.Audio.playVictoryFanfare) XLY.Audio.playVictoryFanfare();
+      addFloat(state, C.CENTER_X, C.CENTER_Y - 64, `✓ 第 ${ew.wave} 波击退！+${shardBonus}碎片 · 下一波即将来袭`, '#6ee7b7', 18);
+    }
+  }
+
   const Combat = {
     createPlayer,
     recomputeStats,
     grantRelic,
     grantWeapon,
     spawnEnemiesForRoom,
+    initEndlessState,
+    spawnEndlessEnemy,
+    spawnEndlessBoss,
+    updateEndlessSwarm,
     castBiomeSkill,
     triggerCharacterDefeatFx,
     CHARACTER_DEFEAT_THEMES,

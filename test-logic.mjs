@@ -1720,81 +1720,101 @@ check('Side chapters, 5 switchable characters & skill kits, 6 new boss skills, 2
   XLY.Save.reset();
 });
 
-// 23. Endless Mode: floor rotation, boss cadence, HP/speed scaling, Endless portal, save/resume, best record & achievements
-check('Endless Mode floor rotation, boss cadence, scaling, portal transition, save/resume, and achievements', () => {
+// 23. Survivor.io-Style Endless Swarm Mode: single arena, wave streams, surges, boss every 3 waves, XP gems, pickups, level-up draft, save/resume & achievements
+check('Endless Swarm wave-by-wave arena, surges, boss waves, XP gems, pickups, level-up draft, save/resume & achievements', () => {
   XLY.Save.reset();
 
-  // 1) Floor generation across floors 1..9: no immediate biome repeat, boss every 3rd floor, horde on 2 & 6
-  let prevBiome = null;
-  for (let fl = 1; fl <= 9; fl++) {
-    const floor = XLY.Dungeon.generateEndlessFloor(fl, prevBiome, {});
-    assert.equal(floor.isEndless, true);
-    assert.equal(floor.endlessFloor, fl);
-    assert.ok(XLY.BIOMES[floor.biomeId], `Invalid endless biome ${floor.biomeId}`);
-    if (prevBiome) assert.notEqual(floor.biomeId, prevBiome, `Endless floor ${fl} repeated previous biome`);
-    if (fl % 3 === 0) assert.equal(floor.nodeType, 'boss', `Endless floor ${fl} must be boss`);
-    else if (fl % 4 === 2) assert.equal(floor.nodeType, 'horde', `Endless floor ${fl} must be horde`);
-    prevBiome = floor.biomeId;
-  }
+  // 1) Arena creation & wave escalation (no doors, boss every 3rd wave, biome shifts every 5 waves)
+  const arenaFloor = XLY.Dungeon.createEndlessArenaFloor(1);
+  assert.equal(arenaFloor.isEndless, true);
+  assert.equal(arenaFloor.nodeType, 'endless_arena');
+  const arenaRoom = arenaFloor.rooms.arena;
+  assert.ok(arenaRoom && arenaRoom.type === 'endless_arena');
+  assert.equal(Object.keys(arenaRoom.doors).length, 0, 'Endless Arena must be a single open arena with no node doors');
 
-  // 2) Enemy HP & speed scaling between Endless Floor 1 vs Floor 6
+  const cfg1 = XLY.Dungeon.getEndlessWaveConfig(1);
+  const cfg3 = XLY.Dungeon.getEndlessWaveConfig(3);
+  const cfg6 = XLY.Dungeon.getEndlessWaveConfig(6);
+  assert.equal(cfg3.isBossWave, true, 'Every 3rd wave must be a Boss wave');
+  assert.equal(cfg1.isBossWave, false);
+  assert.ok(cfg6.targetSpawns > cfg1.targetSpawns, 'Wave 6 target spawns must exceed Wave 1');
+  assert.ok(cfg6.hpMult > cfg1.hpMult * 2.0, 'Wave 6 HP scaling must exceed 2x Wave 1');
+  assert.ok(cfg6.speedMult > cfg1.speedMult, 'Wave 6 speed scaling must increase');
+  assert.notEqual(cfg6.biomeId, cfg1.biomeId, 'Biome must rotate after Wave 5');
+
+  // 2) Continuous perimeter spawning, mid-wave encirclement surge, XP gems, Magnet, Meat, Nuke & Level-Up Draft
   const p = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
-  const f1 = XLY.Dungeon.generateEndlessFloor(1, null, {});
-  const f6 = XLY.Dungeon.generateEndlessFloor(6, null, {});
-  const bRoom1 = XLY.Dungeon.generateStageFloor('vault', 'boss', 0, {}).rooms;
-  const bossR1 = Object.values(bRoom1).find((r) => r.type === 'boss');
-  const bRoom6 = XLY.Dungeon.generateStageFloor('vault', 'boss', 0, {}).rooms;
-  const bossR6 = Object.values(bRoom6).find((r) => r.type === 'boss');
-  const s1 = { mode: 'playing', difficulty: 'normal', heatLevel: 0, isEndless: true, endlessFloor: 1, floor: { ...f1, biomeId: 'vault' }, currentRoom: bossR1, player: p, kills: 0, time: 0, rings: [], particles: [], floatingTexts: [], beams: [], slashes: [], shells: [], bombs: [], hazards: [], telegraphs: [], turrets: [], wells: [], input: {} };
-  const s6 = { mode: 'playing', difficulty: 'normal', heatLevel: 0, isEndless: true, endlessFloor: 6, floor: { ...f6, biomeId: 'vault' }, currentRoom: bossR6, player: p, kills: 0, time: 0, rings: [], particles: [], floatingTexts: [], beams: [], slashes: [], shells: [], bombs: [], hazards: [], telegraphs: [], turrets: [], wells: [], input: {} };
-  XLY.Combat.spawnEnemiesForRoom(s1, bossR1);
-  XLY.Combat.spawnEnemiesForRoom(s6, bossR6);
-  assert.ok(bossR6.enemies[0].maxHp > bossR1.enemies[0].maxHp * 2.0, 'Endless floor 6 boss HP should scale >2x over floor 1');
-  assert.ok(bossR6.enemies[0].speed > bossR1.enemies[0].speed, 'Endless floor 6 boss speed should increase');
+  p.maxHp = 12; p.hp = 6; p.shield = 0; p.x = 544; p.y = 352;
+  let levelUps = 0;
+  const sim = {
+    mode: 'playing', difficulty: 'normal', heatLevel: 0, isEndless: true, endlessFloor: 1,
+    endless: XLY.Combat.initEndlessState(1),
+    floor: arenaFloor, currentRoom: arenaRoom, player: p, kills: 0, time: 0,
+    onEndlessLevelUp: () => { levelUps++; },
+    rings: [], particles: [], floatingTexts: [], beams: [], slashes: [], shells: [],
+    bombs: [], hazards: [], telegraphs: [], turrets: [], wells: [], fx: [], input: {}
+  };
+  for (let i = 0; i < 65; i++) XLY.Combat.updateEndlessSwarm(sim, 0.25);
+  assert.ok(sim.endless.enemiesSpawnedInWave >= Math.floor(cfg1.targetSpawns * 0.5), 'Swarm should spawn continuously');
+  assert.equal(sim.endless.surgeTriggered, true, 'Mid-wave encirclement surge must trigger at 50% spawns');
+  assert.ok(arenaRoom.enemies.length > 0, 'Enemies must be present in Endless Arena');
 
-  // 3) Clearing Endless boss room spawns Endless Next-Floor portal (not chapter victory portal)
-  bossR6.enemies[0].hp = 0;
-  bossR6.enemies = [];
-  bossR6.hasExit = true;
-  bossR6.cleared = false;
-  XLY.Combat.updateCombat(s6, 0.02);
-  assert.ok(bossR6.portal && bossR6.portal.active, 'Endless clear should spawn portal');
-  assert.equal(bossR6.portal.isEndlessNext, true, 'Portal should be marked isEndlessNext');
-  assert.equal(bossR6.portal.isBossVictory, false, 'Endless boss portal must not end the run');
-  assert.equal(bossR6.portal.endlessNextFloor, 7);
+  // Kill an enemy -> drops xp_gem; collect magnet + meat + nuke + xp_gem
+  const firstEnemy = arenaRoom.enemies[0];
+  XLY.Combat.damageEnemy(sim, firstEnemy, firstEnemy.hp + 999, { ignoreShield: true });
+  assert.ok(arenaRoom.pickups.some((pk) => pk.kind === 'xp_gem'), 'Endless kills must drop xp_gem');
 
-  // 4) Save/Resume Endless run + endlessBest persistence + export/import + achievements
+  sim.hitstop = 0;
+  arenaRoom.pickups.push({ id: 't_xp', kind: 'xp_gem', tier: 3, value: 40, x: p.x, y: p.y });
+  arenaRoom.pickups.push({ id: 't_mag', kind: 'magnet', x: p.x, y: p.y });
+  arenaRoom.pickups.push({ id: 't_meat', kind: 'meat', x: p.x, y: p.y });
+  arenaRoom.pickups.push({ id: 't_nuke', kind: 'nuke', x: p.x, y: p.y });
+  XLY.Combat.updateCombat(sim, 0.02);
+  assert.ok(sim.endless.level >= 2 && levelUps >= 1, 'Collecting XP gems must trigger Level-Up draft');
+  assert.ok(p.hp >= 10 && p.shield >= 2, 'Meat pickup must heal +4 HP and grant +2 shield');
+
+  // Upgrade draft rolls 3 unique Survivor.io cards
+  const draft = XLY.Dungeon.rollEndlessUpgradeChoices(p, XLY.Save.data, 3);
+  assert.equal(draft.length, 3);
+  assert.equal(new Set(draft.map((c) => c.id)).size, 3);
+
+  // Wave 3 Boss assault spawns Boss inside the arena
+  sim.endless = XLY.Combat.initEndlessState(3);
+  sim.endless.enemiesSpawnedInWave = Math.floor(cfg3.targetSpawns * 0.4);
+  arenaRoom.enemies = [];
+  XLY.Combat.updateEndlessSwarm(sim, 0.1);
+  assert.ok(arenaRoom.enemies.some((e) => e.isBoss), 'Wave 3 must spawn a Boss assault inside the arena');
+
+  // 3) Save/Resume Endless Swarm run + endlessBest persistence + export/import + achievements
+  sim.endless.wave = 6; sim.endless.level = 5; sim.endless.xp = 12; sim.endlessFloor = 6;
   const saveOk = XLY.Save.saveActiveRun({
-    biomeId: f6.biomeId, difficulty: 'cataclysm', heatLevel: 2,
-    isEndless: true, endlessFloor: 6, isDaily: false, kills: 88,
-    mode: 'playing', route: null, floor: f6, player: p
+    biomeId: arenaFloor.biomeId, difficulty: 'cataclysm', heatLevel: 2,
+    isEndless: true, endlessFloor: 6, endless: sim.endless, isDaily: false, kills: 88,
+    mode: 'playing', route: null, floor: arenaFloor, player: p
   });
-  assert.equal(saveOk, true, 'saveActiveRun must succeed for Endless Mode with route: null');
+  assert.equal(saveOk, true, 'saveActiveRun must succeed for Endless Swarm mode');
   const loaded = XLY.Save.loadActiveRun();
-  assert.ok(loaded && loaded.isEndless === true && loaded.endlessFloor === 6, 'loadActiveRun must restore Endless run');
+  assert.ok(loaded && loaded.isEndless === true && loaded.endless && loaded.endless.wave === 6 && loaded.endless.level === 5, 'loadActiveRun must restore Endless Swarm wave & level');
 
-  const rec5 = XLY.Save.recordEndlessProgress(5, 62, 'blade_saint');
-  assert.equal(rec5.isNewRecord, true);
+  assert.equal(XLY.Save.recordEndlessProgress(5, 62, 'blade_saint').isNewRecord, true);
   assert.equal(XLY.Save.data.endlessBest.floor, 5);
   assert.equal(XLY.Save.recordEndlessProgress(3, 99, 'vanguard').isNewRecord, false);
   XLY.Save.recordEndlessProgress(15, 240, 'phantom');
-  assert.equal(XLY.Save.data.endlessBest.floor, 15);
   assert.equal(XLY.ACHIEVEMENTS.find((a) => a.id === 'ach_endless_5').check(XLY.Save.data), true);
   assert.equal(XLY.ACHIEVEMENTS.find((a) => a.id === 'ach_endless_15').check(XLY.Save.data), true);
 
   const code = XLY.Save.exportCode();
   XLY.Save.reset();
-  assert.equal(XLY.Save.data.endlessBest.floor, 0);
   assert.equal(XLY.Save.importCode(code).ok, true);
   assert.equal(XLY.Save.data.endlessBest.floor, 15);
 
-  // 5) HTML & CSS markers
+  // 4) HTML & CSS markers
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="btn-title-endless"', 'id="btn-chapters-endless"', 'id="btn-hub-endless"']) {
+  for (const m of ['id="btn-title-endless"', 'id="btn-chapters-endless"', 'id="btn-hub-endless"', 'id="endless-hud"', 'id="endless-xp-fill"', 'id="boon-title"']) {
     assert.ok(html.includes(m), `Missing Endless HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
-  assert.ok(css.includes('.btn-endless'), 'Missing .btn-endless CSS');
+  assert.ok(css.includes('.btn-endless') && css.includes('.endless-hud'), 'Missing Endless CSS rules');
 
   XLY.Save.reset();
 });
@@ -2463,13 +2483,104 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102e"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102f"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   for (const m of ['modalSpringIn', 'dockSlideUp', 'hudPop', '.ui-ripple', '.world-action-dock', '.hub-zone-active', 'prefers-reduced-motion']) {
     assert.ok(css.includes(m), `Missing CSS marker ${m}`);
   }
+
+  XLY.Save.reset();
+});
+
+// 32. Difficulty Overhaul, Boss Soft-Cap, Citizen RPG Conversations & Endless Arena Radar Rendering
+check('Difficulty overhaul, Boss soft-cap, citizen conversations across traits & Endless Radar rendering', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+
+  // 1) Raised difficulty multipliers & chapter scaling
+  const D = XLY.CONST.DIFFICULTIES;
+  assert.ok(D.normal.hpMult >= 1.6 && D.abyssal.hpMult >= 6.0, 'Difficulty HP curve must be substantially raised');
+  assert.ok(D.normal.bulletSpdMult > 1.1 && D.normal.skillCdMult < 0.9, 'Difficulty speed/aggression must be raised');
+
+  const p = XLY.Combat.createPlayer(save, 'normal');
+  const fVault = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const rVault = Object.values(fVault.rooms).find((rm) => rm.type === 'combat');
+  rVault.spawnCount = 3; rVault.enemies = []; rVault.cleared = false;
+  const fSing = XLY.Dungeon.generateStageFloor('singularity', 'combat', 0, {});
+  const rSing = Object.values(fSing.rooms).find((rm) => rm.type === 'combat');
+  rSing.spawnCount = 3; rSing.enemies = []; rSing.cleared = false;
+  const mkS = (fl, rm) => ({ mode: 'playing', difficulty: 'normal', heatLevel: 0, floor: fl, currentRoom: rm, player: p, rings: [], particles: [], floatingTexts: [], beams: [], slashes: [], shells: [], bombs: [], hazards: [], telegraphs: [], turrets: [], wells: [], fx: [], input: {} });
+  XLY.Combat.spawnEnemiesForRoom(mkS(fVault, rVault), rVault);
+  XLY.Combat.spawnEnemiesForRoom(mkS(fSing, rSing), rSing);
+  const avgHp = (arr) => arr.reduce((a, b) => a + b.maxHp, 0) / Math.max(1, arr.length);
+  assert.ok(avgHp(rSing.enemies) > avgHp(rVault.enemies) * 1.4, 'Later chapters must scale enemy HP significantly');
+
+  // Boss soft-cap prevents one-shotting full-HP Bosses
+  const testBoss = { id: 'cap_b', isBoss: true, name: 'TestBoss', x: 544, y: 300, radius: 30, hp: 1000, maxHp: 1000, phase: 1, color: '#ef4444', accent: '#fde047', hitFlash: 0 };
+  rVault.enemies = [testBoss];
+  XLY.Combat.damageEnemy(mkS(fVault, rVault), testBoss, 99999, { ignoreShield: true });
+  assert.ok(testBoss.hp >= 850, `Boss soft damage cap must block one-shot (remaining=${testBoss.hp})`);
+
+  // 2) Citizen RPG Conversations across all 6 traits + gifts/treats + hub & hub_citadel interactive citizens
+  for (const tr of XLY.City.SURVIVOR_TRAITS) {
+    const surv = { id: `c_${tr.id}`, name: `测试${tr.id}`, trait: tr.id, role: 'gather', mood: 85, loyalty: 88, level: 2, color: '#fde047', x: 300, y: 300 };
+    const dlg = XLY.StoryData.buildCitizenDialogue(surv, save);
+    assert.ok(dlg && dlg.lines.length === 1 && dlg.lines[0].choices.length === 4, `Citizen dialogue missing 4 choices for trait ${tr.id}`);
+    assert.equal(XLY.Dialogue.start(dlg), true);
+    assert.equal(XLY.Dialogue.resolveSpeaker(dlg.lines[0].speaker).name.includes(surv.name), true);
+    XLY.Dialogue.close(true);
+  }
+  const hubFloor = XLY.Hub.createHubFloor(false);
+  XLY.Hub.syncCitadelRoom(hubFloor.rooms.hub, save);
+  XLY.Hub.syncCitadelRoom(hubFloor.rooms.hub_citadel, save);
+  assert.ok(hubFloor.rooms.hub.citadelSurvivors.length >= 1, 'Central hub must expose interactive citizens');
+  assert.ok(hubFloor.rooms.hub_citadel.citadelSurvivors.length >= 1, 'Citadel courtyard must expose interactive citizens');
+
+  const stCit = {
+    mode: 'hub', hubZoneKey: 'hub_citadel', difficulty: 'normal', time: 1,
+    floor: hubFloor, currentRoom: hubFloor.rooms.hub_citadel, player: p,
+    lootOrbs: [], worldAnims: [], fx: [], rings: [], particles: [], floatingTexts: [], input: {}
+  };
+  const s0 = hubFloor.rooms.hub_citadel.citadelSurvivors[0];
+  assert.equal(XLY.Hub.grantCitizenGiftInWorld(stCit, s0), true);
+  assert.equal(XLY.Hub.grantCitizenGiftInWorld(stCit, s0), false, 'Gift should only grant once per visit');
+  XLY.Indie.ensureIndie(save).ingredients = 5;
+  assert.equal(XLY.Hub.treatCitizenInWorld(stCit, s0).ok, true);
+  assert.equal(s0.mood, 100, 'Treating citizen must restore mood to 100');
+
+  // 3) Headless Canvas 2D smoke test for Endless Arena + XP/Magnet/Meat/Nuke pickups + Survivor Radar minimap
+  const aFloor = XLY.Dungeon.createEndlessArenaFloor(3);
+  aFloor.rooms.arena.enemies = [
+    { id: 'e1', x: 300, y: 260, radius: 18, hp: 50, maxHp: 50, color: '#ef4444', accent: '#fde047', hitFlash: 0, spawnTimer: 0, poisonTimer: 0, frostTimer: 0, seed: 0 },
+    { id: 'b1', isBoss: true, bossId: 'ironjaw_butcher', name: 'Test', x: 700, y: 260, radius: 28, hp: 400, maxHp: 400, phase: 1, color: '#ef4444', accent: '#fde047', hitFlash: 0 }
+  ];
+  aFloor.rooms.arena.pickups = [
+    { id: 'p1', kind: 'xp_gem', tier: 1, value: 3, x: 400, y: 300 },
+    { id: 'p2', kind: 'xp_gem', tier: 3, value: 16, x: 460, y: 320 },
+    { id: 'p3', kind: 'magnet', x: 520, y: 280 },
+    { id: 'p4', kind: 'meat', x: 580, y: 340 },
+    { id: 'p5', kind: 'nuke', x: 640, y: 300 }
+  ];
+  const stEnd = {
+    mode: 'playing', isEndless: true, endlessFloor: 3, endless: XLY.Combat.initEndlessState(3),
+    difficulty: 'normal', time: 2, shake: 0, camKickX: 0, camKickY: 0,
+    floor: aFloor, currentRoom: aFloor.rooms.arena, player: p,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {}, measureText: (t) => ({ width: String(t || '').length * 10 }),
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  XLY.Renderer.renderGame(mockCtx, stEnd, 2.0);
+  XLY.Renderer.renderMinimap(mockCtx, aFloor, 'arena', null, stEnd);
 
   XLY.Save.reset();
 });

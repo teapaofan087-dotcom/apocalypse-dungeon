@@ -779,7 +779,7 @@
             if (nearest.kind === 'portal') {
               lbl.textContent = nearest.obj.isBossVictory ? '结算' : '传送';
             } else if (nearest.kind === 'survivor') {
-              lbl.textContent = '鼓舞';
+              lbl.textContent = '对话';
             } else if (nearest.kind === 'prop') {
               lbl.textContent = nearest.obj.type === 'locked_chest'
                 ? '开锁'

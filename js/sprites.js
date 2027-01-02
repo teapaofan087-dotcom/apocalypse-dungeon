@@ -331,6 +331,18 @@
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
       ctx.lineWidth = 2.5;
       ctx.beginPath(); ctx.arc(0, -54, 48, 0, Math.PI * 2); ctx.stroke();
+    } else if (room.type === 'endless_arena') {
+      // Tactical Survival Arena concentric radar emblem & pulsing danger boundary
+      ctx.globalAlpha = 0.28 + Math.sin(time * 2.5) * 0.06;
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 120, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 210, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#fb7185';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(-445, -245, 890, 490);
     }
     ctx.restore();
 
@@ -2888,6 +2900,35 @@
       ctx.beginPath();
       ctx.moveTo(0, -10); ctx.lineTo(7, 0); ctx.lineTo(0, 10); ctx.lineTo(-7, 0); ctx.closePath();
       ctx.fill();
+    } else if (pk.kind === 'xp_gem') {
+      const col = pk.tier >= 3 ? '#fde047' : (pk.tier === 2 ? '#34d399' : '#38bdf8');
+      const sz = pk.tier >= 3 ? 10 : (pk.tier === 2 ? 8 : 6.5);
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.34;
+      ctx.beginPath(); ctx.arc(0, 0, sz * 1.75, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.72, 0); ctx.lineTo(0, sz); ctx.lineTo(-sz * 0.72, 0);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    } else if (pk.kind === 'magnet') {
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.beginPath(); ctx.arc(0, 0, 15 + Math.sin(time * 9) * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🧲', 0, 0);
+    } else if (pk.kind === 'meat') {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.32)';
+      ctx.beginPath(); ctx.arc(0, 0, 14 + Math.sin(time * 7) * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('🍗', 0, 0);
+    } else if (pk.kind === 'nuke') {
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.42)';
+      ctx.beginPath(); ctx.arc(0, 0, 16 + Math.sin(time * 12) * 3, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('☢', 0, 0);
     }
     ctx.restore();
   }

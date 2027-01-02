@@ -629,48 +629,6 @@
         ctx.fillText('★'.repeat(plot.level), 0, 19);
         ctx.restore();
       }
-
-      // Cute animated Survivor villagers patrolling & cheering around the Hub!
-      const survs = city.survivors || [];
-      for (let i = 0; i < survs.length; i++) {
-        const s = survs[i];
-        const orbitR = 92 + (i % 3) * 34;
-        const speed = s.role === 'scout' ? 0.65 : (s.role === 'pray' ? 0.22 : 0.42);
-        const ang = time * speed + i * ((Math.PI * 2) / Math.max(1, survs.length));
-        const sx = C.CENTER_X + Math.cos(ang) * orbitR * 1.25;
-        const sy = C.CENTER_Y + 18 + Math.sin(ang) * orbitR * 0.65;
-        const bob = Math.abs(Math.sin(time * 6 + i)) * 3.2;
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.fillStyle = 'rgba(0,0,0,0.35)';
-        ctx.beginPath(); ctx.ellipse(0, 10, 9, 4, 0, 0, Math.PI * 2); ctx.fill();
-        // Little cloaked follower body
-        ctx.fillStyle = s.color || '#fbbf24';
-        ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(0, -10 - bob);
-        ctx.lineTo(9, 8 - bob);
-        ctx.lineTo(-9, 8 - bob);
-        ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        // Cute round hood head + glowing eyes
-        ctx.fillStyle = '#fef3c7';
-        ctx.beginPath(); ctx.arc(0, -12 - bob, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(-3, -13 - bob, 2, 2.2);
-        ctx.fillRect(1.5, -13 - bob, 2, 2.2);
-        // Role icon & name tag
-        ctx.font = 'bold 9.5px "Microsoft YaHei", sans-serif';
-        ctx.textAlign = 'center';
-        ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-        ctx.lineWidth = 2.5;
-        const roleTag = s.role === 'pray' ? '🙏' : (s.role === 'scout' ? '🧭' : '🪵');
-        ctx.strokeText(`${roleTag}${s.name}`, 0, -23 - bob);
-        ctx.fillStyle = '#f8fafc';
-        ctx.fillText(`${roleTag}${s.name}`, 0, -23 - bob);
-        ctx.restore();
-      }
     }
 
     // Subtle tactical laser sight for precision weapons
@@ -793,8 +751,8 @@
       }
     }
 
-    // Wandering interactive survivors inside the full Citadel Courtyard map
-    if (room.type === 'hub_citadel' && Array.isArray(room.citadelSurvivors)) {
+    // Wandering interactive citizens (in BOTH full Citadel Courtyard AND central Hub Plaza!)
+    if ((room.type === 'hub_citadel' || room.type === 'hub') && Array.isArray(room.citadelSurvivors)) {
       for (let i = 0; i < room.citadelSurvivors.length; i++) {
         const s = room.citadelSurvivors[i];
         const isHl = nearest && nearest.kind === 'survivor' && nearest.obj.id === s.id;
@@ -1916,12 +1874,47 @@
     ctx.restore();
   }
 
-  function renderMinimap(ctx, floor, currentKey, mutator) {
+  function renderMinimap(ctx, floor, currentKey, mutator, state) {
     const w = C.MINIMAP_W || 168;
     const h = C.MINIMAP_H || 126;
     applyBackingTransform(ctx, w, h);
     ctx.clearRect(0, 0, w, h);
     if (!floor) return;
+
+    // Live Survivor.io Radar during Endless Swarm Arena!
+    const activeRoom = floor.rooms && floor.rooms[currentKey];
+    if (floor.isEndless && activeRoom && activeRoom.type === 'endless_arena' && state) {
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.85)';
+      ctx.fillRect(4, 4, w - 8, h - 8);
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      const mapX = (wx) => 8 + ((wx - C.ROOM_MIN_X) / Math.max(1, C.ROOM_MAX_X - C.ROOM_MIN_X)) * (w - 16);
+      const mapY = (wy) => 8 + ((wy - C.ROOM_MIN_Y) / Math.max(1, C.ROOM_MAX_Y - C.ROOM_MIN_Y)) * (h - 16);
+      for (const pk of (activeRoom.pickups || [])) {
+        if (pk.kind === 'xp_gem' || pk.kind === 'magnet' || pk.kind === 'nuke') {
+          ctx.fillStyle = pk.kind === 'magnet' ? '#fde047' : (pk.kind === 'nuke' ? '#fb923c' : '#38bdf8');
+          ctx.fillRect(mapX(pk.x) - 1.5, mapY(pk.y) - 1.5, 3, 3);
+        }
+      }
+      for (const e of (activeRoom.enemies || [])) {
+        if (e.hp <= 0) continue;
+        ctx.fillStyle = e.isBoss ? '#fde047' : (e.isElite ? '#fb923c' : '#f43f5e');
+        const sz = e.isBoss ? 4.5 : (e.isElite ? 3 : 2.2);
+        ctx.beginPath(); ctx.arc(mapX(e.x), mapY(e.y), sz, 0, Math.PI * 2); ctx.fill();
+      }
+      if (state.player) {
+        ctx.fillStyle = '#6ee7b7';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(mapX(state.player.x), mapY(state.player.y), 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillStyle = '#e9d5ff';
+      ctx.textAlign = 'left';
+      ctx.fillText(`雷达 W${(state.endless && state.endless.wave) || floor.endlessFloor || 1}`, 9, 14);
+      return;
+    }
 
     const rooms = Object.values(floor.rooms);
     let minX = 99; let maxX = -99; let minY = 99; let maxY = -99;

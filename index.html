@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102e" />
+  <link rel="stylesheet" href="css/style.css?v=20270102f" />
 </head>
 <body>
   <div id="game-shell">
@@ -44,6 +44,17 @@
 
         <div class="hud-tc">
           <div id="hud-stage-label" class="stage-label">锈蚀避难所 · 起点</div>
+          <div id="endless-hud" class="endless-hud hidden">
+            <div class="endless-hud-top">
+              <span id="endless-wave-label" class="endless-wave-badge">♾ 第 1 波</span>
+              <span id="endless-wave-sub" class="endless-wave-sub">剩余敌潮 19</span>
+              <span id="endless-stats-pill" class="endless-stats-pill">💀 0 · ⏱ 00:00</span>
+            </div>
+            <div class="endless-xp-row">
+              <span id="endless-xp-lvl" class="endless-xp-lvl">Lv.1</span>
+              <div class="endless-xp-track"><div id="endless-xp-fill" class="endless-xp-fill"></div></div>
+            </div>
+          </div>
           <div id="hud-power-tier" class="power-tier-badge">残火 · 凡躯 · 火力×0.7</div>
           <div id="hud-bounty" class="bounty-badge hidden"></div>
           <div id="hud-mutator" class="mutator-badge hidden"></div>
@@ -762,7 +773,7 @@
         <button class="modal-close-x" type="button" data-close-target="btn-boon-skip" aria-label="关闭">×</button>
         <div class="panel-header boon-header">
           <div>
-            <h2>⚡ 深渊祝福 · 三选一</h2>
+            <h2 id="boon-title">⚡ 深渊祝福 · 三选一</h2>
             <p id="boon-subtitle" class="panel-desc">战斗肃清奖励：挑选一项高维祝福立刻强化本局流派！</p>
           </div>
         </div>
@@ -889,24 +900,24 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102e"></script>
-  <script src="js/audio.js?v=20270102e"></script>
-  <script src="js/data-biomes.js?v=20270102e"></script>
-  <script src="js/data-items.js?v=20270102e"></script>
-  <script src="js/data-enemies.js?v=20270102e"></script>
-  <script src="js/data-progression.js?v=20270102e"></script>
-  <script src="js/city.js?v=20270102e"></script>
-  <script src="js/indie.js?v=20270102e"></script>
-  <script src="js/story-data.js?v=20270102e"></script>
-  <script src="js/dialogue.js?v=20270102e"></script>
-  <script src="js/dungeon.js?v=20270102e"></script>
-  <script src="js/hub.js?v=20270102e"></script>
-  <script src="js/sprites.js?v=20270102e"></script>
-  <script src="js/combat.js?v=20270102e"></script>
-  <script src="js/renderer.js?v=20270102e"></script>
-  <script src="js/ui.js?v=20270102e"></script>
-  <script src="js/codex.js?v=20270102e"></script>
-  <script src="js/touch.js?v=20270102e"></script>
-  <script src="js/game.js?v=20270102e"></script>
+  <script src="js/constants.js?v=20270102f"></script>
+  <script src="js/audio.js?v=20270102f"></script>
+  <script src="js/data-biomes.js?v=20270102f"></script>
+  <script src="js/data-items.js?v=20270102f"></script>
+  <script src="js/data-enemies.js?v=20270102f"></script>
+  <script src="js/data-progression.js?v=20270102f"></script>
+  <script src="js/city.js?v=20270102f"></script>
+  <script src="js/indie.js?v=20270102f"></script>
+  <script src="js/story-data.js?v=20270102f"></script>
+  <script src="js/dialogue.js?v=20270102f"></script>
+  <script src="js/dungeon.js?v=20270102f"></script>
+  <script src="js/hub.js?v=20270102f"></script>
+  <script src="js/sprites.js?v=20270102f"></script>
+  <script src="js/combat.js?v=20270102f"></script>
+  <script src="js/renderer.js?v=20270102f"></script>
+  <script src="js/ui.js?v=20270102f"></script>
+  <script src="js/codex.js?v=20270102f"></script>
+  <script src="js/touch.js?v=20270102f"></script>
+  <script src="js/game.js?v=20270102f"></script>
 </body>
 </html>
