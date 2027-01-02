@@ -623,7 +623,7 @@
     { id: 'ach_skill_max', name: '登峰造极', icon: '⭐', desc: '将任意 1 个技能升至 Lv.5 满级。', rewardShards: 75, check: (d) => Object.values((d.skills && d.skills.owned) || {}).some((lv) => lv >= 5) },
     { id: 'ach_upgrades_10', name: '工坊常客', icon: '🔨', desc: '避难所属性强化累计达到 10 级。', rewardShards: 45, check: (d) => totalUpgradeRanks(d) >= 10 },
     { id: 'ach_upgrades_30', name: '钢铁之躯', icon: '🛡', desc: '避难所属性强化累计达到 30 级。', rewardShards: 95, check: (d) => totalUpgradeRanks(d) >= 30 },
-    { id: 'ach_forge_3', name: '熔炉祈愿者', icon: '🔮', desc: '在灵魂熔炉淬炼祈愿 3 次。', rewardShards: 45, check: (d) => ((d.stats && d.stats.forgeRolls) || 0) >= 3 },
+    { id: 'ach_weapon_up_3', name: '军械匠师', icon: '🔧', desc: '在军械改造工坊累计升级武器 3 次。', rewardShards: 45, check: (d) => ((d.stats && d.stats.weaponUpgradesDone) || 0) >= 3 },
     { id: 'ach_codex_30', name: '末世学者', icon: '📖', desc: '末世图鉴累计发现 30 个条目。', rewardShards: 65, check: (d) => countCodexFound(d) >= 30 },
     { id: 'ach_nightmare', name: '噩梦征服者', icon: '🩸', desc: '在「噩梦」难度通关任意章节。', rewardShards: 150, check: (d) => ((d.stats && d.stats.nightmareClears) || 0) >= 1 },
     { id: 'ach_hell', name: '炼狱行者', icon: '🔥', desc: '在「炼狱」或更高难度通关任意章节。', rewardShards: 220, check: (d) => ((d.stats && d.stats.hellClears) || 0) >= 1 },
@@ -712,65 +712,27 @@
     return { level, title: RANK_TITLES[level - 1] || RANK_TITLES[0], score };
   }
 
-  function rollSoulForge(saveData) {
-    const cost = 35;
-    if (!saveData || (saveData.shards || 0) < cost) {
-      return { ok: false, error: `碎片不足（需要 ✦ ${cost}）` };
-    }
-    saveData.shards -= cost;
-    if (XLY.Save && XLY.Save.addStat) XLY.Save.addStat('forgeRolls', 1);
-    else {
-      if (!saveData.stats) saveData.stats = {};
-      saveData.stats.forgeRolls = (saveData.stats.forgeRolls || 0) + 1;
-    }
+  const HUB_FEATURE_RULES = {
+    fishing: { id: 'fishing', name: '暗河钓港', hint: '通关第 1 章「锈蚀避难所」后解锁暗河钓港' },
+    armory: { id: 'armory', name: '军械改造工坊', hint: '通关第 1 章「锈蚀避难所」后解锁军械改造工坊' },
+    kitchen: { id: 'kitchen', name: '末世灶坊', hint: '通关第 1 章并钓获 1 条鱼（或通关第 2 章）后解锁末世灶坊' },
+    citadel: { id: 'citadel', name: '末世聚落广场', hint: '通关第 2 章「荧光菌林」后解锁末世聚落自由建造' }
+  };
 
-    const r = Math.random();
-    let result;
-    if (r < 0.55) {
-      const bList = Object.values(BLESSINGS);
-      const picked = bList[Math.floor(Math.random() * bList.length)];
-      saveData.activeBlessing = picked.id;
-      result = {
-        ok: true,
-        kind: 'blessing',
-        blessingId: picked.id,
-        title: `${picked.icon} 获得赐福：${picked.name}`,
-        desc: picked.desc,
-        color: picked.color
-      };
-    } else if (r < 0.90) {
-      const st = saveData.stash || { weapons: [], relics: [], equippedWeapon: null, equippedRelics: [] };
-      const ownedW = new Set(st.weapons || []);
-      const ownedR = new Set(st.relics || []);
-      const candW = Object.values(XLY.WEAPONS || {}).filter((w) => (w.rarity === 'rare' || w.rarity === 'epic' || w.rarity === 'legendary') && !ownedW.has(w.id));
-      const candR = Object.values(XLY.RELICS || {}).filter((rel) => (rel.rarity === 'rare' || rel.rarity === 'epic' || rel.rarity === 'legendary') && !ownedR.has(rel.id));
-      if (candW.length > 0 && (candR.length === 0 || Math.random() < 0.5)) {
-        const w = candW[Math.floor(Math.random() * candW.length)];
-        if (XLY.Save && XLY.Save.extractToStash) XLY.Save.extractToStash('weapon', w.id);
-        else {
-          if (!saveData.stash) saveData.stash = { weapons: [], relics: [], equippedWeapon: null, equippedRelics: [] };
-          saveData.stash.weapons.push(w.id);
-        }
-        result = { ok: true, kind: 'weapon', itemId: w.id, title: `${w.icon} 锻造出武器：${w.name}`, desc: '已自动存入战利品仓库，出征前可自由装配！', color: w.color || '#38bdf8' };
-      } else if (candR.length > 0) {
-        const rel = candR[Math.floor(Math.random() * candR.length)];
-        if (XLY.Save && XLY.Save.extractToStash) XLY.Save.extractToStash('relic', rel.id);
-        else {
-          if (!saveData.stash) saveData.stash = { weapons: [], relics: [], equippedWeapon: null, equippedRelics: [] };
-          saveData.stash.relics.push(rel.id);
-        }
-        result = { ok: true, kind: 'relic', itemId: rel.id, title: `${rel.icon} 淬炼出遗物：${rel.name}`, desc: '已自动存入战利品仓库，出征前可自由携带！', color: rel.color || '#c084fc' };
-      } else {
-        saveData.shards += 65;
-        result = { ok: true, kind: 'shards', amount: 65, title: '✦ 仓库已满 · 碎片反哺 +65', desc: '灵魂熔炉将多余能量返还为 65 灵魂碎片！', color: '#fde047' };
-      }
-    } else {
-      saveData.shards += 70;
-      result = { ok: true, kind: 'shards', amount: 70, title: '✦ 灵魂暴击！碎片涌泉 +70', desc: '熔炉共振爆发出双倍回馈，净赚 35 灵魂碎片！', color: '#fde047' };
-    }
-
-    if (XLY.Save && XLY.Save.persist) XLY.Save.persist(saveData);
-    return result;
+  function getHubFeatureUnlockState(featureId, saveData) {
+    const rule = HUB_FEATURE_RULES[featureId];
+    if (!rule) return { unlocked: true, featureId, name: featureId, hint: '', reason: '' };
+    const d = saveData || {};
+    if (d.creatorUnlocked) return { unlocked: true, ...rule, reason: '' };
+    const cleared = d.clearedBiomes || {};
+    const clearedCount = Object.keys(cleared).length;
+    const totalFish = (d.indie && d.indie.totalFish) || 0;
+    let unlocked = false;
+    if (featureId === 'fishing') unlocked = clearedCount >= 1 || Boolean(cleared.vault);
+    else if (featureId === 'armory') unlocked = clearedCount >= 1 || Boolean(cleared.vault);
+    else if (featureId === 'kitchen') unlocked = clearedCount >= 2 || (clearedCount >= 1 && totalFish >= 1);
+    else if (featureId === 'citadel') unlocked = clearedCount >= 2 || Boolean(cleared.fungal);
+    return { unlocked, ...rule, reason: unlocked ? '' : rule.hint };
   }
 
   function evaluateAchievements(saveData) {
@@ -1128,7 +1090,8 @@
     getChapterUnlockState,
     getSkillStats,
     getHunterRank,
-    rollSoulForge,
+    HUB_FEATURE_RULES,
+    getHubFeatureUnlockState,
     evaluateAchievements,
     getTodayDateKey,
     getDailyChallenge,

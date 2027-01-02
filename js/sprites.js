@@ -363,7 +363,10 @@
       const info = room.doors[dir];
       const x = d.col * ts;
       const y = d.row * ts;
-      const isOpen = room.cleared && info.revealed;
+      const hubFeatMap = { hub_fishing: 'fishing', hub_kitchen: 'kitchen', hub_citadel: 'citadel' };
+      const hubFeatId = hubFeatMap[info.type];
+      const isHubLocked = Boolean(hubFeatId && XLY.Progression && XLY.Progression.getHubFeatureUnlockState && !XLY.Progression.getHubFeatureUnlockState(hubFeatId, XLY.Save && XLY.Save.data).unlocked);
+      const isOpen = room.cleared && info.revealed && !isHubLocked;
 
       if (info.secret && !info.revealed) {
         // Subtle glowing crack hinting at secret room!
@@ -415,6 +418,13 @@
           } else {
             ctx.beginPath(); ctx.moveTo(x + 8, y + 6 + i * 13); ctx.lineTo(x + ts - 8, y + 6 + i * 13); ctx.stroke();
           }
+        }
+        if (isHubLocked) {
+          ctx.fillStyle = '#fde047';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🔒', x + 32, y + 32);
         }
       }
 

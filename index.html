@@ -7,12 +7,19 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102i" />
+  <link rel="stylesheet" href="css/style.css?v=20270102j" />
 </head>
 <body>
   <div id="game-shell">
     <div id="stage-wrap">
       <canvas id="game-canvas" width="1088" height="704"></canvas>
+    </div>
+
+    <!-- Global Pickup / Unlock / Status Banner (visible over Title, Hub, Modals & Gameplay) -->
+    <div id="pickup-banner" class="pickup-banner hidden">
+      <div id="pickup-rarity" class="pickup-rarity">RARE</div>
+      <div id="pickup-title" class="pickup-title">遗物名称</div>
+      <div id="pickup-sub" class="pickup-sub">效果说明</div>
     </div>
 
     <!-- In-Run HUD -->
@@ -53,6 +60,16 @@
             <div class="endless-xp-row">
               <span id="endless-xp-lvl" class="endless-xp-lvl">Lv.1</span>
               <div class="endless-xp-track"><div id="endless-xp-fill" class="endless-xp-fill"></div></div>
+            </div>
+          </div>
+          <div id="mp-hud" class="mp-hud hidden">
+            <div class="mp-hud-row">
+              <span id="mp-mode-badge" class="mp-mode-badge">🤝 联机刷关</span>
+              <span id="mp-score-text" class="mp-score-text">第 1 局 · 我方 0 : 对手 0</span>
+            </div>
+            <div class="mp-hud-row">
+              <span id="mp-partner-status" class="mp-partner-status">搭档就绪</span>
+              <span id="mp-storm-badge" class="mp-storm-badge hidden">🌀 缩圈 28s</span>
             </div>
           </div>
           <div id="hud-power-tier" class="power-tier-badge">残火 · 凡躯 · 火力×0.7</div>
@@ -111,6 +128,7 @@
           <button id="btn-hub-armory" class="mini-toggle-btn" type="button">🔧 武器升级</button>
           <button id="btn-hub-character" class="mini-toggle-btn" type="button">角色</button>
           <button id="btn-hub-endless" class="mini-toggle-btn endless-btn" type="button">♾ 无尽</button>
+          <button id="btn-hub-mp" class="mini-toggle-btn mp-btn" type="button">🌐 联机</button>
           <button id="btn-hub-skills" class="mini-toggle-btn" type="button">技能/成就</button>
           <button id="btn-hub-stash" class="mini-toggle-btn" type="button">仓库</button>
           <button id="btn-hub-codex" class="mini-toggle-btn" type="button">图鉴</button>
@@ -135,13 +153,6 @@
           </div>
           <button id="btn-tut-action" class="tut-action-btn hidden" type="button">⚡ 觉醒体验</button>
         </div>
-      </div>
-
-      <!-- Pickup Acquisition Banner -->
-      <div id="pickup-banner" class="pickup-banner hidden">
-        <div id="pickup-rarity" class="pickup-rarity">RARE</div>
-        <div id="pickup-title" class="pickup-title">遗物名称</div>
-        <div id="pickup-sub" class="pickup-sub">效果说明</div>
       </div>
 
       <!-- Compact Floating In-World Action Dock (Citadel Plots, Kitchen Pantry/Cauldron, Ritual Altar) -->
@@ -334,6 +345,7 @@
           <div class="title-mode-row">
             <button id="btn-quick-start" class="btn-accent">快速出发</button>
             <button id="btn-title-endless" class="btn-endless" type="button">♾ 无尽模式</button>
+            <button id="btn-title-mp" class="btn-mp" type="button">🌐 多人联机</button>
           </div>
           <div class="title-sub-actions">
             <button id="btn-open-sanctuary" class="btn-secondary">避难所</button>
@@ -362,7 +374,7 @@
         <div class="panel-header">
           <div>
             <h2 id="sanctuary-title">强化导师 · 老铁的工坊</h2>
-            <p class="panel-desc">消耗地牢带回的「灵魂碎片」永久强化 14 项基础属性，或在灵魂熔炉淬炼祈愿。</p>
+            <p class="panel-desc">消耗地牢带回的「灵魂碎片」永久强化 14 项基础属性。</p>
           </div>
           <div class="sanctuary-header-right">
             <div id="sanctuary-rank-badge" class="rank-badge">Lv.1 · 灰烬新兵</div>
@@ -377,13 +389,6 @@
           <button class="sanctuary-cat-btn" data-cat="growth" type="button">探索成长</button>
         </div>
         <div id="sanctuary-upgrades" class="upgrade-grid"></div>
-        <div id="soul-forge-bar" class="soul-forge-bar">
-          <div class="soul-forge-info">
-            <span class="soul-forge-title">🔮 灵魂熔炉</span>
-            <span id="soul-forge-status" class="soul-forge-status">投入 35 碎片淬炼：随机获得下次出征赐福，或直接锻造稀有武器/遗物存入仓库！</span>
-          </div>
-          <button id="btn-soul-forge" class="btn-accent" type="button">淬炼（✦ 35）</button>
-        </div>
         <div class="codex-section">
           <div class="codex-title">图鉴概览与存档管理</div>
           <div id="sanctuary-codex" class="codex-grid"></div>
@@ -497,6 +502,7 @@
             <button id="toggle-touch-ui" class="mini-toggle-btn" type="button">触控：自动</button>
             <button id="toggle-auto-aim" class="mini-toggle-btn" type="button">自动瞄准：开</button>
             <button id="toggle-quality" class="mini-toggle-btn" type="button">清晰度：超清</button>
+            <button id="toggle-lighting" class="mini-toggle-btn" type="button">光影：开</button>
             <button id="btn-pause-controls" class="mini-toggle-btn" type="button">自定义按键</button>
           </div>
         </div>
@@ -700,6 +706,7 @@
             <button id="ctrl-touch-mode" class="mini-toggle-btn" type="button">触控：自动</button>
             <button id="ctrl-auto-aim" class="mini-toggle-btn" type="button">自动瞄准：开</button>
             <button id="ctrl-quality" class="mini-toggle-btn" type="button">清晰度：超清</button>
+            <button id="ctrl-lighting" class="mini-toggle-btn" type="button">光影：开</button>
             <label class="leb-slider-wrap">透明度 <input id="ctrl-opacity-slider" type="range" min="30" max="100" value="85" /> <b id="ctrl-opacity-val">85%</b></label>
           </div>
           <button id="btn-enter-layout-editor" class="btn-primary ctrl-editor-launch" type="button">进入拖拽布局编辑</button>
@@ -897,6 +904,63 @@
       </div>
     </div>
 
+    <!-- Multiplayer Lobby Modal (Co-op & PvP BO3) -->
+    <div id="screen-mp" class="screen">
+      <div class="panel-shell mp-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-mp-close" aria-label="关闭">×</button>
+        <div class="panel-header">
+          <div>
+            <h2>🌐 多人联机大厅 · 刷关 & 决斗</h2>
+            <p class="panel-desc">支持局域网中继、同浏览器双开、公网 WebRTC 直连，以及单人 + 战术 AI 搭档/对手即刻开战。</p>
+          </div>
+          <div class="mp-conn-row">
+            <span id="mp-conn-status" class="mp-conn-status">未连接</span>
+            <span id="mp-transport-badge" class="mp-transport-badge">离线 / 待命</span>
+          </div>
+        </div>
+        <div class="mp-tabs">
+          <button id="mp-tab-coop" class="mp-tab-btn active" type="button">🤝 多人联机刷关</button>
+          <button id="mp-tab-pvp" class="mp-tab-btn" type="button">⚔ 多人联机对战 (BO3)</button>
+        </div>
+        <div class="mp-biome-row">
+          <label class="mp-biome-label" for="mp-biome-select">战场 / 章节主题</label>
+          <select id="mp-biome-select" class="mp-biome-select">
+            <option value="vault">第1章 · 锈蚀避难所</option>
+          </select>
+        </div>
+        <div class="mp-panel-grid">
+          <div class="mp-room-box">
+            <div class="sub-head">房间码联机（局域网 / 同机双开）</div>
+            <div class="mp-room-controls">
+              <button id="btn-mp-create" class="btn-accent" type="button">创建房间</button>
+              <span id="mp-room-code-display" class="mp-room-code-display">房间码：—</span>
+              <button id="btn-mp-disconnect" class="mini-toggle-btn danger" type="button">断开</button>
+            </div>
+            <div class="mp-join-row">
+              <input id="input-mp-join-code" type="text" maxlength="10" placeholder="输入房间码（如 XLY123）…" />
+              <button id="btn-mp-join" class="btn-secondary" type="button">加入房间</button>
+            </div>
+          </div>
+          <div class="mp-p2p-box">
+            <div class="sub-head">公网 P2P 直连（无服务器 WebRTC）</div>
+            <div class="mp-p2p-btns">
+              <button id="btn-mp-p2p-offer" class="mini-toggle-btn" type="button">生成公网邀请码</button>
+              <button id="btn-mp-p2p-accept" class="mini-toggle-btn" type="button">接受邀请/应答码</button>
+            </div>
+            <textarea id="mp-p2p-code" class="mp-p2p-code" rows="3" placeholder="粘贴好友的 XLY-OFFER:... 或 XLY-ANSWER:... 邀请/应答码"></textarea>
+          </div>
+        </div>
+        <div class="mp-actions">
+          <button id="btn-mp-start-match" class="btn-primary" type="button">🚀 开始联机出发</button>
+          <button id="btn-mp-start-bot" class="btn-mp" type="button">🤖 立即单人+AI搭档/对手开战</button>
+        </div>
+        <div id="mp-msg" class="profile-msg"></div>
+        <div class="panel-footer panel-footer-close-only">
+          <button id="btn-mp-close" class="btn-secondary" type="button">返回</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Help Modal -->
     <div id="screen-help" class="screen">
       <div class="panel-shell help-shell">
@@ -940,24 +1004,25 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102i"></script>
-  <script src="js/audio.js?v=20270102i"></script>
-  <script src="js/data-biomes.js?v=20270102i"></script>
-  <script src="js/data-items.js?v=20270102i"></script>
-  <script src="js/data-enemies.js?v=20270102i"></script>
-  <script src="js/data-progression.js?v=20270102i"></script>
-  <script src="js/city.js?v=20270102i"></script>
-  <script src="js/indie.js?v=20270102i"></script>
-  <script src="js/story-data.js?v=20270102i"></script>
-  <script src="js/dialogue.js?v=20270102i"></script>
-  <script src="js/dungeon.js?v=20270102i"></script>
-  <script src="js/hub.js?v=20270102i"></script>
-  <script src="js/sprites.js?v=20270102i"></script>
-  <script src="js/combat.js?v=20270102i"></script>
-  <script src="js/renderer.js?v=20270102i"></script>
-  <script src="js/ui.js?v=20270102i"></script>
-  <script src="js/codex.js?v=20270102i"></script>
-  <script src="js/touch.js?v=20270102i"></script>
-  <script src="js/game.js?v=20270102i"></script>
+  <script src="js/constants.js?v=20270102j"></script>
+  <script src="js/audio.js?v=20270102j"></script>
+  <script src="js/data-biomes.js?v=20270102j"></script>
+  <script src="js/data-items.js?v=20270102j"></script>
+  <script src="js/data-enemies.js?v=20270102j"></script>
+  <script src="js/data-progression.js?v=20270102j"></script>
+  <script src="js/city.js?v=20270102j"></script>
+  <script src="js/indie.js?v=20270102j"></script>
+  <script src="js/story-data.js?v=20270102j"></script>
+  <script src="js/dialogue.js?v=20270102j"></script>
+  <script src="js/dungeon.js?v=20270102j"></script>
+  <script src="js/hub.js?v=20270102j"></script>
+  <script src="js/sprites.js?v=20270102j"></script>
+  <script src="js/combat.js?v=20270102j"></script>
+  <script src="js/multiplayer.js?v=20270102j"></script>
+  <script src="js/renderer.js?v=20270102j"></script>
+  <script src="js/ui.js?v=20270102j"></script>
+  <script src="js/codex.js?v=20270102j"></script>
+  <script src="js/touch.js?v=20270102j"></script>
+  <script src="js/game.js?v=20270102j"></script>
 </body>
 </html>

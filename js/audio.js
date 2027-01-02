@@ -33,6 +33,14 @@
   let sfxVol = 0.7;
   let bgmVol = 0.35;
   let muted = false;
+  const lastSfxMs = {};
+
+  function sfxReady(key, minMs) {
+    const now = Date.now();
+    if (now - (lastSfxMs[key] || 0) < minMs) return false;
+    lastSfxMs[key] = now;
+    return true;
+  }
 
   function canUseAudio() {
     return typeof global.AudioContext === 'function' || typeof global.webkitAudioContext === 'function';
@@ -139,6 +147,7 @@
       return muted;
     },
     playShoot(type) {
+      if (!sfxReady('shoot', 46)) return;
       if (!ensureContext()) return;
       const pv = 0.94 + Math.random() * 0.12;
       if (type === 'shotgun') {
@@ -196,6 +205,7 @@
       noise(0.045, 3400, 0.08, 'highpass', 0.015);
     },
     playRicochet() {
+      if (!sfxReady('ricochet', 65)) return;
       if (!ensureContext()) return;
       const pv = 0.9 + Math.random() * 0.24;
       tone(1320 * pv, 760 * pv, 0.075, 'sine', 0.075);
@@ -247,6 +257,7 @@
       tone(990, 1980, 0.26, 'triangle', 0.12, 0.05);
     },
     playHit(isCrit) {
+      if (!sfxReady(isCrit ? 'hit_crit' : 'hit', isCrit ? 28 : 44)) return;
       if (!ensureContext()) return;
       const pv = 0.92 + Math.random() * 0.16;
       if (isCrit) {
@@ -266,6 +277,7 @@
       noise(0.18, 600, 0.16, 'lowpass');
     },
     playEnemyDie() {
+      if (!sfxReady('die', 50)) return;
       if (!ensureContext()) return;
       const pv = 0.9 + Math.random() * 0.2;
       noise(0.16, 1100 * pv, 0.16, 'lowpass');
@@ -273,6 +285,7 @@
       tone(110, 38, 0.15, 'sine', 0.16);
     },
     playKillConfirm(combo, isElite, isBoss, isOverkill) {
+      if (!sfxReady('kill_cf', 45)) return;
       if (!ensureContext()) return;
       const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5];
       const idx = Math.min(scale.length - 1, Math.max(0, Math.floor((combo || 1) / 2)));
@@ -409,6 +422,7 @@
       noise(0.22, 1200, 0.08, 'bandpass');
     },
     playOrbPop(idx) {
+      if (!sfxReady('orb', 45)) return;
       if (!ensureContext()) return;
       const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
       const f = scale[Math.abs(Math.floor(idx || 0)) % scale.length];

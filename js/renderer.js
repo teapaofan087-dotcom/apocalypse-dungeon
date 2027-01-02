@@ -719,16 +719,11 @@
           ctx.fill();
         } else if (fx.kind === 'muzzle_flare') {
           ctx.rotate(fx.angle || 0);
-          ctx.globalAlpha = Math.min(1, frac * 1.35);
+          const flareAlpha = Math.min(1, frac * 1.35);
+          ctx.globalAlpha = flareAlpha;
           const len = fx.r * (0.85 + frac * 0.65);
-          // Outer radial muzzle bloom
-          const mg = ctx.createRadialGradient(len * 0.2, 0, 1, len * 0.2, 0, len * 1.15);
-          mg.addColorStop(0, '#ffffff');
-          mg.addColorStop(0.35, fx.color || '#fde047');
-          mg.addColorStop(0.75, `${fx.glow || fx.color || '#f59e0b'}55`);
-          mg.addColorStop(1, 'rgba(0,0,0,0)');
-          ctx.fillStyle = mg;
-          ctx.beginPath(); ctx.arc(len * 0.2, 0, len * 1.15, 0, Math.PI * 2); ctx.fill();
+          // Outer radial muzzle bloom (cached glow sprite)
+          drawGlow(ctx, len * 0.2, 0, len * 1.15, fx.color || '#fde047', flareAlpha);
           // Forward plasma spear + side cross-vents
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
@@ -991,8 +986,114 @@
       XLY.Sprites.drawPortal(ctx, room.portal, time, nearest && nearest.kind === 'portal');
     }
 
-    // Y-sorted render list (props, pedestals, pickups, enemies, player)
+    // Y-sorted render list (props, pedestals, pickups, enemies, player, MP partner/pickups)
     const drawList = [];
+    const mp = state.mp && state.mp.active ? state.mp : null;
+    if (mp && Array.isArray(mp.pvpPickups) && mp.pvpPickups.length > 0) {
+      for (const pk of mp.pvpPickups) {
+        drawList.push({
+          y: pk.y,
+          fn: () => {
+            const bobY = Math.sin(time * 5 + (pk.bob || 0)) * 4;
+            const col = pk.color || '#38bdf8';
+            ctx.save();
+            ctx.translate(pk.x, pk.y);
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath(); ctx.ellipse(0, 11, 14, 5.5, 0, 0, Math.PI * 2); ctx.fill();
+            drawGlow(ctx, 0, bobY, 26, col, 0.45);
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.arc(0, bobY, 13 + Math.sin(time * 7) * 1.6, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.beginPath(); ctx.arc(0, bobY, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.font = '15px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(pk.icon || '⚡', 0, bobY + 1);
+            if (pk.label) {
+              ctx.font = 'bold 10.5px "Microsoft YaHei", sans-serif';
+              ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+              ctx.lineWidth = 2.8;
+              ctx.strokeText(pk.label, 0, bobY - 20);
+              ctx.fillStyle = col;
+              ctx.fillText(pk.label, 0, bobY - 20);
+            }
+            ctx.restore();
+          }
+        });
+      }
+    }
+    if (mp && mp.partner) {
+      const partner = mp.partner;
+      drawList.push({
+        y: partner.y,
+        fn: () => {
+          const isPvp = mp.mode === 'pvp';
+          const revTime = mp.reviveTime || 2.2;
+          const revRad = mp.reviveRadius || 72;
+          // Downed rescue beacon ring
+          if (partner.downed) {
+            const frac = Math.max(0, Math.min(1, (partner.reviveProgress || 0) / revTime));
+            ctx.save();
+            ctx.translate(partner.x, partner.y);
+            ctx.strokeStyle = '#fbbf24';
+            ctx.lineWidth = 2.5;
+            ctx.globalAlpha = 0.65 + 0.25 * Math.sin(time * 8);
+            ctx.setLineDash([10, 6]);
+            ctx.beginPath(); ctx.arc(0, 0, revRad, time * 0.8, time * 0.8 + Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            if (frac > 0.01) {
+              ctx.strokeStyle = '#34d399';
+              ctx.lineWidth = 5;
+              ctx.globalAlpha = 0.95;
+              ctx.beginPath();
+              ctx.arc(0, 0, revRad - 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+          // Draw partner sprite safely
+          const safePartner = {
+            ...partner,
+            stats: partner.stats || { orbitalCount: 0 },
+            afterimages: Array.isArray(partner.afterimages)
+              ? partner.afterimages.map((ai) => ({ ...ai, life: ai.life !== undefined ? ai.life : (ai.alpha || 0) }))
+              : []
+          };
+          ctx.save();
+          if (partner.downed) ctx.globalAlpha = 0.55;
+          XLY.Sprites.drawPlayer(ctx, safePartner, time);
+          ctx.restore();
+
+          // Overhead nameplate & compact HP/shield bar
+          ctx.save();
+          const barW = 46;
+          const barH = 5;
+          const bx = partner.x - barW / 2;
+          const by = partner.y - 36;
+          const hpFrac = Math.max(0, Math.min(1, (partner.hp || 0) / Math.max(1, partner.maxHp || 1)));
+          const shFrac = Math.max(0, Math.min(1, (partner.shield || 0) / Math.max(1, partner.maxShield || 4)));
+          ctx.fillStyle = 'rgba(10, 14, 24, 0.86)';
+          ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+          ctx.fillStyle = partner.downed ? '#fbbf24' : (isPvp ? '#f43f5e' : '#34d399');
+          ctx.fillRect(bx, by, barW * hpFrac, barH);
+          if ((partner.shield || 0) > 0) {
+            ctx.fillStyle = isPvp ? '#fbbf24' : '#38bdf8';
+            ctx.fillRect(bx, by - 4, barW * shFrac, 3);
+          }
+          ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+          ctx.lineWidth = 3;
+          const tag = partner.downed ? `⚠ ${partner.name || '队友'} (待救援)` : (partner.name || (isPvp ? '对手' : '队友'));
+          ctx.strokeText(tag, partner.x, by - 8);
+          ctx.fillStyle = partner.downed ? '#fde047' : (isPvp ? '#fda4af' : '#67e8f9');
+          ctx.fillText(tag, partner.x, by - 8);
+          ctx.restore();
+        }
+      });
+    }
     for (const pr of room.props) {
       if (pr.broken) continue;
       const prHl = nearest && nearest.kind === 'prop' && nearest.obj.id === pr.id;
@@ -1090,11 +1191,89 @@
           ctx.restore();
         }
         XLY.Sprites.drawPlayer(ctx, p, time);
+        if (mp && mp.mode === 'coop' && mp.p1Downed) {
+          const revTime = mp.reviveTime || 2.2;
+          const revRad = mp.reviveRadius || 72;
+          const frac = Math.max(0, Math.min(1, (mp.p1ReviveProgress || 0) / revTime));
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.strokeStyle = '#fb7185';
+          ctx.lineWidth = 2.6;
+          ctx.globalAlpha = 0.72 + 0.25 * Math.sin(time * 9);
+          ctx.setLineDash([10, 6]);
+          ctx.beginPath(); ctx.arc(0, 0, revRad, -time * 0.9, -time * 0.9 + Math.PI * 2); ctx.stroke();
+          ctx.setLineDash([]);
+          if (frac > 0.01) {
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 5;
+            ctx.globalAlpha = 0.95;
+            ctx.beginPath();
+            ctx.arc(0, 0, revRad - 5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac);
+            ctx.stroke();
+          }
+          ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+          ctx.lineWidth = 3;
+          ctx.strokeText('⚠ 倒地！等待队友救援', 0, -44);
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('⚠ 倒地！等待队友救援', 0, -44);
+          ctx.restore();
+        }
       }
     });
 
     drawList.sort((a, b) => a.y - b.y);
     for (const item of drawList) item.fn();
+
+    // Multiplayer PvP Shrinking Abyssal Storm Ring & Round Banner Overlay
+    if (mp) {
+      if (mp.mode === 'pvp' && mp.stormActive) {
+        const sr = Math.max(24, Number(mp.stormRadius) || 95);
+        ctx.save();
+        ctx.fillStyle = 'rgba(159, 18, 57, 0.26)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(C.CANVAS_W, 0);
+        ctx.lineTo(C.CANVAS_W, C.CANVAS_H);
+        ctx.lineTo(0, C.CANVAS_H);
+        ctx.closePath();
+        ctx.moveTo(C.CENTER_X + sr, C.CENTER_Y);
+        ctx.arc(C.CENTER_X, C.CENTER_Y, sr, 0, Math.PI * 2, true);
+        ctx.fill('evenodd');
+        ctx.strokeStyle = `rgba(244, 63, 94, ${0.72 + 0.24 * Math.sin(time * 8)})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(C.CENTER_X, C.CENTER_Y, sr, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.8)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath(); ctx.arc(C.CENTER_X, C.CENTER_Y, sr + 4, time * 0.7, time * 0.7 + Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+      if ((mp.roundBannerTimer || 0) > 0) {
+        const bAlpha = Math.min(1, mp.roundBannerTimer / 0.35);
+        const bannerText = mp.roundBannerText || (mp.mode === 'pvp'
+          ? `⚔ 第 ${mp.round || 1} 局 · 我方 ${mp.p1Wins || 0} : 对手 ${mp.p2Wins || 0}`
+          : `🤝 联机刷关 · 搭档 ${mp.partner ? mp.partner.name : ''}`);
+        ctx.save();
+        ctx.globalAlpha = bAlpha;
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.86)';
+        ctx.fillRect(C.CENTER_X - 210, 108, 420, 48);
+        ctx.fillStyle = mp.mode === 'pvp' ? '#f43f5e' : '#38bdf8';
+        ctx.fillRect(C.CENTER_X - 210, 108, 420, 2.5);
+        ctx.fillRect(C.CENTER_X - 210, 154, 420, 2.5);
+        ctx.font = '900 20px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.strokeStyle = 'rgba(0,0,0,0.9)';
+        ctx.lineWidth = 4;
+        ctx.strokeText(bannerText, C.CENTER_X, 132);
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(bannerText, C.CENTER_X, 132);
+        ctx.restore();
+      }
+    }
 
     // Auto-aim target lock brackets (touch mode)
     if (state.isTouchMode && state.lockedEnemyId) {
@@ -1279,39 +1458,50 @@
     }
 
     // Bullets (upgraded glowing plasma ribbons + class-distinct silhouettes + power-tier overdrive bloom)
+    const fastBulletTrails = room.bullets.length > 55;
     for (const b of room.bullets) {
       // Tapered luminous plasma ribbon for player projectiles
       if (b.fromPlayer && b.trail && b.trail.length > 1) {
         const ptBoost = 1 + Math.min(0.65, (b.powerTier || 0) * 0.14) + (b.isSuperShot ? 0.25 : 0);
         ctx.save();
         ctx.lineCap = 'round';
-        for (let i = 1; i < b.trail.length; i++) {
-          const frac = i / b.trail.length;
-          ctx.strokeStyle = b.glow || b.color;
-          ctx.globalAlpha = frac * 0.46;
-          ctx.lineWidth = Math.max(1.8, b.radius * 1.45 * frac * ptBoost);
+        if (fastBulletTrails) {
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = 0.62;
+          ctx.lineWidth = Math.max(1.8, b.radius * 1.1 * ptBoost);
           ctx.beginPath();
-          ctx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y);
-          ctx.lineTo(b.trail[i].x, b.trail[i].y);
+          ctx.moveTo(b.trail[0].x, b.trail[0].y);
+          ctx.lineTo(b.x, b.y);
           ctx.stroke();
-          if (frac > 0.45) {
-            ctx.strokeStyle = '#ffffff';
-            ctx.globalAlpha = (frac - 0.35) * 0.52;
-            ctx.lineWidth = Math.max(1, b.radius * 0.42 * frac);
+        } else {
+          for (let i = 1; i < b.trail.length; i++) {
+            const frac = i / b.trail.length;
+            ctx.strokeStyle = b.glow || b.color;
+            ctx.globalAlpha = frac * 0.46;
+            ctx.lineWidth = Math.max(1.8, b.radius * 1.45 * frac * ptBoost);
+            ctx.beginPath();
+            ctx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y);
+            ctx.lineTo(b.trail[i].x, b.trail[i].y);
             ctx.stroke();
+            if (frac > 0.45) {
+              ctx.strokeStyle = '#ffffff';
+              ctx.globalAlpha = (frac - 0.35) * 0.52;
+              ctx.lineWidth = Math.max(1, b.radius * 0.42 * frac);
+              ctx.stroke();
+            }
           }
+          ctx.strokeStyle = b.color;
+          ctx.globalAlpha = 0.72;
+          ctx.lineWidth = Math.max(1.8, b.radius * 1.05 * ptBoost);
+          ctx.beginPath();
+          ctx.moveTo(b.trail[b.trail.length - 1].x, b.trail[b.trail.length - 1].y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.globalAlpha = 0.65;
+          ctx.lineWidth = Math.max(1, b.radius * 0.38);
+          ctx.stroke();
         }
-        ctx.strokeStyle = b.color;
-        ctx.globalAlpha = 0.72;
-        ctx.lineWidth = Math.max(1.8, b.radius * 1.05 * ptBoost);
-        ctx.beginPath();
-        ctx.moveTo(b.trail[b.trail.length - 1].x, b.trail[b.trail.length - 1].y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.globalAlpha = 0.65;
-        ctx.lineWidth = Math.max(1, b.radius * 0.38);
-        ctx.stroke();
         ctx.restore();
       }
       ctx.save();
@@ -1319,12 +1509,7 @@
       // High-tier / Super-shot overdrive energy halo
       if (b.fromPlayer && ((b.powerTier || 0) >= 2 || b.isSuperShot) && !b.flame) {
         const haloR = b.radius * ((b.powerTier || 0) >= 4 || b.isSuperShot ? 2.45 : 2.05);
-        const hg = ctx.createRadialGradient(0, 0, b.radius * 0.3, 0, 0, haloR);
-        hg.addColorStop(0, `${b.color || '#fde047'}66`);
-        hg.addColorStop(0.55, `${b.glow || b.color || '#f59e0b'}28`);
-        hg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = hg;
-        ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.fill();
+        drawGlow(ctx, 0, 0, haloR, b.color || '#fde047', 0.42);
       }
       if (b.boomerang) {
         ctx.rotate(time * 22);
@@ -1356,12 +1541,7 @@
         ctx.fillStyle = '#ffffff';
         ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(5, -5); ctx.lineTo(7, 0); ctx.lineTo(5, 5); ctx.closePath(); ctx.fill();
       } else if (b.singularity) {
-        const sg = ctx.createRadialGradient(0, 0, b.radius * 0.3, 0, 0, b.radius * 2.1);
-        sg.addColorStop(0, '#090218');
-        sg.addColorStop(0.5, 'rgba(168, 85, 247, 0.55)');
-        sg.addColorStop(1, 'rgba(168, 85, 247, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath(); ctx.arc(0, 0, b.radius * 2.1, 0, Math.PI * 2); ctx.fill();
+        drawGlow(ctx, 0, 0, b.radius * 2.1, '#a855f7', 0.65);
         ctx.rotate(time * 9);
         ctx.strokeStyle = '#e879f9';
         ctx.lineWidth = 2.2;
@@ -1390,15 +1570,8 @@
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(0, 0, b.radius, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (b.flame) {
-        ctx.globalAlpha = Math.max(0.22, Math.min(0.86, b.life * 1.7));
-        const fg = ctx.createRadialGradient(0, 0, 1, 0, 0, b.radius * 1.25);
-        fg.addColorStop(0, '#ffffff');
-        fg.addColorStop(0.35, b.life > 0.28 ? '#fef08a' : '#fb923c');
-        fg.addColorStop(0.8, '#ea580c88');
-        fg.addColorStop(1, 'rgba(234,88,12,0)');
-        ctx.fillStyle = fg;
-        ctx.beginPath(); ctx.arc(0, 0, b.radius * 1.25, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
+        const flameAlpha = Math.max(0.22, Math.min(0.86, b.life * 1.7));
+        drawGlow(ctx, 0, 0, b.radius * 1.25, b.life > 0.28 ? '#fef08a' : '#fb923c', flameAlpha);
       } else if (b.isMissile) {
         ctx.rotate(Math.atan2(b.vy, b.vx));
         ctx.fillStyle = '#fb923c';
@@ -1409,13 +1582,7 @@
         ctx.beginPath(); ctx.moveTo(-9, -3); ctx.lineTo(-15 - Math.random() * 4, 0); ctx.lineTo(-9, 3); ctx.closePath(); ctx.fill();
       } else if (b.solarBlast) {
         ctx.rotate(time * 6);
-        const sg = ctx.createRadialGradient(0, 0, b.radius * 0.2, 0, 0, b.radius * 2.15);
-        sg.addColorStop(0, '#ffffff');
-        sg.addColorStop(0.38, '#fef08a');
-        sg.addColorStop(0.7, 'rgba(251, 146, 60, 0.55)');
-        sg.addColorStop(1, 'rgba(234, 88, 12, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath(); ctx.arc(0, 0, b.radius * 2.15, 0, Math.PI * 2); ctx.fill();
+        drawGlow(ctx, 0, 0, b.radius * 2.15, '#fb923c', 0.72);
         ctx.fillStyle = '#fef08a';
         ctx.strokeStyle = '#ea580c';
         ctx.lineWidth = 2.6;
@@ -1952,9 +2119,12 @@
     renderRoom(ctx, room, floor.biomeId, state, time);
 
     const renderQuality = (XLY.Save && XLY.Save.data && XLY.Save.data.settings && XLY.Save.data.settings.renderQuality) || 'ultra';
-    renderShadowsAndAO(ctx, state, room, time);
-    renderDynamicLighting(ctx, state, room, biome, time, renderQuality);
-    renderBloomAndShafts(ctx, state, room, biome, time, renderQuality);
+    const lightingOn = !(XLY.Save && XLY.Save.data && XLY.Save.data.settings && XLY.Save.data.settings.lightingEnabled === false);
+    if (lightingOn) {
+      renderShadowsAndAO(ctx, state, room, time);
+      renderDynamicLighting(ctx, state, room, biome, time, renderQuality);
+      renderBloomAndShafts(ctx, state, room, biome, time, renderQuality);
+    }
 
     // Biome atmospheric ambient particles + Dynamic AAA Weather Overlay
     const weather = state.weather || (XLY.City && XLY.City.pickWeatherForBiome ? XLY.City.pickWeatherForBiome(floor.biomeId) : null);
@@ -2347,6 +2517,41 @@
 
     // Live Survivor.io Radar during Endless Swarm Arena!
     const activeRoom = floor.rooms && floor.rooms[currentKey];
+    if ((floor.isPvp || (activeRoom && activeRoom.type === 'pvp_arena')) && state && state.mp) {
+      ctx.fillStyle = 'rgba(12, 16, 28, 0.88)';
+      ctx.fillRect(4, 4, w - 8, h - 8);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(4, 4, w - 8, h - 8);
+      const mapX = (wx) => 8 + ((wx - C.ROOM_MIN_X) / Math.max(1, C.ROOM_MAX_X - C.ROOM_MIN_X)) * (w - 16);
+      const mapY = (wy) => 8 + ((wy - C.ROOM_MIN_Y) / Math.max(1, C.ROOM_MAX_Y - C.ROOM_MIN_Y)) * (h - 16);
+      if (state.mp.stormActive) {
+        const rx = ((state.mp.stormRadius || 95) / Math.max(1, C.ROOM_MAX_X - C.ROOM_MIN_X)) * (w - 16);
+        const ry = ((state.mp.stormRadius || 95) / Math.max(1, C.ROOM_MAX_Y - C.ROOM_MIN_Y)) * (h - 16);
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(mapX(C.CENTER_X), mapY(C.CENTER_Y), rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (const pk of (state.mp.pvpPickups || [])) {
+        ctx.fillStyle = pk.color || '#fde047';
+        ctx.fillRect(mapX(pk.x) - 2, mapY(pk.y) - 2, 4, 4);
+      }
+      if (state.mp.partner) {
+        ctx.fillStyle = '#f43f5e';
+        ctx.beginPath(); ctx.arc(mapX(state.mp.partner.x), mapY(state.mp.partner.y), 3.8, 0, Math.PI * 2); ctx.fill();
+      }
+      if (state.player) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(mapX(state.player.x), mapY(state.player.y), 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.font = 'bold 9px sans-serif';
+      ctx.fillStyle = '#bae6fd';
+      ctx.textAlign = 'left';
+      ctx.fillText(`PVP R${state.mp.round || 1} (${state.mp.p1Wins || 0}:${state.mp.p2Wins || 0})`, 9, 14);
+      return;
+    }
     if (floor.isEndless && activeRoom && activeRoom.type === 'endless_arena' && state) {
       ctx.fillStyle = 'rgba(10, 14, 24, 0.85)';
       ctx.fillRect(4, 4, w - 8, h - 8);

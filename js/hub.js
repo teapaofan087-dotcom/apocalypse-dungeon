@@ -1589,7 +1589,19 @@
   function spawnHubEvent(state, forcedId) {
     if (!state || !state.floor || !state.floor.rooms || !XLY.StoryData || !Array.isArray(XLY.StoryData.HUB_EVENTS)) return null;
     const list = XLY.StoryData.HUB_EVENTS;
-    const ev = forcedId ? list.find((x) => x.id === forcedId) : list[Math.floor(Math.random() * list.length)];
+    let ev = null;
+    if (forcedId) {
+      ev = list.find((x) => x.id === forcedId);
+    } else {
+      const zoneFeatMap = { hub_fishing: 'fishing', hub_kitchen: 'kitchen', hub_citadel: 'citadel' };
+      const avail = list.filter((x) => {
+        const fid = zoneFeatMap[x.zoneKey];
+        if (!fid || !XLY.Progression || !XLY.Progression.getHubFeatureUnlockState) return true;
+        return XLY.Progression.getHubFeatureUnlockState(fid, XLY.Save && XLY.Save.data).unlocked;
+      });
+      const pool = avail.length > 0 ? avail : list.filter((x) => x.zoneKey === 'hub');
+      ev = pool[Math.floor(Math.random() * pool.length)] || list[0];
+    }
     if (!ev) return null;
     Object.keys(state.floor.rooms).forEach((rk) => {
       const rm = state.floor.rooms[rk];

@@ -59,6 +59,7 @@
     wells: [],
     floatingTexts: [],
     mouse: { x: C.CENTER_X, y: C.CENTER_Y },
+    mouseIdleTimer: 0,
     input: { left: false, right: false, up: false, down: false, arrowUp: false, arrowDown: false, arrowLeft: false, arrowRight: false, moveX: 0, moveY: 0, firing: false, touchFiring: false, manualAim: false },
     onBanner: (rLabel, title, sub, rarity) => XLY.UI.showPickupBanner(rLabel, title, sub, rarity),
     onGameOver: () => startDefeatSequence(),
@@ -93,7 +94,8 @@
     worldAnims: [],
     zoneTransition: null,
     wadAnchor: null,
-    endless: null
+    endless: null,
+    mp: null
   };
 
   const RANDOM_NAMES = ['星火', '夜枭', '赤鸦', '霜刃', '灰狼', '铁心', '零号', '逆光', '烬影', '孤辰'];
@@ -106,7 +108,22 @@
   let profileReturnTarget = 'hub';
   let cityReturnTarget = 'hub';
 
+  function ensureFeatureUnlocked(featureId) {
+    if (!XLY.Progression || !XLY.Progression.getHubFeatureUnlockState) return true;
+    const st = XLY.Progression.getHubFeatureUnlockState(featureId, XLY.Save && XLY.Save.data);
+    if (!st || st.unlocked) return true;
+    if (XLY.Audio && XLY.Audio.playUiClick) XLY.Audio.playUiClick();
+    if (state.player && XLY.Combat && XLY.Combat.addFloat) {
+      XLY.Combat.addFloat(state, state.player.x, state.player.y - 36, `🔒 ${st.name}未解锁`, '#fb7185', 14);
+    }
+    if (XLY.UI && XLY.UI.showPickupBanner) {
+      XLY.UI.showPickupBanner('FEATURE LOCKED', `🔒 ${st.name}未解锁`, st.hint, 'cursed');
+    }
+    return false;
+  }
+
   function openLeisureModal(tab) {
+    if (!ensureFeatureUnlocked(tab === 'cook' ? 'kitchen' : 'fishing')) return;
     if (tab && XLY.UI.setLeisureTab) XLY.UI.setLeisureTab(tab);
     if (XLY.Hub) XLY.Hub.cancelActiveActivity(state);
     if (XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
@@ -177,9 +194,157 @@
 
   let bagReturnMode = 'hub';
   let armoryReturnMode = 'hub';
+  let mpReturnMode = 'title';
+  let mpLobbyMode = 'coop';
+  let lastMpConfig = null;
+  let mpUnsubscribe = null;
+
+  function cleanupMultiplayer(shouldDisconnect) {
+    if (state.mp) {
+      state.mp.active = false;
+      state.mp = null;
+    }
+    if (shouldDisconnect && XLY.Multiplayer && XLY.Multiplayer.disconnect) {
+      XLY.Multiplayer.disconnect();
+    }
+  }
+
+  function setMpMsg(text, isOk) {
+    const el = XLY.UI && XLY.UI.$ ? XLY.UI.$('mp-msg') : null;
+    if (!el) return;
+    el.style.color = isOk ? '#6ee7b7' : '#fb7185';
+    el.textContent = text || '';
+  }
+
+  function openMpModal(returnMode) {
+    mpReturnMode = returnMode || (state.mode === 'hub' ? 'hub' : 'title');
+    state.mode = 'mp_lobby';
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    setMpMsg('', true);
+    if (XLY.UI.setMpLobbyMode) XLY.UI.setMpLobbyMode(mpLobbyMode);
+    if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    if (XLY.Multiplayer && XLY.Multiplayer.probeRelay) {
+      XLY.Multiplayer.probeRelay().then(() => {
+        if (state.mode === 'mp_lobby' && XLY.UI.renderMpLobby) {
+          XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+        }
+      }).catch(() => {});
+    }
+    XLY.UI.showScreen('screen-mp');
+  }
+
+  function closeMpModal() {
+    if (XLY.Audio) XLY.Audio.playUiClick();
+    if (mpReturnMode === 'hub') {
+      enterHub({ preservePos: true, silent: true });
+    } else {
+      state.mode = 'title';
+      XLY.UI.renderTitleResume();
+      XLY.UI.showScreen('screen-title');
+    }
+  }
+
+  function collapseHubDropdown() {
+    if (typeof document === 'undefined') return;
+    const wrap = document.querySelector('#hub-bar .hub-bar-btns');
+    const tBtn = document.getElementById('btn-hub-menu-toggle');
+    if (wrap) wrap.classList.add('collapsed');
+    if (tBtn) tBtn.textContent = '快捷 ▾';
+  }
+
+  function startMultiplayerMatch(modeRaw, opts) {
+    if (!XLY.Multiplayer) return false;
+    collapseHubDropdown();
+    hideTutorialBox();
+    const o = opts || {};
+    const mode = modeRaw === 'pvp' ? 'pvp' : 'coop';
+    const selEl = XLY.UI && XLY.UI.$ ? XLY.UI.$('mp-biome-select') : null;
+    let biomeId = o.biomeId || (selEl && selEl.value) || 'vault';
+    if (!XLY.BIOMES || !XLY.BIOMES[biomeId]) biomeId = 'vault';
+
+    const sess = XLY.Multiplayer.getSession ? XLY.Multiplayer.getSession() : { connected: false };
+    const useBot = Boolean(o.useBot || !sess.connected);
+    if (useBot) {
+      XLY.Multiplayer.startBotSession(mode, { biomeId, botCharId: o.botCharId, botWeaponId: o.botWeaponId });
+    }
+    lastMpConfig = { mode, biomeId, useBot };
+
+    const onMatchEnd = (res) => {
+      const r = res || {};
+      const shards = r.rewardShards !== undefined ? Number(r.rewardShards) : Number(r.shards || 0);
+      const alreadyCredited = Boolean(state.mp && state.mp._shardsCredited);
+      if (!alreadyCredited && shards > 0 && XLY.Save && XLY.Save.data) {
+        XLY.Save.data.shards = (Number(XLY.Save.data.shards) || 0) + shards;
+        if (state.player) state.player.runShards = (state.player.runShards || 0) + shards;
+      }
+      if (XLY.Save && XLY.Save.persist) XLY.Save.persist(XLY.Save.data);
+      checkAchievements();
+      state.mode = 'end';
+      clearInputs();
+      if (XLY.Touch) XLY.Touch.resetInputs(state);
+      cleanupMultiplayer(false);
+      if (XLY.UI && XLY.UI.renderEnd) {
+        XLY.UI.renderEnd(Boolean(r.victory), state, null, { mpResult: r });
+      }
+      if (XLY.UI && XLY.UI.showScreen) XLY.UI.showScreen('screen-end');
+    };
+
+    if (mode === 'coop') {
+      if (XLY.Progression && XLY.Progression.getChapterUnlockState && !XLY.Progression.getChapterUnlockState(biomeId, XLY.Save.data).unlocked) {
+        biomeId = 'vault';
+      }
+      startChapter(biomeId);
+      XLY.Multiplayer.initMatch(state, 'coop', { biomeId, isBot: useBot, onMatchEnd });
+      if (XLY.UI && XLY.UI.showPickupBanner) {
+        XLY.UI.showPickupBanner('CO-OP EXPEDITION', `🤝 多人联机刷关 · ${XLY.BIOMES[biomeId].name}`, '敌血 1.55x · 倒地靠近 2.2s 可互救！', 'epic');
+      }
+      return true;
+    }
+
+    // PvP BO3 Arena Match
+    setHubMode(false);
+    clearTempEffects();
+    state.biomeId = biomeId;
+    state.isDaily = false;
+    state.isEndless = false;
+    state.endlessFloor = 0;
+    state.endless = null;
+    state.route = null;
+    state.kills = 0;
+    state.difficulty = XLY.Save.data.settings.difficulty || 'normal';
+    state.player = XLY.Combat.createPlayer(XLY.Save.data, state.difficulty);
+    const arena = XLY.Multiplayer.createPvpArenaRoom(biomeId);
+    state.floor = {
+      biomeId,
+      nodeType: 'pvp_arena',
+      depth: 0,
+      mutator: null,
+      isPvp: true,
+      rooms: { arena },
+      currentKey: 'arena',
+      exitRoomKey: 'arena'
+    };
+    state.currentRoom = arena;
+    state.mode = 'playing';
+    XLY.Multiplayer.initMatch(state, 'pvp', { biomeId, isBot: useBot, setupRoom: false, onMatchEnd });
+    if (XLY.Audio) XLY.Audio.startBgm(biomeId, 'boss');
+    if (XLY.UI && XLY.UI.showScreen) XLY.UI.showScreen(null);
+    if (XLY.UI && XLY.UI.updateHud) XLY.UI.updateHud(state);
+    if (miniCtx && XLY.Renderer && XLY.Renderer.renderMinimap) {
+      XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator, state);
+    }
+    if (XLY.UI && XLY.UI.showPickupBanner) {
+      XLY.UI.showPickupBanner('PVP DUEL BO3', `⚔ 联机对战竞技场 · ${XLY.BIOMES[biomeId].name}`, '三局两胜 · 中央每 9s 刷新补给 · 28s 启动深渊缩圈！', 'legendary');
+    }
+    return true;
+  }
 
   function openArmoryModal(returnMode) {
-    armoryReturnMode = returnMode || (state.mode === 'pause' ? 'pause' : (state.mode === 'title' ? 'title' : (state.mode === 'sanctuary' ? 'sanctuary' : 'hub')));
+    collapseHubDropdown();
+    const resolvedMode = returnMode || (state.mode === 'pause' ? 'pause' : (state.mode === 'title' ? 'title' : (state.mode === 'sanctuary' ? 'sanctuary' : 'hub')));
+    if (resolvedMode !== 'pause' && !ensureFeatureUnlocked('armory')) return;
+    armoryReturnMode = resolvedMode;
     if (armoryReturnMode === 'hub' && state.player && state.player.weapons && state.player.weapons[state.player.activeWeaponIdx] && XLY.UI.setSelectedArmoryWeapon) {
       const curW = state.player.weapons[state.player.activeWeaponIdx];
       const baseId = (XLY.WeaponUpgrade && XLY.WeaponUpgrade.getBaseWeaponId) ? XLY.WeaponUpgrade.getBaseWeaponId(curW) : curW.id;
@@ -251,6 +416,7 @@
   }
 
   function openCityModal(returnTarget) {
+    if (!ensureFeatureUnlocked('citadel')) return;
     cityReturnTarget = returnTarget || 'hub';
     state.mode = 'city';
     clearInputs();
@@ -676,6 +842,7 @@
 
   function enterHub(opts) {
     const o = opts || {};
+    cleanupMultiplayer(true);
     clearTempEffects();
     setHubMode(true);
     state.mode = 'hub';
@@ -744,9 +911,11 @@
   }
 
   function switchHubZone(zoneKey, fromDir) {
+    const zoneFeatureMap = { hub_fishing: 'fishing', hub_kitchen: 'kitchen', hub_citadel: 'citadel' };
+    if (zoneFeatureMap[zoneKey] && !ensureFeatureUnlocked(zoneFeatureMap[zoneKey])) return false;
     if (!state.floor || !state.floor.rooms || !state.floor.rooms[zoneKey]) {
       enterHub({ zone: zoneKey, silent: true });
-      return;
+      return true;
     }
     if (XLY.Hub && XLY.Hub.cancelActiveActivity) XLY.Hub.cancelActiveActivity(state);
     if (XLY.UI && XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
@@ -786,6 +955,7 @@
     if (XLY.Audio && XLY.Audio.playZoneWarp) XLY.Audio.playZoneWarp();
     if (XLY.UI && XLY.UI.syncHubZoneBar) XLY.UI.syncHubZoneBar(zoneKey);
     if (XLY.UI && XLY.UI.updateHud) XLY.UI.updateHud(state);
+    return true;
   }
 
   function openPlotDock(ped) {
@@ -859,6 +1029,7 @@
   }
 
   function openFreeBuildDock() {
+    if (!ensureFeatureUnlocked('citadel')) return;
     if (!XLY.City || !XLY.UI.openWorldActionDock) return;
     if (state.hubZoneKey !== 'hub_citadel') {
       switchHubZone('hub_citadel');
@@ -1233,6 +1404,7 @@
     }
 
     if (ped.id === 'hub_upgrade') {
+      collapseHubDropdown();
       state.prevMode = 'hub';
       state.mode = 'sanctuary';
       XLY.UI.renderSanctuary(() => startChapter('vault'));
@@ -1712,7 +1884,9 @@
       const dy = d.row * C.TILE_SIZE + 32;
       if (Math.hypot(p.x - dx, p.y - dy) < 44) {
         if (state.mode === 'hub') {
-          switchHubZone(info.target, dir);
+          if (switchHubZone(info.target, dir) === false) {
+            state.transitionCooldown = 0.6;
+          }
         } else {
           XLY.Audio.playDoorOpen();
           enterRoom(info.target, dir);
@@ -1770,6 +1944,7 @@
 
   function finishRun(victory) {
     if (state.mode === 'end') return;
+    cleanupMultiplayer(true);
     state.mode = 'end';
     state.input.firing = false;
     if (XLY.Touch) XLY.Touch.resetInputs(state);
@@ -1926,6 +2101,116 @@
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
       startEndlessRun();
     });
+    $('btn-title-mp').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openMpModal('title');
+    });
+    $('btn-hub-mp').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      openMpModal('hub');
+    });
+    $('mp-tab-coop').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      mpLobbyMode = 'coop';
+      if (XLY.UI.setMpLobbyMode) XLY.UI.setMpLobbyMode('coop');
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: 'coop' });
+    });
+    $('mp-tab-pvp').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      mpLobbyMode = 'pvp';
+      if (XLY.UI.setMpLobbyMode) XLY.UI.setMpLobbyMode('pvp');
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: 'pvp' });
+    });
+    $('btn-mp-create').addEventListener('click', async () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!XLY.Multiplayer) return;
+      const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
+      const res = await XLY.Multiplayer.createRoom({ mode: mpLobbyMode, biomeId });
+      if (res && res.ok) {
+        setMpMsg(`已创建房间 ${res.code}（${res.transport === 'relay' ? '局域网中继' : '同浏览器双开'}），把房间码发给好友即可加入！`, true);
+      } else {
+        setMpMsg('创建房间失败：当前环境无可用中继或广播通道，可使用公网 P2P 或 AI 搭档。', false);
+      }
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    $('btn-mp-join').addEventListener('click', async () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!XLY.Multiplayer) return;
+      const code = ($('input-mp-join-code') && $('input-mp-join-code').value) || '';
+      const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
+      const res = await XLY.Multiplayer.joinRoom(code, { mode: mpLobbyMode, biomeId });
+      if (res && res.ok) {
+        if (res.mode) mpLobbyMode = res.mode;
+        setMpMsg(`已加入房间 ${res.code}！点击「开始联机出发」同步进入战场。`, true);
+      } else {
+        setMpMsg(`加入失败：${(res && res.error) || '请检查房间码是否正确'}`, false);
+      }
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    $('btn-mp-disconnect').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      cleanupMultiplayer(true);
+      setMpMsg('已断开联机房间。', true);
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    $('btn-mp-p2p-offer').addEventListener('click', async () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!XLY.Multiplayer) return;
+      setMpMsg('正在收集公网 WebRTC ICE 候选地址…', true);
+      const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
+      const res = await XLY.Multiplayer.createP2POffer({ mode: mpLobbyMode, biomeId });
+      if (res && res.ok) {
+        const box = $('mp-p2p-code');
+        if (box) box.value = res.offerCode;
+        setMpMsg('公网邀请码已生成！复制发给好友，对方生成应答码后粘贴回此处点击「接受邀请/应答码」。', true);
+      } else {
+        setMpMsg(`生成邀请码失败：${(res && res.error) || '浏览器不支持 WebRTC'}`, false);
+      }
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    $('btn-mp-p2p-accept').addEventListener('click', async () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!XLY.Multiplayer) return;
+      const box = $('mp-p2p-code');
+      const raw = (box && box.value) ? box.value.trim() : '';
+      if (!raw) {
+        setMpMsg('请先在文本框内粘贴 XLY-OFFER:... 或 XLY-ANSWER:... 联机码。', false);
+        return;
+      }
+      if (raw.startsWith('XLY-ANSWER:')) {
+        const res = await XLY.Multiplayer.acceptP2PAnswer(raw);
+        if (res && res.ok) setMpMsg('P2P 应答码已确认，直连通道建立中！', true);
+        else setMpMsg(`应答码无效：${(res && res.error) || '请确认已先生成邀请码'}`, false);
+      } else {
+        const res = await XLY.Multiplayer.acceptP2POffer(raw);
+        if (res && res.ok) {
+          if (res.mode) mpLobbyMode = res.mode;
+          if (box) box.value = res.answerCode;
+          setMpMsg('已生成应答码！请将文本框中的 XLY-ANSWER:... 复制发回房主。', true);
+        } else {
+          setMpMsg(`邀请码无效：${(res && res.error) || '格式错误'}`, false);
+        }
+      }
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    $('btn-mp-start-match').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
+      startMultiplayerMatch(mpLobbyMode, { biomeId, useBot: false });
+    });
+    $('btn-mp-start-bot').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
+      startMultiplayerMatch(mpLobbyMode, { biomeId, useBot: true });
+    });
+    $('btn-mp-close').addEventListener('click', () => closeMpModal());
+    if (XLY.Multiplayer && XLY.Multiplayer.onStateChange && !mpUnsubscribe) {
+      mpUnsubscribe = XLY.Multiplayer.onStateChange(() => {
+        if (state.mode === 'mp_lobby' && XLY.UI.renderMpLobby) {
+          XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+        }
+      });
+    }
     $('btn-chapters-endless').addEventListener('click', () => {
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
       startEndlessRun();
@@ -2255,6 +2540,21 @@
       cycleRenderQuality();
       XLY.UI.renderPause(state);
     });
+    const toggleLighting = () => {
+      const cur = !(XLY.Save.data.settings && XLY.Save.data.settings.lightingEnabled === false);
+      XLY.Save.setLightingEnabled(!cur);
+      if (XLY.Renderer && XLY.Renderer.clearCaches) XLY.Renderer.clearCaches();
+    };
+    $('ctrl-lighting').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      toggleLighting();
+      refreshControlsModal();
+    });
+    $('toggle-lighting').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      toggleLighting();
+      XLY.UI.renderPause(state);
+    });
     $('btn-enter-layout-editor').addEventListener('click', () => {
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
       startLayoutEdit('controls');
@@ -2345,25 +2645,9 @@
         XLY.UI.renderSanctuary(() => startChapter('vault'));
       });
     });
-    $('btn-soul-forge').addEventListener('click', () => {
-      if (!XLY.Progression || !XLY.Progression.rollSoulForge) return;
-      const res = XLY.Progression.rollSoulForge(XLY.Save.data);
-      const statusEl = $('soul-forge-status');
-      if (res.ok) {
-        XLY.Audio.playRelic();
-        if (statusEl) {
-          statusEl.textContent = `${res.title} — ${res.desc}`;
-          statusEl.style.color = res.color || '#fde68a';
-        }
-        checkAchievements();
-      } else if (statusEl) {
-        statusEl.textContent = res.error;
-        statusEl.style.color = '#fb7185';
-      }
-      XLY.UI.renderSanctuary(() => startChapter('vault'));
-    });
     $('btn-hub-title').addEventListener('click', () => {
       XLY.Audio.playUiClick();
+      cleanupMultiplayer(true);
       setHubMode(false);
       XLY.Audio.stopBgm();
       state.mode = 'title';
@@ -2676,7 +2960,17 @@
     $('btn-end-sanctuary').addEventListener('click', () => {
       enterHub();
     });
-    $('btn-end-retry').addEventListener('click', () => (state.isEndless ? startEndlessRun() : (state.isDaily ? startDailyRun() : startChapter(state.biomeId))));
+    $('btn-end-retry').addEventListener('click', () => {
+      if (lastMpConfig && state.floor && state.floor.isPvp) {
+        startMultiplayerMatch('pvp', lastMpConfig);
+      } else if (state.isEndless) {
+        startEndlessRun();
+      } else if (state.isDaily) {
+        startDailyRun();
+      } else {
+        startChapter(state.biomeId);
+      }
+    });
     $('btn-end-next-chapter').addEventListener('click', () => {
       const idx = XLY.BIOME_ORDER.indexOf(state.biomeId);
       const next = XLY.BIOME_ORDER[idx + 1] || 'vault';
@@ -2843,6 +3137,7 @@
       const rect = gameCanvas.getBoundingClientRect();
       state.mouse.x = ((e.clientX - rect.left) / rect.width) * C.CANVAS_W;
       state.mouse.y = ((e.clientY - rect.top) / rect.height) * C.CANVAS_H;
+      state.mouseIdleTimer = 0;
       if (state.player) {
         state.player.aimAngle = Math.atan2(state.mouse.y - state.player.y, state.mouse.x - state.player.x);
       }
@@ -2957,19 +3252,29 @@
     } else if (state.mode === 'playing' || state.mode === 'hub') {
       if (!dlgOpen) {
         state.transitionCooldown = Math.max(0, state.transitionCooldown - rawDt);
-        if (state.isTouchMode && !state.input.manualAim && XLY.Save.data.settings.autoAim !== false && state.player) {
-          const autoAngle = XLY.Combat.findAutoAimAngle(state);
-          if (autoAngle !== null) {
-            state.player.aimAngle = autoAngle;
-          } else {
-            const mvx = (state.input.moveX || 0) + (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0);
-            const mvy = (state.input.moveY || 0) + (state.input.down ? 1 : 0) - (state.input.up ? 1 : 0);
-            if (Math.hypot(mvx, mvy) > 0.15) {
-              state.player.aimAngle = Math.atan2(mvy, mvx);
+        state.mouseIdleTimer = (state.mouseIdleTimer || 0) + rawDt;
+        if (XLY.Save.data.settings.autoAim !== false && state.player) {
+          const touchAuto = state.isTouchMode && !state.input.manualAim;
+          const desktopAuto = !state.isTouchMode && state.input.firing && (state.mouseIdleTimer || 0) > 0.55;
+          if (touchAuto || desktopAuto) {
+            const autoAngle = XLY.Combat.findAutoAimAngle(state);
+            if (autoAngle !== null) {
+              state.player.aimAngle = XLY.Combat.smoothAngleToward
+                ? XLY.Combat.smoothAngleToward(state.player.aimAngle, autoAngle, rawDt * 20)
+                : autoAngle;
+            } else if (touchAuto) {
+              const mvx = (state.input.moveX || 0) + (state.input.right ? 1 : 0) - (state.input.left ? 1 : 0);
+              const mvy = (state.input.moveY || 0) + (state.input.down ? 1 : 0) - (state.input.up ? 1 : 0);
+              if (Math.hypot(mvx, mvy) > 0.15) {
+                state.player.aimAngle = Math.atan2(mvy, mvx);
+              }
             }
           }
         }
         XLY.Combat.updateCombat(state, rawDt);
+        if (state.mode === 'playing' && state.mp && state.mp.active && XLY.Multiplayer) {
+          XLY.Multiplayer.updateMultiplayer(state, rawDt);
+        }
         if (state.mode === 'hub') {
           if (XLY.Hub && XLY.Hub.updateHubWorld) XLY.Hub.updateHubWorld(state, rawDt);
           if (state.tutorial.active) updateTutorial(rawDt);
@@ -3099,5 +3404,5 @@
     document.addEventListener('DOMContentLoaded', init);
   }
 
-  XLY.Game = { state, enterHub, startChapter, startEndlessRun, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openEndlessUpgradeDraft, openCitizenDialogue, openLeisureModal, reelFishNow, openNarrativeEvent, openBagModal, closeBagModal, openArmoryModal, closeArmoryModal, handleRoomCleared, handleBountyEvent, init };
+  XLY.Game = { state, enterHub, startChapter, startEndlessRun, resumeSavedRun, enterRoom, enterRouteNode, handleEnterPortal, startIntro, finishIntro, startTutorial, stopTutorial, updateTutorial, grantTutorialAscension, openCityModal, openBoonDraft, openEndlessUpgradeDraft, openCitizenDialogue, openLeisureModal, reelFishNow, openNarrativeEvent, openBagModal, closeBagModal, openArmoryModal, closeArmoryModal, openMpModal, startMultiplayerMatch, handleRoomCleared, handleBountyEvent, init };
 })(globalThis);

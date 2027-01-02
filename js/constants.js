@@ -282,6 +282,7 @@
         touchMode: 'auto',
         autoAim: true,
         renderQuality: 'ultra',
+        lightingEnabled: true,
         touchLayout: defaultTouchLayout(),
         keybinds: { ...DEFAULT_KEYBINDS }
       }
@@ -419,6 +420,7 @@
         ...base.settings,
         ...(parsed.settings || {}),
         renderQuality: sanitizeRenderQuality(parsed.settings && parsed.settings.renderQuality),
+        lightingEnabled: !(parsed.settings && parsed.settings.lightingEnabled === false),
         touchLayout: mergeTouchLayout(parsed.settings && parsed.settings.touchLayout),
         keybinds: mergeKeybinds(parsed.settings && parsed.settings.keybinds)
       }
@@ -601,29 +603,65 @@
         if (!this.data.unlockedKeys || typeof this.data.unlockedKeys !== 'object') this.data.unlockedKeys = {};
         allKeys.forEach((kid) => { this.data.unlockedKeys[kid] = true; });
       };
+      const grantCreatorMaxArsenal = (data) => {
+        grantAllChapters();
+        if (!data.codex) data.codex = defaultCodex();
+        if (!data.codex.weapons) data.codex.weapons = {};
+        if (!data.codex.relics) data.codex.relics = {};
+        if (!data.stash) data.stash = { weapons: [], relics: [], equippedWeapon: null, equippedRelics: [] };
+        if (!Array.isArray(data.stash.weapons)) data.stash.weapons = [];
+        if (!Array.isArray(data.stash.relics)) data.stash.relics = [];
+        if (!data.weaponUpgrades || typeof data.weaponUpgrades !== 'object') data.weaponUpgrades = {};
+        if (XLY.WEAPONS) {
+          Object.keys(XLY.WEAPONS).forEach((wid) => {
+            data.codex.weapons[wid] = Math.max(1, Number(data.codex.weapons[wid]) || 0);
+            if (!data.stash.weapons.includes(wid)) data.stash.weapons.push(wid);
+            data.weaponUpgrades[wid] = 5;
+          });
+        }
+        if (XLY.RELICS) {
+          Object.keys(XLY.RELICS).forEach((rid) => {
+            data.codex.relics[rid] = Math.max(1, Number(data.codex.relics[rid]) || 0);
+            if (!data.stash.relics.includes(rid)) data.stash.relics.push(rid);
+          });
+        }
+        if (!data.skills) data.skills = { owned: { dragon_slash: 5 }, equippedPrimary: 'dragon_slash', equippedSecret: null };
+        if (!data.skills.owned) data.skills.owned = {};
+        if (XLY.SKILLS) {
+          Object.keys(XLY.SKILLS).forEach((sid) => { data.skills.owned[sid] = 5; });
+        }
+        if (!data.upgrades || typeof data.upgrades !== 'object') data.upgrades = {};
+        if (Array.isArray(XLY.META_UPGRADES)) {
+          XLY.META_UPGRADES.forEach((u) => { data.upgrades[u.id] = u.maxRank || u.maxLevel || 5; });
+        }
+      };
       if (!this.data.redeemedCodes || typeof this.data.redeemedCodes !== 'object') {
         this.data.redeemedCodes = {};
       }
       if (code === 'CREATOR-ALL' || code === 'DEV-ALL' || code === 'MAKER-ALL') {
-        grantAllChapters();
+        grantCreatorMaxArsenal(this.data);
         this.data.redeemedCodes['CREATOR-ALL'] = Date.now();
         persistSave(this.data, activeSlot);
         return {
           ok: true,
           code: 'CREATOR-ALL',
-          title: '制作者全章节权限已激活',
-          message: '已一键解锁全部 16 个主线章节、4 大支线章节与区域密匙！'
+          title: '制作者全满级权限已激活',
+          message: '已解锁全部主线/支线章节与功能区域、全 34 把武器 Lv.5 满改、全技能 Lv.5 满级与全 14 项强化满级！'
         };
       }
       if (code === 'CREATOR-GOD' || code === 'DEV-GOD') {
-        grantAllChapters();
-        this.data.shards = Math.max(Number(this.data.shards) || 0, 9999);
-        if (!this.data.skills) this.data.skills = { owned: { dragon_slash: 1 }, equippedPrimary: 'dragon_slash', equippedSecret: null };
-        if (!this.data.skills.owned) this.data.skills.owned = { dragon_slash: 1 };
-        if (XLY.SKILLS) {
-          Object.keys(XLY.SKILLS).forEach((sid) => {
-            this.data.skills.owned[sid] = Math.max(1, Number(this.data.skills.owned[sid]) || 0);
-          });
+        grantCreatorMaxArsenal(this.data);
+        this.data.shards = Math.max(Number(this.data.shards) || 0, 99999);
+        if (XLY.City && XLY.City.ensureCity) {
+          const res = XLY.City.ensureCity(this.data).resources;
+          res.wood = Math.max(res.wood || 0, 9999);
+          res.alloy = Math.max(res.alloy || 0, 9999);
+          res.crystal = Math.max(res.crystal || 0, 9999);
+          res.faith = Math.max(res.faith || 0, 9999);
+        }
+        if (XLY.Indie && XLY.Indie.ensureIndie) {
+          const ind = XLY.Indie.ensureIndie(this.data);
+          ind.ingredients = Math.max(ind.ingredients || 0, 99);
         }
         if (!this.data.codex) this.data.codex = defaultCodex();
         const markAll = (cat, obj) => {
@@ -632,8 +670,6 @@
           const keys = Array.isArray(obj) ? obj : Object.keys(obj);
           keys.forEach((k) => { this.data.codex[cat][k] = Math.max(1, Number(this.data.codex[cat][k]) || 0); });
         };
-        markAll('weapons', XLY.WEAPONS);
-        markAll('relics', XLY.RELICS);
         markAll('synergies', XLY.SYNERGIES ? XLY.SYNERGIES.map((s) => s.id) : null);
         markAll('enemies', XLY.ENEMIES);
         markAll('bosses', XLY.BOSSES);
@@ -644,8 +680,8 @@
         return {
           ok: true,
           code: 'CREATOR-GOD',
-          title: '制作者测试包已激活',
-          message: '已解锁全主线与支线章节、全部技能、完整图鉴并补充至 9999 碎片！'
+          title: '制作者神级测试包已激活',
+          message: '已解锁全章节/全功能、全武器 Lv.5、全技能 Lv.5、全强化满级、完整图鉴与海量资源（99999 碎片）！'
         };
       }
       return { ok: false, error: '无效的兑换码，请检查拼写后重试。' };
@@ -719,6 +755,13 @@
       this.data.settings.renderQuality = clean;
       persistSave(this.data);
       return clean;
+    },
+    setLightingEnabled(enabled) {
+      if (!this.data.settings) this.data.settings = defaultSaveData().settings;
+      const val = Boolean(enabled);
+      this.data.settings.lightingEnabled = val;
+      persistSave(this.data);
+      return val;
     },
     getHeroName() {
       return sanitizeHeroName(this.data && this.data.heroName);

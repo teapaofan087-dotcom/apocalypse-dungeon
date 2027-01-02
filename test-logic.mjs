@@ -20,6 +20,7 @@ const JS_FILES = [
   'js/hub.js',
   'js/sprites.js',
   'js/combat.js',
+  'js/multiplayer.js',
   'js/renderer.js',
   'js/ui.js',
   'js/codex.js',
@@ -29,13 +30,20 @@ const JS_FILES = [
 
 let passed = 0;
 function check(name, fn) {
-  fn();
+  const res = fn();
+  if (res && typeof res.then === 'function') {
+    return res.then(() => {
+      passed++;
+      console.log(`PASS: ${name}`);
+    });
+  }
   passed++;
   console.log(`PASS: ${name}`);
+  return undefined;
 }
 
-// 1. Syntax check across all 19 JS files
-check('All 19 JS files compile cleanly with zero syntax errors', () => {
+// 1. Syntax check across all 20 JS files
+check('All 20 JS files compile cleanly with zero syntax errors', () => {
   for (const rel of JS_FILES) {
     const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
     new vm.Script(code, { filename: rel });
@@ -64,7 +72,7 @@ const ctxObj = { console, Math, Date, Set, Map, Array, Object, Number, Boolean, 
 ctxObj.globalThis = ctxObj;
 vm.createContext(ctxObj);
 
-for (const rel of ['js/constants.js', 'js/audio.js', 'js/data-biomes.js', 'js/data-items.js', 'js/data-enemies.js', 'js/data-progression.js', 'js/city.js', 'js/indie.js', 'js/story-data.js', 'js/dialogue.js', 'js/dungeon.js', 'js/hub.js', 'js/combat.js']) {
+for (const rel of ['js/constants.js', 'js/audio.js', 'js/data-biomes.js', 'js/data-items.js', 'js/data-enemies.js', 'js/data-progression.js', 'js/city.js', 'js/indie.js', 'js/story-data.js', 'js/dialogue.js', 'js/dungeon.js', 'js/hub.js', 'js/combat.js', 'js/multiplayer.js']) {
   const code = fs.readFileSync(path.join(ROOT, rel), 'utf8');
   vm.runInContext(code, ctxObj, { filename: rel });
 }
@@ -934,11 +942,10 @@ check('World map, strict earlier-chapter keys, 10 skills Lv.1-5, extraction carr
   assert.equal(pCarry.weapons[0].id, 'plasma_railgun', 'Carry-in weapon should equip at slot 0');
   assert.ok(pCarry.relics.includes('crit_lens'), 'Carry-in relic should load into player.relics');
 
-  // 5) Soul Forge, Hunter Rank & Achievements (incl. hidden skill unlock & idempotency)
+  // 5) Soul Forge removal, Armory achievement, Hunter Rank & Achievements (incl. hidden skill unlock & idempotency)
+  assert.equal(XLY.Progression.rollSoulForge, undefined, 'Legacy Soul Forge rollSoulForge must be removed');
   XLY.Save.data.shards = 200;
-  const fRes = XLY.Progression.rollSoulForge(XLY.Save.data);
-  assert.equal(fRes.ok, true);
-  assert.equal(XLY.Save.data.stats.forgeRolls, 1);
+  XLY.Save.data.stats.weaponUpgradesDone = 3;
   assert.ok(XLY.Progression.getHunterRank(XLY.Save.data).level >= 1);
 
   XLY.Save.data.stats.propsTriggered = 12;
@@ -947,6 +954,7 @@ check('World map, strict earlier-chapter keys, 10 skills Lv.1-5, extraction carr
   XLY.Save.data.clearedBiomes.crimson = 1;
   XLY.Save.data.clearedBiomes.clockwork = 1;
   const firstEval = XLY.Progression.evaluateAchievements(XLY.Save.data);
+  assert.ok(firstEval.some((a) => a.id === 'ach_weapon_up_3'), 'Should unlock ach_weapon_up_3 when weaponUpgradesDone >= 3');
   assert.ok(firstEval.some((a) => a.id === 'ach_prop_master'), 'Should unlock ach_prop_master');
   assert.ok(firstEval.some((a) => a.id === 'ach_act2'), 'Should unlock ach_act2');
   assert.equal(XLY.Save.data.skills.owned.blood_siphon, 1, 'Hidden primary skill should unlock');
@@ -2484,7 +2492,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102i"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102j"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2666,7 +2674,7 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102i"'), 'Missing ?v=20270102h cache-buster');
+  assert.ok(html.includes('?v=20270102j"'), 'Missing ?v=20270102j cache-buster');
 
   XLY.Save.reset();
 });
@@ -2835,8 +2843,14 @@ check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inhe
   // 4) Real combat effect: firing Lv.5 weapon produces stronger, piercing, crit-boosted bullets without mutating XLY.WEAPONS
   const floor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
   const room = Object.values(floor.rooms).find((rm) => rm.type === 'combat');
+  room.cleared = true;
   room.enemies = [];
   room.bullets = [];
+  room.props = [];
+  if (room.tiles && room.tiles[5]) {
+    room.tiles[5][8] = XLY.CONST.TILE.FLOOR;
+    room.tiles[5][9] = XLY.CONST.TILE.FLOOR;
+  }
   const p = XLY.Combat.createPlayer(save, 'normal');
   p.weapons = [WU.cloneWeapon(XLY.WEAPONS.pulse_pistol, 0), WU.cloneWeapon(XLY.WEAPONS.chainsaw_blade, 0)];
   p.activeWeaponIdx = 0;
@@ -2901,12 +2915,391 @@ check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inhe
   assert.ok(elMap['armory-detail'].innerHTML.includes('穿甲膛线'), 'Detail panel must display breakthrough trait');
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102i"']) {
+  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102j"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   for (const m of ['.armory-layout', '.armory-card', '.weapon-slot.wep-maxed']) {
     assert.ok(css.includes(m), `Missing CSS rule ${m}`);
+  }
+
+  XLY.Save.reset();
+});
+
+// 36. Lighting Toggle, Soul Forge Removal, Progressive Hub Unlocks, Creator Max-All Redeem Codes, Smart Predictive Auto-Aim & High-Fire-Rate Lag Caps
+check('Lighting toggle, Soul Forge removal, progressive Hub unlocks, Creator Max-All codes, predictive auto-aim & high-fire-rate lag caps', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+
+  // 1) Lighting toggle setting + export/import persistence + HTML buttons
+  assert.notEqual(save.settings.lightingEnabled, false, 'Lighting should default to enabled');
+  XLY.Save.setLightingEnabled(false);
+  assert.equal(save.settings.lightingEnabled, false);
+  const savedCode = XLY.Save.exportCode();
+  XLY.Save.reset();
+  assert.equal(XLY.Save.importCode(savedCode).ok, true);
+  assert.equal(XLY.Save.data.settings.lightingEnabled, false, 'lightingEnabled must survive export/import');
+  XLY.Save.setLightingEnabled(true);
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="toggle-lighting"', 'id="ctrl-lighting"']) {
+    assert.ok(html.includes(m), `Missing lighting toggle HTML marker ${m}`);
+  }
+
+  // 2) Soul Forge removal + replacement armory achievement
+  assert.equal(XLY.Progression.rollSoulForge, undefined, 'rollSoulForge must remain removed');
+  assert.ok(XLY.ACHIEVEMENTS.some((a) => a.id === 'ach_weapon_up_3'), 'ach_weapon_up_3 must exist');
+
+  // 3) Progressive Hub Unlocks
+  XLY.Save.reset();
+  const d = XLY.Save.data;
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('fishing', d).unlocked, false);
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('armory', d).unlocked, false);
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('kitchen', d).unlocked, false);
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('citadel', d).unlocked, false);
+  d.clearedBiomes.vault = 1;
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('fishing', d).unlocked, true);
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('armory', d).unlocked, true);
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('kitchen', d).unlocked, false);
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('citadel', d).unlocked, false);
+  XLY.Indie.ensureIndie(d).totalFish = 1;
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('kitchen', d).unlocked, true);
+  d.clearedBiomes.fungal = 1;
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('citadel', d).unlocked, true);
+
+  // 4) Creator Max-All Redeem Codes (CREATOR-ALL & CREATOR-GOD)
+  XLY.Save.reset();
+  const rAll = XLY.Save.redeemCode('CREATOR-ALL');
+  assert.equal(rAll.ok, true);
+  assert.equal(XLY.Save.data.creatorUnlocked, true);
+  assert.equal(XLY.Progression.getHubFeatureUnlockState('citadel', XLY.Save.data).unlocked, true);
+  assert.equal(Object.keys(XLY.WEAPONS).every((wid) => XLY.Save.data.weaponUpgrades[wid] === 5), true, 'CREATOR-ALL must max all 34 weapons to Lv.5');
+  assert.equal(Object.keys(XLY.SKILLS).every((sid) => XLY.Save.data.skills.owned[sid] === 5), true, 'CREATOR-ALL must max all skills to Lv.5');
+  assert.equal(XLY.META_UPGRADES.every((u) => (XLY.Save.data.upgrades[u.id] || 0) === (u.maxRank || u.maxLevel || 5)), true, 'CREATOR-ALL must max all 14 meta upgrades to exact maxRank');
+
+  XLY.Save.reset();
+  const rGod = XLY.Save.redeemCode('CREATOR-GOD');
+  assert.equal(rGod.ok, true);
+  assert.ok(XLY.Save.data.shards >= 99999, 'CREATOR-GOD must grant >= 99999 shards');
+  assert.ok(XLY.City.ensureCity(XLY.Save.data).resources.crystal >= 9999, 'CREATOR-GOD must grant >= 9999 city crystal');
+  assert.ok(XLY.Indie.ensureIndie(XLY.Save.data).ingredients >= 99, 'CREATOR-GOD must grant >= 99 ingredients');
+
+  // 5) Smart Predictive Auto-Aim (LOS occlusion + velocity lead + smooth turn)
+  XLY.Save.reset();
+  const floor = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const room = Object.values(floor.rooms).find((rm) => rm.type === 'combat');
+  room.tiles = Array.from({ length: XLY.CONST.ROOM_ROWS }, (_, r) =>
+    Array.from({ length: XLY.CONST.ROOM_COLS }, (_, c) => (r === 0 || r === XLY.CONST.ROOM_ROWS - 1 || c === 0 || c === XLY.CONST.ROOM_COLS - 1 ? XLY.CONST.TILE.WALL : XLY.CONST.TILE.FLOOR))
+  );
+  room.tiles[5][7] = XLY.CONST.TILE.ROCK; // Wall between player(5,5) and occluded enemy(9,5)
+  const p = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+  p.x = 5 * 64 + 32; p.y = 5 * 64 + 32;
+  p.weapons = [{ ...XLY.WEAPONS.pulse_pistol }];
+  p.activeWeaponIdx = 0;
+  assert.equal(XLY.Combat.hasLineOfSight(room, p.x, p.y, 9 * 64 + 32, 5 * 64 + 32), false, 'Rock tile must block LOS');
+  assert.equal(XLY.Combat.hasLineOfSight(room, p.x, p.y, 5 * 64 + 32, 2 * 64 + 32), true, 'Open lane must have LOS');
+  const blockedE = { id: 'e_blk', x: 9 * 64 + 32, y: 5 * 64 + 32, vx: 0, vy: 0, hp: 50, maxHp: 50, spawnTimer: 0 };
+  const clearMovingE = { id: 'e_clr', x: 5 * 64 + 32, y: 2 * 64 + 32, vx: 180, vy: 0, hp: 50, maxHp: 50, spawnTimer: 0 };
+  room.enemies = [blockedE, clearMovingE];
+  const stAim = { player: p, currentRoom: room, lockedEnemyId: null };
+  const aimA = XLY.Combat.findAutoAimAngle(stAim);
+  assert.equal(stAim.lockedEnemyId, 'e_clr', 'Auto-aim must prioritize clear-LOS target over wall-blocked target');
+  const rawAng = Math.atan2(clearMovingE.y - p.y, clearMovingE.x - p.x);
+  assert.ok(aimA > rawAng, 'Predictive auto-aim must lead ahead of a moving target');
+  const stepped = XLY.Combat.smoothAngleToward(0, Math.PI / 2, 0.2);
+  assert.ok(Math.abs(stepped - 0.2) < 1e-6, 'smoothAngleToward must clamp angular step');
+
+  // 6) High-Fire-Rate Lag Caps & Zero-Gradient Hot-Path Bullet Renderer
+  const flood = [];
+  for (let i = 0; i < 220; i++) {
+    flood.push({ fromPlayer: true, x: 220 + (i % 60) * 6, y: 260 + Math.floor(i / 60) * 28, vx: 120, vy: 0, radius: 5, color: '#38bdf8', glow: '#0284c7', life: 0.8, powerTier: 4, wStyle: 'minigun', trail: [{ x: 210, y: 260 }, { x: 215, y: 260 }], hitIds: new Set() });
+  }
+  room.cleared = true;
+  room.enemies = [];
+  room.props = [];
+  room.bullets = flood;
+  const stRend = {
+    mode: 'playing', difficulty: 'normal', time: 1.5, shake: 0, hitstop: 0, hitstopCd: 0, camKickX: 0, camKickY: 0,
+    floor, currentRoom: room, player: p, kills: 0,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  XLY.Combat.updateCombat(stRend, 0.016);
+  const cappedCount = room.bullets.filter((b) => b.fromPlayer).length;
+  assert.equal(cappedCount, XLY.Combat.MAX_PLAYER_BULLETS, `Bullet cap must trim 220 -> ${XLY.Combat.MAX_PLAYER_BULLETS} (got ${cappedCount})`);
+  assert.ok(XLY.Combat.MAX_FX <= 64, 'MAX_FX cap must stay bounded');
+
+  XLY.Save.setLightingEnabled(false);
+  let frameGrads = 0;
+  const noopGrad = () => { frameGrads++; return { addColorStop() {} }; };
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    globalCompositeOperation: 'source-over',
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {}, measureText: (t) => ({ width: String(t || '').length * 10 }),
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  const prevDoc = ctxObj.document;
+  const makeOffCtx = () => ({
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {}, measureText: (t) => ({ width: String(t || '').length * 10 }),
+    createLinearGradient: () => ({ addColorStop() {} }), createRadialGradient: () => ({ addColorStop() {} })
+  });
+  ctxObj.document = {
+    createElement: () => ({ width: 64, height: 64, getContext: () => makeOffCtx() })
+  };
+  XLY.Renderer.clearCaches();
+  const savedBullets = room.bullets;
+  room.bullets = [];
+  frameGrads = 0;
+  XLY.Renderer.renderGame(mockCtx, stRend, 1.5);
+  const baseGrads = frameGrads;
+  room.bullets = savedBullets;
+  frameGrads = 0;
+  XLY.Renderer.renderGame(mockCtx, stRend, 1.5);
+  const bulletDeltaGrads = frameGrads - baseGrads;
+  ctxObj.document = prevDoc;
+  assert.equal(bulletDeltaGrads, 0, `120 high-tier player bullets must allocate 0 extra canvas gradients (got ${bulletDeltaGrads})`);
+
+  XLY.Save.reset();
+});
+
+// 37. Multiplayer Co-op & PvP BO3 Integration, Balancing, Transport Sync, Rendering & UI
+await check('Multiplayer Co-op & PvP BO3: exports, 1.55x scaling, revive, PvP soft-cap/BO3/storm/shards, BroadcastChannel sync, render & UI/HTML/CSS', async () => {
+  XLY.Save.reset();
+  const MP = XLY.Multiplayer;
+  assert.ok(MP, 'XLY.Multiplayer must be exported');
+  assert.equal(MP.COOP_HP_MULT, 1.55);
+  assert.equal(MP.PVP_SINGLE_HIT_CAP, 5);
+  assert.equal(MP.PVP_ROUNDS_TO_WIN, 2);
+  assert.equal(MP.PVP_WIN_SHARDS, 35);
+
+  // 1) Bot Co-op session: 1.55x enemy HP scaling (no double scale) + downed partner & P1 rescue
+  const save = XLY.Save.data;
+  const pCoop = XLY.Combat.createPlayer(save, 'normal');
+  const floor1 = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const roomSolo = Object.values(floor1.rooms).find((rm) => rm.type === 'combat');
+  roomSolo.spawnCount = 1; roomSolo.enemies = []; roomSolo.cleared = false;
+  const stSolo = {
+    mode: 'playing', difficulty: 'normal', heatLevel: 0, floor: floor1, currentRoom: roomSolo, player: pCoop,
+    kills: 0, time: 1, shake: 0, hitstop: 0, hitstopCd: 0, camKickX: 0, camKickY: 0,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}, mp: null
+  };
+  const floor2 = XLY.Dungeon.generateStageFloor('vault', 'combat', 0, {});
+  const roomCoop = Object.values(floor2.rooms).find((rm) => rm.type === 'combat');
+  roomCoop.type = 'boss'; roomCoop.bossId = 'ironjaw_butcher'; roomCoop.enemies = []; roomCoop.cleared = false;
+  roomSolo.type = 'boss'; roomSolo.bossId = 'ironjaw_butcher';
+  XLY.Combat.spawnEnemiesForRoom(stSolo, roomSolo);
+  const soloBossHp = roomSolo.enemies[0].maxHp;
+
+  const stCoop = {
+    mode: 'playing', difficulty: 'normal', heatLevel: 0, floor: floor2, currentRoom: roomCoop, player: XLY.Combat.createPlayer(save, 'normal'),
+    kills: 0, time: 1, shake: 0, hitstop: 0, hitstopCd: 0, camKickX: 0, camKickY: 0,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}, mp: null
+  };
+  MP.startBotSession('coop', { biomeId: 'vault' });
+  MP.initMatch(stCoop, 'coop', { biomeId: 'vault' });
+  XLY.Combat.spawnEnemiesForRoom(stCoop, roomCoop);
+  const coopBossHp = roomCoop.enemies[0].maxHp;
+  assert.ok(Math.abs(coopBossHp - Math.round(soloBossHp * 1.55)) <= 2, `Co-op boss HP must scale 1.55x (${soloBossHp} -> ${coopBossHp})`);
+  MP.updateMultiplayer(stCoop, 0.05);
+  assert.equal(roomCoop.enemies[0].maxHp, coopBossHp, 'updateMultiplayer must not double-scale already scaled Co-op enemies');
+
+  // Downed teammate rescue
+  const partner = stCoop.mp.partner;
+  partner.shield = 0; partner.invulnTimer = 0; partner.hp = 1;
+  MP.damagePartner(stCoop, 5, partner.x + 20, partner.y, { ignoreInvuln: true });
+  assert.equal(partner.downed, true, 'Partner reaching 0 HP in Co-op must enter downed state');
+  stCoop.player.x = partner.x + 12;
+  stCoop.player.y = partner.y;
+  for (let i = 0; i < 48; i++) MP.updateMultiplayer(stCoop, 0.05);
+  assert.equal(partner.downed, false, 'Standing within 72px for 2.2s must revive downed teammate');
+  assert.ok(partner.hp >= Math.ceil(partner.maxHp * 0.5), 'Revived teammate must recover >= 50% HP');
+
+  // P1 downed intercept in Combat.damagePlayer
+  let gameOverCalled = false;
+  stCoop.onGameOver = () => { gameOverCalled = true; };
+  stCoop.player.hp = 1; stCoop.player.shield = 0; stCoop.player.invulnTimer = 0; stCoop.player.dodgeTimer = 0;
+  XLY.Combat.damagePlayer(stCoop, 50, stCoop.player.x + 20, stCoop.player.y);
+  assert.equal(gameOverCalled, false, 'Co-op fatal hit with live partner must down P1 instead of immediate Game Over');
+  assert.equal(stCoop.mp.p1Downed, true);
+
+  // 2) Bot PvP Arena room: pillars, auto-aim lock on rival, damage soft-cap, BO3 win, shards, shrinking storm
+  XLY.Save.reset();
+  const arena = MP.createPvpArenaRoom('vault');
+  assert.equal(arena.tiles.length, 11);
+  assert.equal(arena.tiles[0].length, 17);
+  assert.equal(arena.tiles[3][3], XLY.CONST.TILE.ROCK);
+  assert.equal(arena.tiles[7][13], XLY.CONST.TILE.ROCK);
+  assert.equal(arena.props.length, 4);
+  assert.equal(arena.cleared, true);
+
+  let matchResult = null;
+  const pPvp = XLY.Combat.createPlayer(XLY.Save.data, 'normal');
+  const stPvp = {
+    mode: 'playing', difficulty: 'normal', heatLevel: 0, time: 1, shake: 0, hitstop: 0, hitstopCd: 0,
+    camKickX: 0, camKickY: 0, slowMoTimer: 0,
+    floor: { biomeId: 'vault', nodeType: 'pvp_arena', depth: 0, mutator: null, isPvp: true, rooms: { arena }, currentKey: 'arena', exitRoomKey: 'arena' },
+    currentRoom: arena, player: pPvp, kills: 0,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}, mp: null
+  };
+  MP.startBotSession('pvp', { biomeId: 'vault' });
+  MP.initMatch(stPvp, 'pvp', { biomeId: 'vault', setupRoom: false, onMatchEnd: (res) => { matchResult = res; } });
+  assert.equal(pPvp.maxHp, MP.PVP_MAX_HP);
+  assert.equal(stPvp.mp.partner.maxHp, MP.PVP_MAX_HP);
+
+  // Auto-aim targets PvP rival even when room.enemies is empty
+  const pvpAim = XLY.Combat.findAutoAimAngle(stPvp);
+  assert.ok(Number.isFinite(pvpAim), 'findAutoAimAngle must target PvP rival');
+
+  // Balanced PvP damage soft-cap (<= 5 per hit)
+  const r2 = stPvp.mp.partner;
+  r2.invulnTimer = 0; r2.dodgeTimer = 0; r2.shield = 0; r2.hp = 24;
+  MP.damagePartner(stPvp, 999, pPvp.x, pPvp.y);
+  assert.equal(r2.hp, 24 - MP.PVP_SINGLE_HIT_CAP, 'PvP single hit must soft-cap at 5 damage');
+
+  // Combat.damagePlayer routes through PvP soft-cap cleanly
+  pPvp.invulnTimer = 0; pPvp.dodgeTimer = 0; pPvp.shield = 0; pPvp.hp = 24;
+  XLY.Combat.damagePlayer(stPvp, 999, r2.x, r2.y);
+  assert.equal(pPvp.hp, 24 - MP.PVP_SINGLE_HIT_CAP, 'Combat.damagePlayer in PvP must apply 5-dmg soft-cap');
+
+  // Shrinking Abyssal Storm Ring at t >= 28s
+  stPvp.mp.roundTimer = MP.PVP_STORM_START;
+  pPvp.x = 90; pPvp.y = 90; // Outside safe center once shrunk
+  MP.updateMultiplayer(stPvp, 0.1);
+  assert.equal(stPvp.mp.stormActive, true, 'Storm must activate at roundTimer >= 28s');
+  assert.ok(stPvp.mp.stormRadius < MP.PVP_STORM_MAX_R, 'Storm radius must shrink');
+  stPvp.mp.stormRadius = 110;
+  const hpPreStorm = pPvp.hp;
+  for (let i = 0; i < 12; i++) MP.updateMultiplayer(stPvp, 0.1);
+  assert.ok(pPvp.hp < hpPreStorm, 'Standing outside storm ring must deal storm damage');
+
+  // BO3 victory + shard award
+  const shardsBeforeWin = XLY.Save.data.shards;
+  r2.shield = 0; r2.hp = 1; r2.invulnTimer = 0;
+  MP.damagePartner(stPvp, 20, pPvp.x, pPvp.y, { ignoreInvuln: true });
+  assert.equal(stPvp.mp.p1Wins, 1);
+  for (let i = 0; i < 30; i++) MP.updateMultiplayer(stPvp, 0.1);
+  assert.equal(stPvp.mp.round, 2, 'Should advance to Round 2 after intermission');
+  stPvp.mp.partner.shield = 0; stPvp.mp.partner.hp = 1; stPvp.mp.partner.invulnTimer = 0;
+  MP.damagePartner(stPvp, 20, pPvp.x, pPvp.y, { ignoreInvuln: true });
+  assert.equal(stPvp.mp.matchOver, true);
+  assert.equal(stPvp.mp.matchWinner, 'p1');
+  assert.ok(matchResult && matchResult.victory === true && matchResult.rewardShards === MP.PVP_WIN_SHARDS);
+  assert.equal(XLY.Save.data.shards, shardsBeforeWin + MP.PVP_WIN_SHARDS, 'Winning PvP BO3 must credit 35 shards');
+
+  // 3) Headless Renderer smoke test for BOTH Co-op and PvP scenes (with downed rings, pickups, storm & banner)
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    globalCompositeOperation: 'source-over',
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {}, measureText: (t) => ({ width: String(t || '').length * 10 }),
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  stCoop.mp.partner.downed = true;
+  stCoop.mp.partner.reviveProgress = 1.1;
+  stCoop.mp.p1Downed = true;
+  stCoop.mp.p1ReviveProgress = 0.9;
+  stCoop.mp.roundBannerTimer = 1.0;
+  XLY.Renderer.renderGame(mockCtx, stCoop, 2.0);
+  XLY.Renderer.renderMinimap(mockCtx, stCoop.floor, stCoop.floor.currentKey, null, stCoop);
+
+  stPvp.mp.stormActive = true;
+  stPvp.mp.stormRadius = 220;
+  stPvp.mp.roundBannerTimer = 1.2;
+  stPvp.mp.pvpPickups = [{ id: 'pk1', kind: 'overdrive', icon: '⚡', label: '超频充能', color: '#fde047', x: 544, y: 352, bob: 0.5 }];
+  XLY.Renderer.renderGame(mockCtx, stPvp, 2.0);
+  XLY.Renderer.renderMinimap(mockCtx, stPvp.floor, stPvp.floor.currentKey, null, stPvp);
+
+  // 4) BroadcastChannel transport packet sync round-trip
+  const bus = new Map();
+  class MockBC {
+    constructor(name) {
+      this.name = name;
+      this.onmessage = null;
+      if (!bus.has(name)) bus.set(name, new Set());
+      bus.get(name).add(this);
+    }
+    postMessage(data) {
+      const peers = bus.get(this.name) || new Set();
+      for (const peer of peers) {
+        if (peer !== this && typeof peer.onmessage === 'function') peer.onmessage({ data });
+      }
+    }
+    close() {
+      const peers = bus.get(this.name);
+      if (peers) peers.delete(this);
+    }
+  }
+  ctxObj.BroadcastChannel = MockBC;
+  const hostRes = await MP.createRoom({ mode: 'pvp', biomeId: 'vault', transport: 'channel', code: 'XLY777' });
+  assert.equal(hostRes.ok, true);
+  assert.equal(hostRes.transport, 'channel');
+  const peerListener = new MockBC('xly_mp_XLY777');
+  const received = [];
+  peerListener.onmessage = (ev) => { if (ev && ev.data && ev.data.packet) received.push(ev.data.packet); };
+  peerListener.postMessage({ from: 'guest_test', packet: { type: 'hello_join', info: { name: '二号机', charId: 'phantom', weaponId: 'rad_scythe' } } });
+  assert.equal(MP.getSession().connected, true, 'BroadcastChannel handshake must connect host');
+  assert.ok(received.some((pkt) => pkt.type === 'hello_ack'), 'Host must reply hello_ack');
+  MP.sendChatPing('准备开战');
+  MP.sendHitEvent('partner', 12, 200, 200);
+  assert.ok(received.some((pkt) => pkt.type === 'chat' && pkt.text === '准备开战'), 'Chat packet must sync over channel');
+  assert.ok(received.some((pkt) => pkt.type === 'hit' && pkt.dmg === 12), 'Hit packet must sync over channel');
+  peerListener.close();
+  MP.disconnect();
+  delete ctxObj.BroadcastChannel;
+
+  // 5) Lobby UI stub DOM render & HTML/CSS markers
+  const elMap = {};
+  const makeNode = (id) => {
+    const node = {
+      id: id || '', textContent: '', innerHTML: '', className: '', value: '', disabled: false,
+      style: {}, children: [], options: [], listeners: {}, dataset: {},
+      classList: {
+        _set: new Set(),
+        add(c) { this._set.add(c); },
+        remove(c) { this._set.delete(c); },
+        toggle(c, f) { if (f === undefined) { if (this._set.has(c)) this._set.delete(c); else this._set.add(c); } else if (f) this._set.add(c); else this._set.delete(c); },
+        contains(c) { return this._set.has(c); }
+      },
+      appendChild(ch) { this.children.push(ch); if (ch.value !== undefined) this.options.push(ch); return ch; },
+      querySelectorAll() { return []; },
+      addEventListener(ev, fn) { this.listeners[ev] = fn; }
+    };
+    if (id) elMap[id] = node;
+    return node;
+  };
+  ['mp-tab-coop', 'mp-tab-pvp', 'mp-biome-select', 'mp-conn-status', 'mp-transport-badge', 'mp-room-code-display', 'btn-mp-disconnect', 'btn-mp-start-match', 'btn-mp-start-bot'].forEach(makeNode);
+  ctxObj.document = {
+    title: '', activeElement: null,
+    getElementById: (id) => elMap[id] || null,
+    querySelectorAll: () => [],
+    createElement: () => makeNode('')
+  };
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/ui.js'), 'utf8'), ctxObj, { filename: 'js/ui.js' });
+  XLY.UI.setMpLobbyMode('pvp');
+  XLY.UI.renderMpLobby(stPvp, { mode: 'pvp' });
+  assert.equal(elMap['mp-tab-pvp'].classList.contains('active'), true);
+  assert.ok(elMap['mp-biome-select'].children.length >= 16, 'PvP lobby should list all 16 chapters as arena themes');
+  assert.ok(elMap['btn-mp-start-match'].textContent.includes('对战'));
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['js/multiplayer.js?v=20270102j', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
+    assert.ok(html.includes(m), `Missing Multiplayer HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['.btn-mp', '.mp-hud', '.mp-shell', '.mp-panel-grid']) {
+    assert.ok(css.includes(m), `Missing Multiplayer CSS rule ${m}`);
   }
 
   XLY.Save.reset();

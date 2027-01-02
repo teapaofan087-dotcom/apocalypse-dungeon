@@ -20,7 +20,9 @@
   let lastPromptKey = '';
   let lastStageKey = '';
   let lastEndlessKey = '';
+  let lastMpHudKey = '';
   let lastComboCount = 0;
+  let mpLobbyMode = 'coop';
   let armoryFilter = 'all';
   let selectedArmoryWeaponId = 'pulse_pistol';
   let lastMuteState = null;
@@ -99,6 +101,9 @@
     if (hud) {
       if (!screenId) hud.classList.remove('hidden');
       else hud.classList.add('hidden');
+    }
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('modal-open', Boolean(screenId));
     }
   }
 
@@ -345,6 +350,8 @@
     const qLabel = { ultra: '超清', high: '高清', standard: '流畅' }[settings.renderQuality || 'ultra'] || '超清';
     const qBtn = $('ctrl-quality');
     if (qBtn) qBtn.textContent = `清晰度：${qLabel}`;
+    const lBtn = $('ctrl-lighting');
+    if (lBtn) lBtn.textContent = `光影：${settings.lightingEnabled === false ? '关' : '开'}`;
 
     const ori = XLY.Touch && XLY.Touch.getOrientation ? XLY.Touch.getOrientation() : 'landscape';
     const raw = XLY.Save && XLY.Save.getTouchLayoutRaw ? XLY.Save.getTouchLayoutRaw(ori) : { opacity: 0.85 };
@@ -426,6 +433,29 @@
     });
   }
 
+  function syncFeatureLockButtons(saveData) {
+    if (!XLY.Progression || !XLY.Progression.getHubFeatureUnlockState) return;
+    const d = saveData || (XLY.Save && XLY.Save.data);
+    const rules = [
+      ['btn-hub-leisure', 'fishing'],
+      ['btn-hub-kitchen', 'kitchen'],
+      ['btn-hub-city', 'citadel'],
+      ['btn-hub-freebuild', 'citadel'],
+      ['btn-open-city', 'citadel'],
+      ['btn-hub-armory', 'armory'],
+      ['btn-title-armory', 'armory'],
+      ['btn-sanctuary-armory', 'armory']
+    ];
+    rules.forEach(([id, fid]) => {
+      const btn = $(id);
+      if (!btn) return;
+      const st = XLY.Progression.getHubFeatureUnlockState(fid, d);
+      btn.classList.toggle('feature-locked', !st.unlocked);
+      if (!st.unlocked && st.hint) btn.title = `🔒 ${st.hint}`;
+      else if (st.unlocked && btn.title && btn.title.startsWith('🔒')) btn.title = '';
+    });
+  }
+
   function syncHubZoneBar(zoneKey) {
     const map = {
       hub: 'btn-hub-plaza',
@@ -439,6 +469,7 @@
     });
     const fb = $('btn-hub-freebuild');
     if (fb) fb.classList.toggle('hub-zone-active', zoneKey === 'hub_citadel');
+    syncFeatureLockButtons(XLY.Save && XLY.Save.data);
   }
 
   function syncHubEventPill(state) {
@@ -590,6 +621,59 @@
         endlessHud.classList.remove('hidden');
       } else {
         endlessHud.classList.add('hidden');
+      }
+    }
+
+    const mpHud = $('mp-hud');
+    if (mpHud) {
+      const mp = state.mp && state.mp.active ? state.mp : null;
+      if (state.mode === 'playing' && mp) {
+        const isPvp = mp.mode === 'pvp';
+        const partner = mp.partner;
+        const modeTxt = isPvp ? '⚔ 联机对战 BO3' : '🤝 联机刷关';
+        const scoreTxt = isPvp
+          ? `第 ${mp.round || 1} 局 · 我方 ${mp.p1Wins || 0} : 对手 ${mp.p2Wins || 0}`
+          : `协同击杀 ${mp.sharedKills || state.kills || 0}`;
+        let partnerTxt = '搭档就绪';
+        if (isPvp) {
+          partnerTxt = partner
+            ? `${partner.name || '对手'} HP ${Math.ceil(partner.hp || 0)}/${partner.maxHp || 24}${partner.shield > 0 ? ` 🛡${Math.ceil(partner.shield)}` : ''}`
+            : '对手连接中';
+        } else if (mp.p1Downed) {
+          partnerTxt = '⚠ 你已倒地！等待队友救援';
+        } else if (partner && partner.downed) {
+          partnerTxt = `⚠ ${partner.name || '队友'} 倒地！靠近救援`;
+        } else if (partner) {
+          partnerTxt = `${partner.name || '队友'} HP ${Math.ceil(partner.hp || 0)}/${partner.maxHp || 12}`;
+        }
+        let stormTxt = '';
+        if (isPvp) {
+          if (mp.stormActive) {
+            stormTxt = `🌀 深渊缩圈 R=${Math.round(mp.stormRadius || 95)}`;
+          } else {
+            const rem = Math.max(0, Math.ceil((mp.stormStartTime || 28) - (mp.roundTimer || 0)));
+            stormTxt = `🌀 缩圈 ${rem}s`;
+          }
+        }
+        const mKey = `${modeTxt}|${scoreTxt}|${partnerTxt}|${stormTxt}`;
+        if (mKey !== lastMpHudKey) {
+          lastMpHudKey = mKey;
+          const mb = $('mp-mode-badge');
+          const ms = $('mp-score-text');
+          const ps = $('mp-partner-status');
+          const sb = $('mp-storm-badge');
+          if (mb) mb.textContent = modeTxt;
+          if (ms) ms.textContent = scoreTxt;
+          if (ps) ps.textContent = partnerTxt;
+          if (sb) {
+            sb.textContent = stormTxt;
+            sb.classList.toggle('hidden', !isPvp);
+          }
+        }
+        mpHud.classList.remove('hidden');
+      } else {
+        mpHud.classList.add('hidden');
+        lastMpHudKey = '';
       }
     }
 
@@ -913,6 +997,7 @@
   }
 
   function renderTitleResume() {
+    syncFeatureLockButtons(XLY.Save && XLY.Save.data);
     const eb = (XLY.Save && XLY.Save.data && XLY.Save.data.endlessBest) || { floor: 0 };
     const eLabel = (eb.floor || 0) > 0 ? `♾ 无尽狂潮 · 最高第 ${eb.floor} 波` : '♾ 无尽狂潮模式';
     const tEndBtn = $('btn-title-endless');
@@ -1000,14 +1085,6 @@
       });
       grid.appendChild(card);
     });
-
-    const forgeBtn = $('btn-soul-forge');
-    if (forgeBtn) forgeBtn.disabled = (data.shards || 0) < 35;
-    const forgeStatus = $('soul-forge-status');
-    if (forgeStatus && data.activeBlessing && XLY.BLESSINGS && XLY.BLESSINGS[data.activeBlessing]) {
-      const bl = XLY.BLESSINGS[data.activeBlessing];
-      forgeStatus.textContent = `当前已生效赐福：${bl.icon} ${bl.name}（${bl.desc}）`;
-    }
 
     const codex = $('sanctuary-codex');
     const clearedCount = Object.keys(data.clearedBiomes || {}).length;
@@ -1498,6 +1575,8 @@
     const qLabel = { ultra: '超清', high: '高清', standard: '流畅' }[XLY.Save.data.settings.renderQuality || 'ultra'] || '超清';
     const qBtn = $('toggle-quality');
     if (qBtn) qBtn.textContent = `清晰度：${qLabel}`;
+    const lBtn = $('toggle-lighting');
+    if (lBtn) lBtn.textContent = `光影：${XLY.Save.data.settings.lightingEnabled === false ? '关' : '开'}`;
     const saveStatus = $('pause-save-status');
     if (saveStatus) {
       const ts = XLY.Save.data.lastSavedAt;
@@ -1554,9 +1633,40 @@
 
   function renderEnd(victory, state, nextBiomeId, metaInfo) {
     const meta = metaInfo || {};
-    const biome = XLY.BIOMES[state.floor.biomeId];
+    const mpRes = meta.mpResult || null;
+    const biome = (XLY.BIOMES && state.floor && XLY.BIOMES[state.floor.biomeId]) || (XLY.BIOMES && XLY.BIOMES.vault) || { name: '锈蚀避难所', chapterLabel: '第1章' };
     const isEndless = Boolean(state.isEndless);
     const eb = (XLY.Save && XLY.Save.data && XLY.Save.data.endlessBest) || { floor: 0, kills: 0 };
+    if (mpRes && mpRes.mode === 'pvp') {
+      const shards = mpRes.rewardShards !== undefined ? mpRes.rewardShards : (mpRes.shards || 0);
+      $('end-badge').textContent = victory ? 'PVP ARENA VICTORY' : 'PVP ARENA FINISHED';
+      $('end-title').textContent = victory
+        ? `👑 决斗总胜利！（${mpRes.p1Wins || 0} : ${mpRes.p2Wins || 0}）`
+        : `⚔ 决斗落败（${mpRes.p1Wins || 0} : ${mpRes.p2Wins || 0}）`;
+      $('end-subtitle').textContent = `对手：${mpRes.partnerName || '决斗对手'} · 共战 ${mpRes.roundsPlayed || 2} 局 · 决斗奖赏已自动入库。`;
+      const rankEl = $('end-rank-seal');
+      if (rankEl) {
+        rankEl.style.setProperty('--rank-color', victory ? '#fde047' : '#38bdf8');
+        rankEl.innerHTML = `<span class="rank-grade">${victory ? 'WIN' : 'GG'}</span><div class="rank-meta"><b>${victory ? '竞技场胜者' : '角斗历练'}</b><span>比分 ${mpRes.p1Wins || 0} : ${mpRes.p2Wins || 0}</span></div>`;
+      }
+      $('end-shards-earned').textContent = `✦ 决斗奖励 +${shards} 灵魂碎片`;
+      const keyBanner = $('end-key-banner');
+      if (keyBanner) keyBanner.classList.add('hidden');
+      const extractBox = $('end-extract-box');
+      if (extractBox) extractBox.classList.add('hidden');
+      const summary = $('end-summary');
+      if (summary) {
+        summary.innerHTML = [
+          ['对战模式', '多人联机对战 (BO3)'],
+          ['最终比分', `${mpRes.p1Wins || 0} : ${mpRes.p2Wins || 0}`],
+          ['对阵选手', mpRes.partnerName || 'AI 对手'],
+          ['灵魂碎片', `+${shards}`]
+        ].map(([k, v]) => `<div class="summary-cell"><span>${k}</span><b>${v}</b></div>`).join('');
+      }
+      const nextBtn = $('btn-end-next-chapter');
+      if (nextBtn) nextBtn.classList.add('hidden');
+      return;
+    }
     $('end-badge').textContent = isEndless
       ? 'ENDLESS ABYSS RECORD'
       : (state.isDaily
@@ -2705,6 +2815,95 @@
     detail.appendChild(actions);
   }
 
+  function setMpLobbyMode(mode) {
+    mpLobbyMode = mode === 'pvp' ? 'pvp' : 'coop';
+    const tabCoop = $('mp-tab-coop');
+    const tabPvp = $('mp-tab-pvp');
+    if (tabCoop) tabCoop.classList.toggle('active', mpLobbyMode === 'coop');
+    if (tabPvp) tabPvp.classList.toggle('active', mpLobbyMode === 'pvp');
+    return mpLobbyMode;
+  }
+
+  function renderMpLobby(state, opts) {
+    const o = opts || {};
+    if (o.mode) mpLobbyMode = o.mode === 'pvp' ? 'pvp' : 'coop';
+    const sess = (XLY.Multiplayer && XLY.Multiplayer.getSession) ? XLY.Multiplayer.getSession() : {
+      active: false, connected: false, transport: null, code: '', mode: mpLobbyMode, statusText: '未连接', relayAvailable: false
+    };
+    const tabCoop = $('mp-tab-coop');
+    const tabPvp = $('mp-tab-pvp');
+    if (tabCoop) tabCoop.classList.toggle('active', mpLobbyMode === 'coop');
+    if (tabPvp) tabPvp.classList.toggle('active', mpLobbyMode === 'pvp');
+
+    const sel = $('mp-biome-select');
+    if (sel && XLY.BIOMES) {
+      const order = XLY.BIOME_ORDER || Object.keys(XLY.BIOMES);
+      const save = XLY.Save && XLY.Save.data;
+      const prevVal = o.biomeId || sel.value || (sess.meta && sess.meta.biomeId) || 'vault';
+      sel.innerHTML = '';
+      let matched = false;
+      order.forEach((bid) => {
+        const b = XLY.BIOMES[bid];
+        if (!b) return;
+        const unlocked = mpLobbyMode === 'pvp' || !XLY.Progression || !XLY.Progression.getChapterUnlockState
+          ? true
+          : XLY.Progression.getChapterUnlockState(bid, save).unlocked;
+        if (!unlocked && bid !== 'vault') return;
+        const opt = document.createElement('option');
+        opt.value = bid;
+        opt.textContent = `${b.chapterLabel} · ${b.name}`;
+        if (bid === prevVal) {
+          opt.selected = true;
+          matched = true;
+        }
+        sel.appendChild(opt);
+      });
+      if (!matched && sel.options && sel.options.length > 0) {
+        sel.value = sel.options[0].value;
+      }
+    }
+
+    const connEl = $('mp-conn-status');
+    if (connEl) {
+      connEl.textContent = sess.statusText || (sess.connected ? '已连接' : '未连接');
+      connEl.classList.toggle('connected', Boolean(sess.connected));
+    }
+
+    const trEl = $('mp-transport-badge');
+    if (trEl) {
+      const trMap = {
+        relay: `局域网中继${sess.pingMs ? ` ${sess.pingMs}ms` : ''}`,
+        channel: '同机双开直连',
+        webrtc: '公网 WebRTC P2P',
+        bot: '战术 AI 搭档/对手'
+      };
+      trEl.textContent = trMap[sess.transport] || (sess.relayAvailable ? '局域网中继可用' : '离线 / 支持双开与 P2P');
+    }
+
+    const codeDisp = $('mp-room-code-display');
+    if (codeDisp) {
+      codeDisp.textContent = sess.code ? `房间码：${sess.code}` : '房间码：—';
+    }
+
+    const discBtn = $('btn-mp-disconnect');
+    if (discBtn) discBtn.disabled = !sess.active;
+
+    const startBtn = $('btn-mp-start-match');
+    if (startBtn) {
+      startBtn.disabled = false;
+      startBtn.textContent = sess.connected
+        ? (mpLobbyMode === 'pvp' ? '🚀 开始联机对战 (BO3)' : '🚀 开始联机刷关')
+        : (mpLobbyMode === 'pvp' ? '🚀 开始对战（未连线自动配AI）' : '🚀 开始刷关（未连线自动配AI）');
+    }
+
+    const botBtn = $('btn-mp-start-bot');
+    if (botBtn) {
+      botBtn.textContent = mpLobbyMode === 'pvp'
+        ? '🤖 立即单人 + AI 对手开战 (BO3)'
+        : '🤖 立即单人 + AI 搭档刷关';
+    }
+  }
+
   XLY.UI = {
     $,
     showScreen,
@@ -2722,10 +2921,13 @@
     renderArmoryModal,
     setArmoryFilter,
     setSelectedArmoryWeapon,
+    renderMpLobby,
+    setMpLobbyMode,
     openWorldActionDock,
     closeWorldActionDock,
     isWorldActionDockOpen,
     syncHubZoneBar,
+    syncFeatureLockButtons,
     applyCardStagger,
     initInteractionMotion,
     syncQuestBanner,

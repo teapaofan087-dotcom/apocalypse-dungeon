@@ -14,8 +14,12 @@
 
   const MAX_PARTICLES = 180;
   const MAX_SHELLS = 48;
-  const MAX_FLOATING_TEXTS = 48;
+  const MAX_FLOATING_TEXTS = 36;
   const MAX_DECALS = 40;
+  const MAX_PLAYER_BULLETS = 120;
+  const MAX_RINGS = 28;
+  const MAX_BEAMS = 24;
+  const MAX_FX = 56;
 
   function compactInPlace(arr, keepFn) {
     if (!Array.isArray(arr)) return;
@@ -123,7 +127,7 @@
     if (!state) return;
     if (!state.fx) state.fx = [];
     state.fx.push(fxObj);
-    if (state.fx.length > 60) state.fx.shift();
+    if (state.fx.length > MAX_FX) state.fx.shift();
   }
 
   const CHARACTER_DEFEAT_THEMES = {
@@ -839,10 +843,13 @@
     const allBiomes = XLY.ALL_BIOME_ORDER || XLY.BIOME_ORDER || [];
     const biomeIdx = Math.max(0, allBiomes.indexOf(state.floor.biomeId));
     const chapterHpMult = state.isEndless ? 1 : (1 + biomeIdx * 0.18 + Math.pow(biomeIdx, 1.55) * 0.045);
+    const mpCoopMult = (state.mp && state.mp.active && state.mp.mode === 'coop')
+      ? ((XLY.Multiplayer && XLY.Multiplayer.COOP_HP_MULT) || 1.55)
+      : 1;
 
     if (room.type === 'boss') {
       const def = XLY.BOSSES[room.bossId || biome.bossId];
-      const maxHp = Math.round(def.hp * 1.38 * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult);
+      const maxHp = Math.round(def.hp * 1.38 * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult * mpCoopMult);
       room.enemies.push({
         id: `boss_${def.id}`,
         isBoss: true,
@@ -856,6 +863,7 @@
         speed: def.speed * diff.speedMult * heatSpdMult * endlessSpdMult,
         hp: maxHp,
         maxHp,
+        _coopScaled: mpCoopMult > 1,
         damage: def.damage,
         color: def.color,
         accent: def.accent,
@@ -919,7 +927,7 @@
         }
       }
       const depthScale = 1 + state.floor.depth * 0.22;
-      let maxHp = Math.round(def.hp * depthScale * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
+      let maxHp = Math.round(def.hp * depthScale * chapterHpMult * diff.hpMult * heatHpMult * endlessHpMult * mpCoopMult * (isElite ? 2.1 : 1) * (isSwarm ? 0.75 : 1));
       let eSpeed = def.speed * diff.speedMult * heatSpdMult * endlessSpdMult * (isElite ? 1.08 : 1) * (bloodMoon ? 1.15 : 1) * (glassCannon ? 1.12 : 1) * (isSwarm ? 1.1 : 1);
       let eSkillCd = (2.2 + Math.random() * 2.0) * (diff.skillCdMult || 1);
       let eliteAffix = null;
@@ -950,6 +958,7 @@
         radius: isElite ? def.radius * 1.18 : def.radius,
         speed: eSpeed,
         hp: maxHp, maxHp,
+        _coopScaled: mpCoopMult > 1,
         damage: def.damage,
         score: def.score,
         coinDrop: def.coinDrop,
@@ -995,6 +1004,9 @@
   }
 
   function damagePlayer(state, amount, sourceX, sourceY) {
+    if (state.mp && state.mp.active && state.mp.mode === 'pvp' && XLY.Multiplayer && XLY.Multiplayer.damageLocalPlayerPvp) {
+      return XLY.Multiplayer.damageLocalPlayerPvp(state, amount, sourceX, sourceY);
+    }
     const p = state.player;
     if (p.invulnTimer > 0 || p.dodgeTimer > 0) return false;
     // Mirror Cloak evade chance
@@ -1045,17 +1057,68 @@
         recomputeStats(p, XLY.Save.data);
         return true;
       }
+      if (state.mp && state.mp.active && state.mp.mode === 'coop' && XLY.Multiplayer && XLY.Multiplayer.handleCoopPlayerDown && XLY.Multiplayer.handleCoopPlayerDown(state)) {
+        return true;
+      }
       if (state.onGameOver) state.onGameOver();
     }
     return true;
   }
 
+  function enforcePlayerBulletCap(bullets, maxAllowed) {
+    if (!Array.isArray(bullets)) return;
+    const cap = maxAllowed === undefined ? MAX_PLAYER_BULLETS : maxAllowed;
+    let playerCount = 0;
+    for (let i = 0; i < bullets.length; i++) {
+      if (bullets[i].fromPlayer) playerCount++;
+    }
+    if (playerCount <= cap) return;
+    let toDrop = playerCount - cap;
+    let w = 0;
+    for (let i = 0; i < bullets.length; i++) {
+      if (toDrop > 0 && bullets[i].fromPlayer) {
+        toDrop--;
+        continue;
+      }
+      bullets[w++] = bullets[i];
+    }
+    bullets.length = w;
+  }
+
   function pushBullet(state, bullet) {
     if (state._inBulletLoop) {
       if (!state._queuedBullets) state._queuedBullets = [];
+      if (bullet && bullet.fromPlayer) {
+        const roomBullets = (state.currentRoom && state.currentRoom.bullets) || [];
+        let playerCount = 0;
+        for (let i = 0; i < roomBullets.length; i++) {
+          if (roomBullets[i].fromPlayer) playerCount++;
+        }
+        for (let i = 0; i < state._queuedBullets.length; i++) {
+          if (state._queuedBullets[i].fromPlayer) playerCount++;
+        }
+        if (playerCount >= MAX_PLAYER_BULLETS) {
+          const qIdx = state._queuedBullets.findIndex((b) => b.fromPlayer);
+          if (qIdx >= 0) state._queuedBullets.splice(qIdx, 1);
+        }
+      }
       state._queuedBullets.push(bullet);
     } else if (state.currentRoom && state.currentRoom.bullets) {
-      state.currentRoom.bullets.push(bullet);
+      const arr = state.currentRoom.bullets;
+      if (bullet && bullet.fromPlayer) {
+        let playerCount = 0;
+        let oldestIdx = -1;
+        for (let i = 0; i < arr.length; i++) {
+          if (arr[i].fromPlayer) {
+            if (oldestIdx === -1) oldestIdx = i;
+            playerCount++;
+          }
+        }
+        if (playerCount >= MAX_PLAYER_BULLETS && oldestIdx !== -1) {
+          arr.splice(oldestIdx, 1);
+        }
+      }
+      arr.push(bullet);
     }
   }
 
@@ -1223,26 +1286,31 @@
         isCrit ? '#fde047' : (isSixDigit ? '#fed7aa' : '#f8fafc'),
         isCrit ? (isSixDigit ? 19 : 16) : (isSixDigit ? 15 : 13)
       );
-      spawnBurst(state, e.x, e.y, isCrit ? '#fbbf24' : e.accent, isCrit ? 9 : 4, isCrit ? 145 : 115);
+      const heavyParticles = Boolean(state.particles && state.particles.length > 110);
+      spawnBurst(state, e.x, e.y, isCrit ? '#fbbf24' : e.accent, heavyParticles ? 2 : (isCrit ? 9 : 4), isCrit ? 145 : 115);
       const impactAngle = opts.fromX !== undefined
         ? Math.atan2(e.y - opts.fromY, e.x - opts.fromX)
         : (p.aimAngle || 0);
-      spawnFx(state, {
-        kind: 'impact_star',
-        x: e.x - Math.cos(impactAngle) * (e.radius * 0.32),
-        y: e.y - Math.sin(impactAngle) * (e.radius * 0.32),
-        r: isCrit ? 19 : 11,
-        angle: impactAngle + (Math.random() - 0.5) * 0.4,
-        color: isCrit ? '#fde047' : (e.accent || '#fb923c'),
-        life: isCrit ? 0.14 : 0.09,
-        maxLife: isCrit ? 0.14 : 0.09
-      });
+      if (isCrit || !state.fx || state.fx.length <= 28) {
+        spawnFx(state, {
+          kind: 'impact_star',
+          x: e.x - Math.cos(impactAngle) * (e.radius * 0.32),
+          y: e.y - Math.sin(impactAngle) * (e.radius * 0.32),
+          r: isCrit ? 19 : 11,
+          angle: impactAngle + (Math.random() - 0.5) * 0.4,
+          color: isCrit ? '#fde047' : (e.accent || '#fb923c'),
+          life: isCrit ? 0.14 : 0.09,
+          maxLife: isCrit ? 0.14 : 0.09
+        });
+      }
       if (isCrit) {
         state.rings.push({ x: e.x, y: e.y, r: 6, maxR: 38, color: '#fde047', life: 0.16 });
       }
       if (opts.fromX !== undefined && state.particles) {
-        const sparkCount = isCrit ? 7 : 4;
-        for (let i = 0; i < sparkCount; i++) {
+        const sparkCount = heavyParticles ? 2 : (isCrit ? 7 : 4);
+        const avail = MAX_PARTICLES - state.particles.length;
+        const nSparks = Math.min(Math.max(0, avail), sparkCount);
+        for (let i = 0; i < nSparks; i++) {
           const a = impactAngle + (Math.random() - 0.5) * (isCrit ? 1.05 : 0.85);
           const spd = (isCrit ? 185 : 145) + Math.random() * 175;
           state.particles.push({
@@ -1793,7 +1861,9 @@
     else if (w.behavior === 'frost_mortar') addShake(state, 3.2);
     else if (w.behavior === 'bullet' || w.behavior === 'twin_smg' || w.behavior === 'minigun') addShake(state, 1.4);
 
-    if (state.particles && (w.behavior === 'shotgun' || w.behavior === 'rail' || w.behavior === 'solar_meteor' || w.behavior === 'frost_mortar')) {
+    const emitCosmetic = rate <= 8 || (p.shotCount % 2 === 0);
+
+    if (emitCosmetic && state.particles && (w.behavior === 'shotgun' || w.behavior === 'rail' || w.behavior === 'solar_meteor' || w.behavior === 'frost_mortar')) {
       const mx = p.x + Math.cos(baseAngle) * 20;
       const my = p.y + Math.sin(baseAngle) * 20;
       const smokeN = w.behavior === 'shotgun' ? 5 : 4;
@@ -1811,10 +1881,12 @@
       }
     }
 
-    if (w.behavior === 'bullet' || w.behavior === 'shotgun' || w.behavior === 'twin_smg' || w.behavior === 'minigun' || w.behavior === 'ricochet_fan') {
-      spawnShell(state, p.x + Math.cos(baseAngle) * 8, p.y + Math.sin(baseAngle) * 8, baseAngle, '#f59e0b');
-    } else if (w.behavior === 'rail') {
-      spawnShell(state, p.x + Math.cos(baseAngle) * 8, p.y + Math.sin(baseAngle) * 8, baseAngle, '#38bdf8');
+    if (emitCosmetic) {
+      if (w.behavior === 'bullet' || w.behavior === 'shotgun' || w.behavior === 'twin_smg' || w.behavior === 'minigun' || w.behavior === 'ricochet_fan') {
+        spawnShell(state, p.x + Math.cos(baseAngle) * 8, p.y + Math.sin(baseAngle) * 8, baseAngle, '#f59e0b');
+      } else if (w.behavior === 'rail') {
+        spawnShell(state, p.x + Math.cos(baseAngle) * 8, p.y + Math.sin(baseAngle) * 8, baseAngle, '#38bdf8');
+      }
     }
 
     // Spectacular muzzle shock-ring & directional flare FX
@@ -1834,7 +1906,7 @@
         life: heavyWep ? 0.11 : 0.075,
         maxLife: heavyWep ? 0.11 : 0.075
       });
-      if (heavyWep || isSuper || pTier >= 2) {
+      if ((heavyWep || isSuper || pTier >= 2) && (!state.fx || state.fx.length <= 28)) {
         spawnFx(state, {
           kind: 'muzzle_ring',
           x: mx + Math.cos(baseAngle) * 4,
@@ -1882,7 +1954,7 @@
       if (w.bonusHoming > 0) {
         for (let hi = 0; hi < w.bonusHoming; hi++) {
           const ha = baseAngle + (hi - (w.bonusHoming - 1) / 2) * 0.36;
-          room.bullets.push({
+          pushBullet(state, {
             fromPlayer: true, homing: true,
             x: p.x + Math.cos(ha) * 20, y: p.y + Math.sin(ha) * 20,
             vx: Math.cos(ha) * 460, vy: Math.sin(ha) * 460,
@@ -1957,7 +2029,7 @@
         const a = baseAngle + (Math.random() - 0.5) * w.spread;
         const sx = p.x + Math.cos(baseAngle) * 18 + perpX * off;
         const sy = p.y + Math.sin(baseAngle) * 18 + perpY * off;
-        room.bullets.push({
+        pushBullet(state, {
           fromPlayer: true,
           isSuperShot: isSuper,
           powerTier: pTier,
@@ -1989,7 +2061,7 @@
         const a = baseAngle + spreadOffset;
         const sx = p.x + Math.cos(a) * 20;
         const sy = p.y + Math.sin(a) * 20;
-        room.bullets.push({
+        pushBullet(state, {
           fromPlayer: true,
           isSuperShot: isSuper,
           powerTier: pTier,
@@ -2025,7 +2097,7 @@
 
     // Singularity Orb relic bonus every 4 shots
     if (p.stats.singularity && p.shotCount % 4 === 0) {
-      room.bullets.push({
+      pushBullet(state, {
         fromPlayer: true,
         singularity: true,
         x: p.x + Math.cos(baseAngle) * 22,
@@ -2048,7 +2120,7 @@
       for (let i = 0; i < mCount; i++) {
         const side = i % 2 === 0 ? 1 : -1;
         const ma = baseAngle + side * (0.45 + Math.floor(i / 2) * 0.22);
-        room.bullets.push({
+        pushBullet(state, {
           fromPlayer: true,
           isMissile: true,
           homing: true,
@@ -2568,18 +2640,86 @@
     XLY.Audio.playUiClick();
   }
 
+  function hasLineOfSight(room, x1, y1, x2, y2) {
+    if (!room || !room.tiles) return true;
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const d = Math.hypot(dx, dy);
+    if (d <= 24) return true;
+    const steps = Math.ceil(d / 24);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const tile = tileAt(room, x1 + dx * t, y1 + dy * t);
+      if (tile === C.TILE.WALL || tile === C.TILE.ROCK) return false;
+    }
+    return true;
+  }
+
+  function smoothAngleToward(cur, target, maxStep) {
+    if (!Number.isFinite(cur)) return target;
+    if (!Number.isFinite(target)) return cur;
+    let diff = target - cur;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const step = Math.max(0, maxStep || 0);
+    if (Math.abs(diff) <= step) return target;
+    return cur + Math.sign(diff) * step;
+  }
+
   function findAutoAimAngle(state) {
     const p = state && state.player;
     const room = state && state.currentRoom;
-    if (!p || !room || !room.enemies || room.enemies.length === 0) return null;
+    const w = p && p.weapons && p.weapons[p.activeWeaponIdx];
+    const ignoresWall = Boolean(
+      (w && (w.behavior === 'boomerang' || w.behavior === 'homing' || w.extraHoming))
+      || (p && p.stats && p.stats.homing)
+    );
+    if (p && room && state.mp && state.mp.active && state.mp.mode === 'pvp' && state.mp.partner && state.mp.partner.hp > 0) {
+      const rival = state.mp.partner;
+      state.lockedEnemyId = rival.id || 'mp_partner';
+      let aimX = rival.x;
+      let aimY = rival.y;
+      const isProjectile = !w || (w.behavior !== 'rail' && w.behavior !== 'melee_wave' && w.behavior !== 'gravity_slam');
+      if (isProjectile && (rival.vx || rival.vy)) {
+        const eff = (w && XLY.WeaponUpgrade && XLY.WeaponUpgrade.getEffectiveWeapon)
+          ? XLY.WeaponUpgrade.getEffectiveWeapon(w, XLY.Save && XLY.Save.data)
+          : null;
+        const rawSpd = (eff && eff.effectiveBulletSpeed) || (w && w.bulletSpeed) || 520;
+        const bulletSpeed = rawSpd * (1 + ((p.stats && p.stats.bulletSpeedMult) || 0));
+        const dRival = dist(p.x, p.y, rival.x, rival.y);
+        const tLead = clamp(dRival / Math.max(260, bulletSpeed), 0, 0.28);
+        const predX = clamp(rival.x + (rival.vx || 0) * tLead, C.ROOM_MIN_X + 16, C.ROOM_MAX_X - 16);
+        const predY = clamp(rival.y + (rival.vy || 0) * tLead, C.ROOM_MIN_Y + 16, C.ROOM_MAX_Y - 16);
+        if (ignoresWall || hasLineOfSight(room, p.x, p.y, predX, predY)) {
+          aimX = predX;
+          aimY = predY;
+        }
+      }
+      return Math.atan2(aimY - p.y, aimX - p.x);
+    }
+    if (!p || !room || !room.enemies || room.enemies.length === 0) {
+      if (state) state.lockedEnemyId = null;
+      return null;
+    }
     let best = null;
-    let bestD = 620;
+    let bestScore = Infinity;
+    let bestDist = 0;
     for (const e of room.enemies) {
       if (e.hp <= 0 || e.spawnTimer > 0) continue;
       const d = dist(p.x, p.y, e.x, e.y);
-      if (d < bestD) {
-        bestD = d;
+      let score = d;
+      if (!ignoresWall && !hasLineOfSight(room, p.x, p.y, e.x, e.y)) {
+        score += 360;
+      }
+      if (state.lockedEnemyId !== undefined && state.lockedEnemyId !== null && e.id === state.lockedEnemyId) {
+        score *= 0.82;
+      }
+      if (e.isBoss || e.isElite) score -= 32;
+      if (e.maxHp > 0 && (e.hp / e.maxHp) <= 0.3) score -= 26;
+      if (score < bestScore) {
+        bestScore = score;
         best = e;
+        bestDist = d;
       }
     }
     if (!best) {
@@ -2587,7 +2727,28 @@
       return null;
     }
     state.lockedEnemyId = best.id;
-    return Math.atan2(best.y - p.y, best.x - p.x);
+    let aimX = best.x;
+    let aimY = best.y;
+    const isProjectile = !w || (w.behavior !== 'rail' && w.behavior !== 'melee_wave' && w.behavior !== 'gravity_slam');
+    if (isProjectile && (best.vx || best.vy)) {
+      const eff = (w && XLY.WeaponUpgrade && XLY.WeaponUpgrade.getEffectiveWeapon)
+        ? XLY.WeaponUpgrade.getEffectiveWeapon(w, XLY.Save && XLY.Save.data)
+        : null;
+      const rawSpd = (eff && eff.effectiveBulletSpeed) || (w && w.bulletSpeed) || 520;
+      const bulletSpeed = rawSpd * (1 + ((p.stats && p.stats.bulletSpeedMult) || 0));
+      const tLead = clamp(bestDist / Math.max(260, bulletSpeed), 0, 0.28);
+      const minX = C.ROOM_MIN_X + 16;
+      const maxX = C.ROOM_MAX_X - 16;
+      const minY = C.ROOM_MIN_Y + 16;
+      const maxY = C.ROOM_MAX_Y - 16;
+      const predX = clamp(best.x + (best.vx || 0) * tLead, minX, maxX);
+      const predY = clamp(best.y + (best.vy || 0) * tLead, minY, maxY);
+      if (ignoresWall || hasLineOfSight(room, p.x, p.y, predX, predY)) {
+        aimX = predX;
+        aimY = predY;
+      }
+    }
+    return Math.atan2(aimY - p.y, aimX - p.x);
   }
 
   function findNearestInteractable(state) {
@@ -3975,9 +4136,14 @@
       const prevY = b.y;
       if (b.fromPlayer) {
         if (!b.trail) b.trail = [];
-        b.trail.push({ x: prevX, y: prevY });
-        const maxTrail = (b.powerTier || 0) >= 2 || b.isSuperShot ? 8 : 6;
-        if (b.trail.length > maxTrail) b.trail.shift();
+        const maxTrail = room.bullets.length > 55 ? 2 : 5;
+        const lastPt = b.trail.length > 0 ? b.trail[b.trail.length - 1] : null;
+        const tdx = lastPt ? (prevX - lastPt.x) : 999;
+        const tdy = lastPt ? (prevY - lastPt.y) : 999;
+        if (!lastPt || (tdx * tdx + tdy * tdy >= 49)) {
+          b.trail.push({ x: prevX, y: prevY });
+        }
+        while (b.trail.length > maxTrail) b.trail.shift();
       }
       b.x += b.vx * dt;
       b.y += b.vy * dt;
@@ -4032,14 +4198,19 @@
         // Trigger shootable interactive props & break crates/barrels
         for (const prop of room.props) {
           if (prop.broken) continue;
-          if (prop.shootable && !prop.used && (prop.cooldown || 0) <= 0 && dist(b.x, b.y, prop.x, prop.y) < 22 + b.radius) {
+          const pdx = b.x - prop.x;
+          const pdy = b.y - prop.y;
+          const pDistSq = pdx * pdx + pdy * pdy;
+          const shootR = 22 + b.radius;
+          if (prop.shootable && !prop.used && (prop.cooldown || 0) <= 0 && pDistSq < shootR * shootR) {
             activateProp(state, prop);
             if ((b.pierce || 0) <= 0) dead = true;
             break;
           }
           const isDestructible = prop.type === 'crate' || prop.type === 'barrel' || prop.type === 'bone_urn' || prop.type === 'crystal_cluster' || prop.type === 'supply_rack';
           if (!isDestructible) continue;
-          if (dist(b.x, b.y, prop.x, prop.y) < 18 + b.radius) {
+          const destR = 18 + b.radius;
+          if (pDistSq < destR * destR) {
             prop.hp -= b.damage;
             if (prop.hp <= 0) breakDestructibleProp(state, prop, false);
             if ((b.pierce || 0) <= 0) dead = true;
@@ -4051,7 +4222,10 @@
         for (const e of room.enemies) {
           if (e.hp <= 0 || e.spawnTimer > 0) continue;
           if (b.hitIds && b.hitIds.has(e.id)) continue;
-          if (dist(b.x, b.y, e.x, e.y) <= e.radius + b.radius) {
+          const edx = b.x - e.x;
+          const edy = b.y - e.y;
+          const hitR = e.radius + b.radius;
+          if (edx * edx + edy * edy <= hitR * hitR) {
             if (b.hitIds) b.hitIds.add(e.id);
             damageEnemy(state, e, b.damage, {
               fromX: b.x, fromY: b.y, knockback: 95,
@@ -4108,7 +4282,10 @@
         }
         if (!dead) nextBullets.push(b);
       } else {
-        if (dist(b.x, b.y, p.x, p.y) <= p.radius + b.radius - 3) {
+        const plx = b.x - p.x;
+        const ply = b.y - p.y;
+        const plr = p.radius + b.radius - 3;
+        if (plr > 0 && plx * plx + ply * ply <= plr * plr) {
           const hit = damagePlayer(state, b.damage || 1, b.x, b.y);
           if (hit && b.chill) {
             p.chillTimer = 1.2;
@@ -4125,6 +4302,7 @@
       for (const qb of state._queuedBullets) nextBullets.push(qb);
     }
     state._queuedBullets = null;
+    enforcePlayerBulletCap(nextBullets, MAX_PLAYER_BULLETS);
     room.bullets = nextBullets;
 
     // Update enemies
@@ -4405,8 +4583,10 @@
       state.hitMarker.timer -= rawDt;
       if (state.hitMarker.timer <= 0) state.hitMarker = null;
     }
+    if (state.beams.length > MAX_BEAMS) state.beams.splice(0, state.beams.length - MAX_BEAMS);
     compactInPlace(state.beams, (b) => { b.life -= rawDt; return b.life > 0; });
     compactInPlace(state.slashes, (s) => { s.life -= rawDt; return s.life > 0; });
+    if (state.rings.length > MAX_RINGS) state.rings.splice(0, state.rings.length - MAX_RINGS);
     compactInPlace(state.rings, (r) => { r.life -= rawDt; r.r += (r.maxR - r.r) * Math.min(1, rawDt * 12); return r.life > 0; });
     if (state.fx) {
       compactInPlace(state.fx, (fx) => { fx.life -= rawDt; return fx.life > 0; });
@@ -4764,6 +4944,8 @@
     triggerDodge,
     triggerOverdrive,
     triggerBomb,
+    hasLineOfSight,
+    smoothAngleToward,
     findAutoAimAngle,
     findNearestInteractable,
     activateProp,
@@ -4774,7 +4956,11 @@
     addShake,
     mergeExcessXpGems,
     MAX_PARTICLES,
-    MAX_FLOATING_TEXTS
+    MAX_FLOATING_TEXTS,
+    MAX_PLAYER_BULLETS,
+    MAX_RINGS,
+    MAX_BEAMS,
+    MAX_FX
   };
 
   XLY.Combat = Combat;
