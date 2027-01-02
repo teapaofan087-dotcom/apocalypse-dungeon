@@ -6874,3 +6874,46 @@ body {
   border-radius: var(--radius) !important;
   color: #cfe8dc !important;
 }
+
+/* ==================== Unified Pinned Top-Right Modal Close Button ==================== */
+.panel-shell {
+  position: relative;
+}
+
+.panel-shell > .panel-header {
+  padding-right: 44px;
+}
+
+.modal-close-x {
+  position: sticky;
+  top: 0;
+  align-self: flex-end;
+  margin-bottom: -36px;
+  z-index: 30;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: var(--fs-md);
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.modal-close-x:hover {
+  background: var(--crimson);
+  border-color: #c94e5a;
+  color: #f7f2ec;
+}
+
+.panel-footer-close-only {
+  display: none !important;
+}

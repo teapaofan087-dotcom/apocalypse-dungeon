@@ -2073,6 +2073,24 @@
       if (tt) tt.classList.add('hidden');
     });
 
+    // Unified top-right × close buttons & dark scrim backdrop click dismissal
+    document.querySelectorAll('.modal-close-x').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetId = btn.dataset.closeTarget;
+        const target = targetId ? $(targetId) : null;
+        if (target && !target.classList.contains('hidden')) target.click();
+      });
+    });
+    document.querySelectorAll('.screen').forEach((scr) => {
+      if (scr.id === 'screen-boon') return;
+      scr.addEventListener('click', (e) => {
+        if (e.target !== scr) return;
+        const closeBtn = scr.querySelector('.modal-close-x');
+        if (closeBtn) closeBtn.click();
+      });
+    });
+
     $('btn-end-sanctuary').addEventListener('click', () => {
       enterHub();
     });
@@ -2150,6 +2168,12 @@
           togglePause();
         } else if (state.mode === 'route_preview') {
           state.mode = 'playing'; XLY.UI.showScreen(null);
+        } else if (k === 'escape' && ['city', 'leisure', 'sanctuary', 'chapters', 'codex', 'progression', 'profile', 'characters', 'help'].includes(state.mode)) {
+          const activeClose = typeof document !== 'undefined' ? document.querySelector('.screen.active .modal-close-x') : null;
+          if (activeClose) {
+            e.preventDefault();
+            activeClose.click();
+          }
         }
         return;
       }

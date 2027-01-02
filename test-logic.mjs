@@ -2291,6 +2291,12 @@ check('Flat matte UI (no gradients/glow/blur, 4 font sizes, zero emojis) and upg
     XLY.Sprites.drawPlayer(mockCtx, p, 1.4);
     XLY.Sprites.drawCharacterPortrait(mockCanvas, cid, 1.4);
   }
+
+  // Verify unified pinned top-right × close button across all 12 dismissible modals
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const closeBtnCount = (html.match(/class="modal-close-x"/g) || []).length;
+  assert.ok(closeBtnCount >= 12, `Expected >= 12 .modal-close-x buttons, got ${closeBtnCount}`);
+  assert.ok(css.includes('.modal-close-x'), 'CSS must define .modal-close-x');
 });
 
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102a" />
+  <link rel="stylesheet" href="css/style.css?v=20270102b" />
 </head>
 <body>
   <div id="game-shell">
@@ -315,6 +315,7 @@
     <!-- Sanctuary Meta-Progression Screen -->
     <div id="screen-sanctuary" class="screen">
       <div class="panel-shell sanctuary-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-sanctuary-back" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2 id="sanctuary-title">强化导师 · 老铁的工坊</h2>
@@ -369,6 +370,7 @@
     <!-- Chapter Select Screen (4-Act Tabs + Compact List + Spotlight) -->
     <div id="screen-chapters" class="screen">
       <div class="panel-shell chapters-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-chapters-back" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>章节选择 · 十六主线 & 四大支线</h2>
@@ -439,6 +441,7 @@
     <!-- Pause & Build Inspector Screen -->
     <div id="screen-pause" class="screen">
       <div class="panel-shell pause-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-resume" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>暂停 · 装备与构筑面板</h2>
@@ -499,6 +502,7 @@
     <!-- Codex Screen -->
     <div id="screen-codex" class="screen">
       <div class="panel-shell codex-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-codex-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>末世档案 · 收集图鉴</h2>
@@ -520,7 +524,7 @@
           <button class="codex-tab" data-tab="lore" type="button">世界与主线</button>
         </div>
         <div id="codex-grid" class="codex-cards-grid"></div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-codex-close" class="btn-primary">返回</button>
         </div>
       </div>
@@ -529,6 +533,7 @@
     <!-- Unified Progression Hub (Skills / Extraction Stash / Achievements) -->
     <div id="screen-progression" class="screen">
       <div class="panel-shell prog-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-prog-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>避难所整备中心</h2>
@@ -542,7 +547,7 @@
           <button class="codex-tab" data-tab="achievements" type="button">成就殿堂 (28)</button>
         </div>
         <div id="prog-content" class="prog-content"></div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-prog-close" class="btn-primary">返回</button>
         </div>
       </div>
@@ -593,6 +598,7 @@
     <!-- Hero Profile / Multi-Slot Save Switcher / Creator Redeem Modal -->
     <div id="screen-profile" class="screen">
       <div class="panel-shell profile-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-profile-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>档案终端 · 存档与兑换码</h2>
@@ -624,7 +630,7 @@
             <div id="redeem-msg" class="save-tools-msg"></div>
           </div>
         </div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-profile-close" class="btn-primary" type="button">返回</button>
         </div>
       </div>
@@ -633,6 +639,7 @@
     <!-- Controls & Keybinds Modal -->
     <div id="screen-controls" class="screen">
       <div class="panel-shell controls-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-controls-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>按键与布局</h2>
@@ -671,7 +678,7 @@
             <button id="btn-reset-keybinds" class="mini-toggle-btn danger" type="button">恢复默认键位</button>
           </div>
         </div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-controls-close" class="btn-primary" type="button">返回</button>
         </div>
       </div>
@@ -680,6 +687,7 @@
     <!-- Character Selection Modal -->
     <div id="screen-characters" class="screen">
       <div class="panel-shell char-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-characters-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>角色切换 · 专属技能组</h2>
@@ -689,7 +697,7 @@
         </div>
         <div id="character-grid" class="character-grid"></div>
         <div id="character-msg" class="profile-msg"></div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-characters-close" class="btn-primary" type="button">确认返回</button>
         </div>
       </div>
@@ -698,6 +706,7 @@
     <!-- Cult-of-the-Lamb Style Apocalypse Citadel City Builder Modal -->
     <div id="screen-city" class="screen">
       <div class="panel-shell city-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-city-close" aria-label="关闭">×</button>
         <div class="panel-header city-header">
           <div>
             <h2>末世之城 · 聚落规划</h2>
@@ -717,7 +726,7 @@
         <div id="city-buff-strip" class="city-buff-strip"></div>
         <div id="city-main-body" class="city-main-body"></div>
         <div id="city-msg" class="profile-msg"></div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-city-close" class="btn-primary" type="button">返回避难所</button>
         </div>
       </div>
@@ -726,6 +735,7 @@
     <!-- Hades-Style 3-Card Abyssal Boon Draft Modal -->
     <div id="screen-boon" class="screen">
       <div class="panel-shell boon-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-boon-skip" aria-label="关闭">×</button>
         <div class="panel-header boon-header">
           <div>
             <h2>深渊祝福 · 三选一</h2>
@@ -743,6 +753,7 @@
     <!-- Cozy Indie Leisure Modal: Apocalypse Fishing, Feast Cooking & Mythic Evolution Codex -->
     <div id="screen-leisure" class="screen">
       <div class="panel-shell leisure-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-leisure-close" aria-label="关闭">×</button>
         <div class="panel-header city-header">
           <div>
             <h2>暗河钓台 · 灶台与进化</h2>
@@ -757,7 +768,7 @@
         </div>
         <div id="leisure-body" class="city-main-body"></div>
         <div id="leisure-msg" class="profile-msg"></div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-leisure-close" class="btn-primary" type="button">返回避难所</button>
         </div>
       </div>
@@ -784,6 +795,7 @@
     <!-- Help Modal -->
     <div id="screen-help" class="screen">
       <div class="panel-shell help-shell">
+        <button class="modal-close-x" type="button" data-close-target="btn-help-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
             <h2>操作说明与核心机制</h2>
@@ -815,7 +827,7 @@
             </ul>
           </div>
         </div>
-        <div class="panel-footer">
+        <div class="panel-footer panel-footer-close-only">
           <button id="btn-help-close" class="btn-primary">我知道了</button>
         </div>
       </div>
@@ -823,24 +835,24 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102a"></script>
-  <script src="js/audio.js?v=20270102a"></script>
-  <script src="js/data-biomes.js?v=20270102a"></script>
-  <script src="js/data-items.js?v=20270102a"></script>
-  <script src="js/data-enemies.js?v=20270102a"></script>
-  <script src="js/data-progression.js?v=20270102a"></script>
-  <script src="js/city.js?v=20270102a"></script>
-  <script src="js/indie.js?v=20270102a"></script>
-  <script src="js/story-data.js?v=20270102a"></script>
-  <script src="js/dialogue.js?v=20270102a"></script>
-  <script src="js/dungeon.js?v=20270102a"></script>
-  <script src="js/hub.js?v=20270102a"></script>
-  <script src="js/sprites.js?v=20270102a"></script>
-  <script src="js/combat.js?v=20270102a"></script>
-  <script src="js/renderer.js?v=20270102a"></script>
-  <script src="js/ui.js?v=20270102a"></script>
-  <script src="js/codex.js?v=20270102a"></script>
-  <script src="js/touch.js?v=20270102a"></script>
-  <script src="js/game.js?v=20270102a"></script>
+  <script src="js/constants.js?v=20270102b"></script>
+  <script src="js/audio.js?v=20270102b"></script>
+  <script src="js/data-biomes.js?v=20270102b"></script>
+  <script src="js/data-items.js?v=20270102b"></script>
+  <script src="js/data-enemies.js?v=20270102b"></script>
+  <script src="js/data-progression.js?v=20270102b"></script>
+  <script src="js/city.js?v=20270102b"></script>
+  <script src="js/indie.js?v=20270102b"></script>
+  <script src="js/story-data.js?v=20270102b"></script>
+  <script src="js/dialogue.js?v=20270102b"></script>
+  <script src="js/dungeon.js?v=20270102b"></script>
+  <script src="js/hub.js?v=20270102b"></script>
+  <script src="js/sprites.js?v=20270102b"></script>
+  <script src="js/combat.js?v=20270102b"></script>
+  <script src="js/renderer.js?v=20270102b"></script>
+  <script src="js/ui.js?v=20270102b"></script>
+  <script src="js/codex.js?v=20270102b"></script>
+  <script src="js/touch.js?v=20270102b"></script>
+  <script src="js/game.js?v=20270102b"></script>
 </body>
 </html>
