@@ -824,7 +824,7 @@ check('7-layer routes, branching floors, gauntlet multi-wave rewards, new myster
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
   assert.ok(html.includes('id="route-layer-headers"'), 'Missing route-layer-headers');
   assert.ok(html.includes('viewBox="0 0 1160 360"'), 'Missing 7-layer SVG viewBox');
-  assert.ok(html.includes('title-feature-pills'), 'Missing title-feature-pills');
+  assert.ok(!html.includes('title-feature-pills'), 'Decorative title-feature-pills should be removed');
   assert.ok(html.includes('hub-bar-top'), 'Missing hub-bar-top');
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
   assert.ok(css.includes('.ip-head') && css.includes('.ip-desc'), 'Missing structured interact-prompt CSS');
@@ -2178,7 +2178,7 @@ check('Mythic weapon evolutions, fishing minigame, feast cooking buffs, 6 narrat
   assert.equal(p.weapons[0].isEvolved, true);
   p.activeWeaponIdx = 1;
   const oc = XLY.Indie.overclockActiveWeapon(st);
-  assert.ok(oc && oc.isEvolved && oc.name.includes('✦神话·'), 'Universal overclock must upgrade arbitrary weapon to Mythic tier');
+  assert.ok(oc && oc.isEvolved && oc.name.includes('神话·'), 'Universal overclock must upgrade arbitrary weapon to Mythic tier');
 
   // 2) Fishing minigame & Feast Cooking buffs
   assert.equal(XLY.Indie.resolveFishCatch(save, 'miss').ok, false);
@@ -2246,6 +2246,51 @@ check('Mythic weapon evolutions, fishing minigame, feast cooking buffs, 6 narrat
   }
 
   XLY.Save.reset();
+});
+
+// 29. Flat Matte Indie UI System (Zero Gradients/Glow/Blur, 4 Font Sizes, Zero Emojis) & Upgraded Protagonist Art
+check('Flat matte UI (no gradients/glow/blur, 4 font sizes, zero emojis) and upgraded protagonist sprites/portraits', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  assert.equal((css.match(/(?:linear|radial|conic)-gradient\(/g) || []).length, 0, 'CSS must contain zero gradients');
+  assert.equal((css.match(/backdrop-filter:/g) || []).length, 0, 'CSS must contain zero backdrop-filter blurs');
+  assert.equal((css.match(/text-shadow:/g) || []).length, 0, 'CSS must contain zero text-shadow glows');
+  assert.equal((css.match(/drop-shadow\(/g) || []).length, 0, 'CSS must contain zero drop-shadow filters');
+
+  const allowedTokens = new Set(['var(--fs-xs)', 'var(--fs-sm)', 'var(--fs-md)', 'var(--fs-lg)']);
+  const fsMatches = [...css.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1].replace(/\s*!important\s*$/, '').trim());
+  for (const val of fsMatches) {
+    assert.ok(allowedTokens.has(val), `Disallowed font-size token "${val}" in css/style.css`);
+  }
+
+  for (const rel of ['index.html', 'js/city.js', 'js/indie.js', 'js/hub.js', 'js/ui.js']) {
+    const content = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const hit = content.match(/\p{Extended_Pictographic}/gu);
+    assert.equal(hit ? hit.length : 0, 0, `Found leftover emoji(s) in ${rel}: ${hit ? [...new Set(hit)].join(' ') : ''}`);
+  }
+
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 112, height: 112 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {},
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  const mockCanvas = { width: 112, height: 112, getContext: () => mockCtx };
+  for (const cid of XLY.CHARACTER_ORDER) {
+    const p = {
+      characterId: cid, x: 200, y: 200, vx: 60, vy: 0, aimAngle: 0.25,
+      recoil: 2, muzzleFlash: 0.04, muzzleColor: '#fde047', overdriveTimer: 0,
+      invulnTimer: 0, dodgeTimer: 0, hitFlash: 0,
+      weapons: [XLY.WEAPONS.pulse_pistol], activeWeaponIdx: 0,
+      afterimages: [],
+      scarf: [{ x: 200, y: 200 }, { x: 188, y: 201 }, { x: 176, y: 203 }, { x: 164, y: 202 }, { x: 152, y: 204 }],
+      stats: { orbitalCount: 1 }
+    };
+    XLY.Sprites.drawPlayer(mockCtx, p, 1.4);
+    XLY.Sprites.drawCharacterPortrait(mockCanvas, cid, 1.4);
+  }
 });
 
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

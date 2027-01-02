@@ -11,7 +11,7 @@
     lumber_mill: {
       id: 'lumber_mill',
       name: '废土锯木厂',
-      icon: '🪵',
+      icon: '木',
       cat: 'prod',
       maxLevel: 3,
       color: '#d97706',
@@ -24,7 +24,7 @@
     alloy_foundry: {
       id: 'alloy_foundry',
       name: '合金冶炼炉',
-      icon: '⛏',
+      icon: '铁',
       cat: 'prod',
       maxLevel: 3,
       color: '#fb923c',
@@ -37,7 +37,7 @@
     fusion_reactor: {
       id: 'fusion_reactor',
       name: '聚变反应堆',
-      icon: '⚡',
+      icon: '核',
       cat: 'prod',
       maxLevel: 3,
       color: '#38bdf8',
@@ -50,7 +50,7 @@
     hydro_farm: {
       id: 'hydro_farm',
       name: '温室水培舱',
-      icon: '🌾',
+      icon: '农',
       cat: 'prod',
       maxLevel: 3,
       color: '#34d399',
@@ -63,7 +63,7 @@
     citadel_altar: {
       id: 'citadel_altar',
       name: '聚落圣坛',
-      icon: '🏛',
+      icon: '坛',
       cat: 'combat',
       maxLevel: 3,
       color: '#c084fc',
@@ -76,7 +76,7 @@
     war_armory: {
       id: 'war_armory',
       name: '战术兵工厂',
-      icon: '⚔',
+      icon: '兵',
       cat: 'combat',
       maxLevel: 3,
       color: '#f43f5e',
@@ -89,7 +89,7 @@
     med_bay: {
       id: 'med_bay',
       name: '基因医疗站',
-      icon: '🧪',
+      icon: '医',
       cat: 'combat',
       maxLevel: 3,
       color: '#10b981',
@@ -102,7 +102,7 @@
     relic_observatory: {
       id: 'relic_observatory',
       name: '遗物星象台',
-      icon: '🔮',
+      icon: '星',
       cat: 'combat',
       maxLevel: 3,
       color: '#a855f7',
@@ -115,7 +115,7 @@
     shelter_dorm: {
       id: 'shelter_dorm',
       name: '幸存者营舍',
-      icon: '🏠',
+      icon: '舍',
       cat: 'folk',
       maxLevel: 3,
       color: '#fbbf24',
@@ -128,7 +128,7 @@
     scout_tower: {
       id: 'scout_tower',
       name: '荒原侦察塔',
-      icon: '🧭',
+      icon: '塔',
       cat: 'folk',
       maxLevel: 3,
       color: '#06b6d4',
@@ -141,7 +141,7 @@
     bonfire_plaza: {
       id: 'bonfire_plaza',
       name: '末世篝火广场',
-      icon: '🔥',
+      icon: '火',
       cat: 'folk',
       maxLevel: 3,
       color: '#f97316',
@@ -154,7 +154,7 @@
     colossus_monument: {
       id: 'colossus_monument',
       name: '巨神雕像',
-      icon: '🗿',
+      icon: '像',
       cat: 'folk',
       maxLevel: 3,
       color: '#fde047',
@@ -172,7 +172,7 @@
     {
       id: 'blood_feast',
       name: '血月狂宴',
-      icon: '🔥',
+      icon: '火',
       color: '#f43f5e',
       faithCost: 30,
       desc: '下次出征全伤害 +35%、暴击率 +15%，角色周身燃起血月战意！',
@@ -181,7 +181,7 @@
     {
       id: 'aegis_vow',
       name: '圣盾祝圣',
-      icon: '🛡',
+      icon: '盾',
       color: '#38bdf8',
       faithCost: 25,
       desc: '下次出征直接获得 +6 蓝色护盾心与 +2 战术炸弹，容错拉满！',
@@ -190,7 +190,7 @@
     {
       id: 'golden_harvest',
       name: '黄金丰饶',
-      icon: '💰',
+      icon: '金',
       color: '#fbbf24',
       faithCost: 22,
       desc: '下次出征开局 +60 金币，且地牢金币与城市建材掉落翻倍（×2.0）！',
@@ -199,7 +199,7 @@
     {
       id: 'entropy_awakening',
       name: '熵能启示',
-      icon: '⚡',
+      icon: '核',
       color: '#c084fc',
       faithCost: 28,
       desc: '下次出征开局直接满 100% 熵能（随时秒开灾变超载）且充能速度 +40%！',
@@ -208,7 +208,7 @@
     {
       id: 'celestial_bounty',
       name: '群星丰收祭',
-      icon: '🌟',
+      icon: '丰',
       color: '#34d399',
       faithCost: 35,
       instant: true,
@@ -234,35 +234,35 @@
   const SURVIVOR_COLORS = ['#fbbf24', '#38bdf8', '#fb7185', '#34d399', '#c084fc', '#fb923c', '#2dd4bf', '#f472b6'];
 
   const ABYSS_BOONS = [
-    { id: 'boon_thunder_barrage', name: '苍穹雷暴', icon: '⚡', rarity: 'epic', color: '#38bdf8', desc: '本局攻击 +24%，攻击附带连锁闪电 +1 跳！', apply: (p) => { p.runDamageBonus = (p.runDamageBonus || 0) + 0.24; p.boonMods.chainLightning = (p.boonMods.chainLightning || 0) + 1; } },
-    { id: 'boon_blood_frenzy', name: '嗜血狂潮', icon: '🩸', rarity: 'rare', color: '#fb7185', desc: '本局攻速 +28%，击杀回血概率 +6%！', apply: (p) => { p.boonMods.fireRateMult = (p.boonMods.fireRateMult || 0) + 0.28; p.boonMods.killHealChance = (p.boonMods.killHealChance || 0) + 0.06; } },
-    { id: 'boon_twin_barrels', name: '双联超频', icon: '🔫', rarity: 'legendary', color: '#fbbf24', desc: '全武器额外弹道 +1，子弹体积 +18%！', apply: (p) => { p.boonMods.extraProjectiles = (p.boonMods.extraProjectiles || 0) + 1; p.boonMods.bulletSizeMult = (p.boonMods.bulletSizeMult || 0) + 0.18; } },
-    { id: 'boon_frost_nova', name: '极寒破冰', icon: '❄', rarity: 'rare', color: '#67e8f9', desc: '攻击附带冰霜减速，对冰冻目标伤害 +35%！', apply: (p) => { p.boonMods.frost = (p.boonMods.frost || 0) + 1; p.boonMods.frostDmgBonus = (p.boonMods.frostDmgBonus || 0) + 0.35; } },
-    { id: 'boon_citadel_airdrop', name: '聚落空投补给', icon: '📦', rarity: 'epic', color: '#34d399', desc: '立即回复 4 血 +2 蓝盾 +25 金币，并直送 🪵15 🔩10 回聚落！', apply: (p, state) => { p.hp = Math.min(p.maxHp, p.hp + 4); p.shield += 2; p.coins += 25; if (XLY.Save && XLY.Save.data) addResources(XLY.Save.data, { wood: 15, alloy: 10 }); if (state && state.runCityLoot) { state.runCityLoot.wood += 15; state.runCityLoot.alloy += 10; } } },
-    { id: 'boon_reaper_edge', name: '死神镰锋', icon: '💀', rarity: 'epic', color: '#f43f5e', desc: '暴击率 +18%，暴击伤害倍率 +0.45x！', apply: (p) => { p.boonMods.critChance = (p.boonMods.critChance || 0) + 0.18; p.boonMods.critMult = (p.boonMods.critMult || 0) + 0.45; } },
-    { id: 'boon_ricochet_storm', name: '霓虹弹射网', icon: '💠', rarity: 'epic', color: '#e879f9', desc: '子弹墙壁弹射 +2 次，并附加穿透 +1！', apply: (p) => { p.boonMods.bounces = (p.boonMods.bounces || 0) + 2; p.boonMods.pierce = (p.boonMods.pierce || 0) + 1; } },
-    { id: 'boon_entropy_surge', name: '熵能暴走', icon: '🔥', rarity: 'rare', color: '#f97316', desc: '立刻充能 +75 熵能，灾变超载持续时间 +3 秒！', apply: (p) => { p.entropy = Math.min(100, (p.entropy || 0) + 75); p.boonMods.overdriveBonus = (p.boonMods.overdriveBonus || 0) + 3; } },
-    { id: 'boon_phantom_step', name: '幻影迅步', icon: '💨', rarity: 'rare', color: '#2dd4bf', desc: '移速 +16%，闪避冷却 -25%，翻滚释放电弧新星！', apply: (p) => { p.boonMods.moveSpeedPct = (p.boonMods.moveSpeedPct || 0) + 0.16; p.boonMods.dodgeCdPct = (p.boonMods.dodgeCdPct || 0) - 0.25; p.boonMods.dashNova = (p.boonMods.dashNova || 0) + 1; } },
-    { id: 'boon_orbital_wrath', name: '天基轨道炮', icon: '☄', rarity: 'legendary', color: '#fde047', desc: '暴击概率召唤天基轰炸，且对领主/精英伤害 +32%！', apply: (p) => { p.boonMods.orbitalStrike = (p.boonMods.orbitalStrike || 0) + 1; p.boonMods.bossDmgMult = (p.boonMods.bossDmgMult || 0) + 0.32; } },
-    { id: 'boon_execution_oath', name: '终焉处刑誓约', icon: '⚔', rarity: 'legendary', color: '#fb7185', desc: '本局攻击 +35%，获得 15% 低血斩杀处刑能力！', apply: (p) => { p.runDamageBonus = (p.runDamageBonus || 0) + 0.35; p.boonMods.executeThreshold = (p.boonMods.executeThreshold || 0) + 0.15; } },
-    { id: 'boon_golden_vault', name: '黄金劫掠', icon: '👑', rarity: 'epic', color: '#f59e0b', desc: '立刻获得 +50 金币、✦ 20 灵魂碎片与聚落全资源 +12！', apply: (p, state) => { p.coins += 50; p.runShards += 20; if (XLY.Save && XLY.Save.data) addResources(XLY.Save.data, { wood: 12, alloy: 12, crystal: 8 }); if (state && state.runCityLoot) { state.runCityLoot.wood += 12; state.runCityLoot.alloy += 12; state.runCityLoot.crystal += 8; } } }
+    { id: 'boon_thunder_barrage', name: '苍穹雷暴', icon: '核', rarity: 'epic', color: '#38bdf8', desc: '本局攻击 +24%，攻击附带连锁闪电 +1 跳！', apply: (p) => { p.runDamageBonus = (p.runDamageBonus || 0) + 0.24; p.boonMods.chainLightning = (p.boonMods.chainLightning || 0) + 1; } },
+    { id: 'boon_blood_frenzy', name: '嗜血狂潮', icon: '血', rarity: 'rare', color: '#fb7185', desc: '本局攻速 +28%，击杀回血概率 +6%！', apply: (p) => { p.boonMods.fireRateMult = (p.boonMods.fireRateMult || 0) + 0.28; p.boonMods.killHealChance = (p.boonMods.killHealChance || 0) + 0.06; } },
+    { id: 'boon_twin_barrels', name: '双联超频', icon: '双', rarity: 'legendary', color: '#fbbf24', desc: '全武器额外弹道 +1，子弹体积 +18%！', apply: (p) => { p.boonMods.extraProjectiles = (p.boonMods.extraProjectiles || 0) + 1; p.boonMods.bulletSizeMult = (p.boonMods.bulletSizeMult || 0) + 0.18; } },
+    { id: 'boon_frost_nova', name: '极寒破冰', icon: '霜', rarity: 'rare', color: '#67e8f9', desc: '攻击附带冰霜减速，对冰冻目标伤害 +35%！', apply: (p) => { p.boonMods.frost = (p.boonMods.frost || 0) + 1; p.boonMods.frostDmgBonus = (p.boonMods.frostDmgBonus || 0) + 0.35; } },
+    { id: 'boon_citadel_airdrop', name: '聚落空投补给', icon: '援', rarity: 'epic', color: '#34d399', desc: '立即回复 4 血 +2 蓝盾 +25 金币，并直送 木材15 合金10 回聚落！', apply: (p, state) => { p.hp = Math.min(p.maxHp, p.hp + 4); p.shield += 2; p.coins += 25; if (XLY.Save && XLY.Save.data) addResources(XLY.Save.data, { wood: 15, alloy: 10 }); if (state && state.runCityLoot) { state.runCityLoot.wood += 15; state.runCityLoot.alloy += 10; } } },
+    { id: 'boon_reaper_edge', name: '死神镰锋', icon: '镰', rarity: 'epic', color: '#f43f5e', desc: '暴击率 +18%，暴击伤害倍率 +0.45x！', apply: (p) => { p.boonMods.critChance = (p.boonMods.critChance || 0) + 0.18; p.boonMods.critMult = (p.boonMods.critMult || 0) + 0.45; } },
+    { id: 'boon_ricochet_storm', name: '霓虹弹射网', icon: '弹', rarity: 'epic', color: '#e879f9', desc: '子弹墙壁弹射 +2 次，并附加穿透 +1！', apply: (p) => { p.boonMods.bounces = (p.boonMods.bounces || 0) + 2; p.boonMods.pierce = (p.boonMods.pierce || 0) + 1; } },
+    { id: 'boon_entropy_surge', name: '熵能暴走', icon: '火', rarity: 'rare', color: '#f97316', desc: '立刻充能 +75 熵能，灾变超载持续时间 +3 秒！', apply: (p) => { p.entropy = Math.min(100, (p.entropy || 0) + 75); p.boonMods.overdriveBonus = (p.boonMods.overdriveBonus || 0) + 3; } },
+    { id: 'boon_phantom_step', name: '幻影迅步', icon: '影', rarity: 'rare', color: '#2dd4bf', desc: '移速 +16%，闪避冷却 -25%，翻滚释放电弧新星！', apply: (p) => { p.boonMods.moveSpeedPct = (p.boonMods.moveSpeedPct || 0) + 0.16; p.boonMods.dodgeCdPct = (p.boonMods.dodgeCdPct || 0) - 0.25; p.boonMods.dashNova = (p.boonMods.dashNova || 0) + 1; } },
+    { id: 'boon_orbital_wrath', name: '天基轨道炮', icon: '轨', rarity: 'legendary', color: '#fde047', desc: '暴击概率召唤天基轰炸，且对领主/精英伤害 +32%！', apply: (p) => { p.boonMods.orbitalStrike = (p.boonMods.orbitalStrike || 0) + 1; p.boonMods.bossDmgMult = (p.boonMods.bossDmgMult || 0) + 0.32; } },
+    { id: 'boon_execution_oath', name: '终焉处刑誓约', icon: '兵', rarity: 'legendary', color: '#fb7185', desc: '本局攻击 +35%，获得 15% 低血斩杀处刑能力！', apply: (p) => { p.runDamageBonus = (p.runDamageBonus || 0) + 0.35; p.boonMods.executeThreshold = (p.boonMods.executeThreshold || 0) + 0.15; } },
+    { id: 'boon_golden_vault', name: '黄金劫掠', icon: '王', rarity: 'epic', color: '#f59e0b', desc: '立刻获得 +50 金币、20 灵魂碎片与聚落全资源 +12！', apply: (p, state) => { p.coins += 50; p.runShards += 20; if (XLY.Save && XLY.Save.data) addResources(XLY.Save.data, { wood: 12, alloy: 12, crystal: 8 }); if (state && state.runCityLoot) { state.runCityLoot.wood += 12; state.runCityLoot.alloy += 12; state.runCityLoot.crystal += 8; } } }
   ];
 
   const BOUNTY_DEFS = [
-    { id: 'no_hit_room', icon: '🛡', title: '无伤清场', desc: '无伤肃清任意 1 个战斗房', target: 1, reward: { shards: 18, wood: 16, alloy: 10, crystal: 4 } },
-    { id: 'combo_6', icon: '🔥', title: '连杀狂潮', desc: '本层达成 6 连杀', target: 6, reward: { shards: 16, wood: 14, alloy: 12, crystal: 4 } },
-    { id: 'perfect_dodge', icon: '💨', title: '极限擦弹', desc: '触发 1 次极限闪避', target: 1, reward: { shards: 20, wood: 12, alloy: 10, crystal: 6 } },
-    { id: 'kill_8', icon: '💀', title: '清扫废土', desc: '本层累计击败 8 名敌人', target: 8, reward: { shards: 15, wood: 18, alloy: 10, crystal: 3 } },
-    { id: 'use_slash_3', icon: '⚔', title: '刃舞交响', desc: '施放 3 次主动斩击技', target: 3, reward: { shards: 15, wood: 14, alloy: 14, crystal: 3 } }
+    { id: 'no_hit_room', icon: '盾', title: '无伤清场', desc: '无伤肃清任意 1 个战斗房', target: 1, reward: { shards: 18, wood: 16, alloy: 10, crystal: 4 } },
+    { id: 'combo_6', icon: '火', title: '连杀狂潮', desc: '本层达成 6 连杀', target: 6, reward: { shards: 16, wood: 14, alloy: 12, crystal: 4 } },
+    { id: 'perfect_dodge', icon: '影', title: '极限擦弹', desc: '触发 1 次极限闪避', target: 1, reward: { shards: 20, wood: 12, alloy: 10, crystal: 6 } },
+    { id: 'kill_8', icon: '镰', title: '清扫废土', desc: '本层累计击败 8 名敌人', target: 8, reward: { shards: 15, wood: 18, alloy: 10, crystal: 3 } },
+    { id: 'use_slash_3', icon: '兵', title: '刃舞交响', desc: '施放 3 次主动斩击技', target: 3, reward: { shards: 15, wood: 14, alloy: 14, crystal: 3 } }
   ];
 
   const WEATHERS = {
-    clear: { id: 'clear', name: '晴朗余尘', icon: '☀', color: '#fde68a', tint: 'rgba(251, 191, 36, 0.04)' },
-    ember_storm: { id: 'ember_storm', name: '余烬风暴', icon: '🔥', color: '#fb923c', tint: 'rgba(234, 88, 12, 0.08)' },
-    blood_rain: { id: 'blood_rain', name: '猩红酸雨', icon: '🌧', color: '#fb7185', tint: 'rgba(225, 29, 72, 0.08)' },
-    cyber_rain: { id: 'cyber_rain', name: '霓虹暴雨', icon: '⚡', color: '#38bdf8', tint: 'rgba(14, 165, 233, 0.08)' },
-    acid_mist: { id: 'acid_mist', name: '荧光毒雾', icon: '🌫', color: '#4ade80', tint: 'rgba(22, 163, 74, 0.07)' },
-    aurora_pulse: { id: 'aurora_pulse', name: '奇点极光', icon: '🌌', color: '#c084fc', tint: 'rgba(168, 85, 247, 0.08)' }
+    clear: { id: 'clear', name: '晴朗余尘', icon: '', color: '#fde68a', tint: 'rgba(251, 191, 36, 0.04)' },
+    ember_storm: { id: 'ember_storm', name: '余烬风暴', icon: '', color: '#fb923c', tint: 'rgba(234, 88, 12, 0.08)' },
+    blood_rain: { id: 'blood_rain', name: '猩红酸雨', icon: '', color: '#fb7185', tint: 'rgba(225, 29, 72, 0.08)' },
+    cyber_rain: { id: 'cyber_rain', name: '霓虹暴雨', icon: '', color: '#38bdf8', tint: 'rgba(14, 165, 233, 0.08)' },
+    acid_mist: { id: 'acid_mist', name: '荧光毒雾', icon: '', color: '#4ade80', tint: 'rgba(22, 163, 74, 0.07)' },
+    aurora_pulse: { id: 'aurora_pulse', name: '奇点极光', icon: '', color: '#c084fc', tint: 'rgba(168, 85, 247, 0.08)' }
   };
 
   function defaultCityData() {
@@ -604,7 +604,7 @@
     }
     const cost = { wood: 16, alloy: 6, crystal: 0 };
     if (!freeRescue) {
-      if (!canAfford(city, cost)) return { ok: false, error: '招募需 🪵16 🔩6' };
+      if (!canAfford(city, cost)) return { ok: false, error: '招募需 16 6' };
       spendResources(city, cost);
     }
     const surv = createRandomSurvivor(city.survivors.map((s) => s.name));
@@ -686,7 +686,7 @@
     if (!sum.hasAltar) return { ok: false, error: '请先建造「聚落圣坛」才能举行末世仪式！' };
     const rit = RITUALS.find((r) => r.id === ritualId);
     if (!rit) return { ok: false, error: '未知仪式' };
-    if ((city.resources.faith || 0) < rit.faithCost) return { ok: false, error: `信念值不足（需 🙏${rit.faithCost}）` };
+    if ((city.resources.faith || 0) < rit.faithCost) return { ok: false, error: `信念值不足（需 ${rit.faithCost}）` };
     city.resources.faith -= rit.faithCost;
     city.totalRituals = (city.totalRituals || 0) + 1;
 

@@ -30,7 +30,7 @@
 
   function resolveSpeaker(speakerId) {
     const map = (XLY.StoryData && XLY.StoryData.SPEAKERS) || {};
-    const raw = map[speakerId] || map.narrator || { id: speakerId || 'narrator', name: '纪元旁白', role: '', badge: '✦', color: '#fbbf24', pitch: 400 };
+    const raw = map[speakerId] || map.narrator || { id: speakerId || 'narrator', name: '纪元旁白', role: '', badge: '', color: '#fbbf24', pitch: 400 };
     const name = resolveText(raw.name);
     const badge = speakerId === 'hero' ? (name.charAt(0) || '行') : raw.badge;
     return { ...raw, name, badge };

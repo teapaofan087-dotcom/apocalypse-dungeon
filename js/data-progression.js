@@ -7,140 +7,140 @@
     vault_pass: {
       id: 'vault_pass',
       name: '外环防空通行证',
-      icon: '🗝',
+      icon: '钥',
       fromBiome: 'vault',
       desc: '从第一章「铁颚屠夫」夺取，可开启菌林通道与星骸密门。'
     },
     spore_filter: {
       id: 'spore_filter',
       name: '荧光抗毒滤芯',
-      icon: '🧪',
+      icon: '医',
       fromBiome: 'fungal',
       desc: '从第二章「菌王母体」提取，抵御熔核毒烟与猩红瘴气。'
     },
     slag_core: {
       id: 'slag_core',
       name: '高炉泄压核心',
-      icon: '🔥',
+      icon: '火',
       fromBiome: 'foundry',
       desc: '从第三章「熔炉巨像」拆解，是突破星骸圣殿与地核聚变闸门的关键。'
     },
     observer_key: {
       id: 'observer_key',
       name: '零号观测密钥',
-      icon: '🔮',
+      icon: '星',
       fromBiome: 'sanctum',
       desc: '从第四章「零号观测者」缴获，解锁异变禁区与深渊王座阶梯。'
     },
     cryo_override: {
       id: 'cryo_override',
       name: '极寒解码模块',
-      icon: '❄',
+      icon: '霜',
       fromBiome: 'cryo',
       desc: '从第五章「零度霜王」夺取，可绕过赛博算力中心低温防火墙。'
     },
     omega_cipher: {
       id: 'omega_cipher',
       name: '欧米茄权限密文',
-      icon: '💾',
+      icon: '密',
       fromBiome: 'cyber',
       desc: '从第六章「欧米茄主脑」提取，解封猩红巢穴与终末反应堆主控锁。'
     },
     crimson_seal: {
       id: 'crimson_seal',
       name: '猩红隔离血印',
-      icon: '🩸',
+      icon: '血',
       fromBiome: 'crimson',
       desc: '从第七章「绯红始祖」获得，开启通往深水地铁与深渊王座的血肉封门。'
     },
     chrono_escapement: {
       id: 'chrono_escapement',
       name: '时序擒纵轮',
-      icon: '⚙',
+      icon: '轮',
       fromBiome: 'clockwork',
       desc: '从第八章「时钟发条主宰」拆解，校准辐射废都与碎星高维闸门。'
     },
     hydro_valve_key: {
       id: 'hydro_valve_key',
       name: '深水闸门密钥',
-      icon: '🌊',
+      icon: '潮',
       fromBiome: 'sunken',
       desc: '从第九章「深渊掘进巨兽」夺取，可打开朽骨灾厄圣堂的地下暗门。'
     },
     isotope_matrix: {
       id: 'isotope_matrix',
       name: '同位素矩阵核',
-      icon: '☢',
+      icon: '核',
       fromBiome: 'radiant',
       desc: '从第十章「烈阳辐射巨像」提取，解锁镜渊悖论回廊的折射核心。'
     },
     abyss_scepter: {
       id: 'abyss_scepter',
       name: '黑曜王座权印',
-      icon: '👑',
+      icon: '王',
       fromBiome: 'abyss',
       desc: '从第十一章「深渊君主」夺得，叩响朽骨灾厄圣堂的封尘大门。'
     },
     liturgy_bell: {
       id: 'liturgy_bell',
       name: '终末圣咏调谐器',
-      icon: '🔔',
+      icon: '钟',
       fromBiome: 'cathedral',
       desc: '从第十二章「灾厄大主教」缴获，与高炉核心、主脑密文合力开启灭世反应堆。'
     },
     dawn_ember: {
       id: 'dawn_ember',
       name: '地核黎明火种',
-      icon: '☀',
+      icon: '日',
       fromBiome: 'core',
       desc: '击败第十三章「末日泰坦」夺得，照亮通往高维第四幕的裂隙通路。'
     },
     astral_halo: {
       id: 'astral_halo',
       name: '碎星高维光环',
-      icon: '☄',
+      icon: '轨',
       fromBiome: 'astral',
       desc: '从第十四章「碎星炽天使」缴获，稳定通往零点奇点的星轨锚锁。'
     },
     paradox_lens: {
       id: 'paradox_lens',
       name: '悖论折射晶镜',
-      icon: '💎',
+      icon: '镜',
       fromBiome: 'mirror',
       desc: '从第十五章「镜渊悖论影王」夺取，映照出零点奇点圣域的真容。'
     },
     genesis_spark: {
       id: 'genesis_spark',
       name: '新纪元创世火种',
-      icon: '✨',
+      icon: '新',
       fromBiome: 'singularity',
       desc: '击败真终局领主「灰烬奇点构筑者」的永恒印记，重塑人类纪元。'
     },
     bazaar_token: {
       id: 'bazaar_token',
       name: '黑市黄金密令',
-      icon: '🪙',
+      icon: '币',
       fromBiome: 'side_ashen_market',
       desc: '从支线一「黄金掮客」手中夺取的地下黑市通行印记。'
     },
     vault_cipher: {
       id: 'vault_cipher',
       name: '悖论金库秘钥',
-      icon: '💠',
+      icon: '弹',
       fromBiome: 'side_clock_vault',
       desc: '击败支线二「金库终极守卫」解锁的时序密码核。'
     },
     gladiator_crest: {
       id: 'gladiator_crest',
       name: '血渊角斗纹章',
-      icon: '🛡',
+      icon: '盾',
       fromBiome: 'side_crimson_arena',
       desc: '击败支线三「猩红角斗皇」赢得的角斗冠军勋章。'
     },
     eclipse_sigil: {
       id: 'eclipse_sigil',
       name: '黑日日蚀圣印',
-      icon: '🌘',
+      icon: '蚀',
       fromBiome: 'side_eclipse_spire',
       desc: '击败支线四「日蚀先驱」夺取的禁忌黑日纹章。'
     }
@@ -217,7 +217,7 @@
       id: 'dragon_slash',
       slot: 'primary',
       name: '龙炎斩',
-      icon: '⚔',
+      icon: '兵',
       color: '#f43f5e',
       cost: 0,
       baseCd: 0.72,
@@ -230,7 +230,7 @@
       id: 'frost_nova',
       slot: 'primary',
       name: '极寒新星',
-      icon: '❄',
+      icon: '霜',
       color: '#38bdf8',
       cost: 45,
       baseCd: 3.2,
@@ -243,7 +243,7 @@
       id: 'phase_blink',
       slot: 'primary',
       name: '虚空闪袭',
-      icon: '✦',
+      icon: '虚',
       color: '#a78bfa',
       cost: 55,
       baseCd: 3.6,
@@ -256,7 +256,7 @@
       id: 'arc_turret',
       slot: 'primary',
       name: '雷霆哨塔',
-      icon: '🗼',
+      icon: '雷',
       color: '#22d3ee',
       cost: 65,
       baseCd: 6.5,
@@ -269,7 +269,7 @@
       id: 'blood_siphon',
       slot: 'primary',
       name: '猩红虹吸',
-      icon: '🩸',
+      icon: '血',
       color: '#fb7185',
       cost: 75,
       baseCd: 4.2,
@@ -285,7 +285,7 @@
       id: 'aegis_dome',
       slot: 'secret',
       name: '圣盾力场',
-      icon: '🛡',
+      icon: '盾',
       color: '#60a5fa',
       cost: 55,
       baseCd: 10.0,
@@ -298,7 +298,7 @@
       id: 'orbital_barrage',
       slot: 'secret',
       name: '轨道轰炸',
-      icon: '💥',
+      icon: '霰',
       color: '#f97316',
       cost: 70,
       baseCd: 11.5,
@@ -311,7 +311,7 @@
       id: 'time_dilation',
       slot: 'secret',
       name: '时停力场',
-      icon: '⏳',
+      icon: '时',
       color: '#c084fc',
       cost: 80,
       baseCd: 13.0,
@@ -324,7 +324,7 @@
       id: 'gravity_well',
       slot: 'secret',
       name: '奇点黑洞',
-      icon: '🌀',
+      icon: '奇',
       color: '#818cf8',
       cost: 85,
       baseCd: 12.0,
@@ -337,7 +337,7 @@
       id: 'solar_judgement',
       slot: 'secret',
       name: '烈阳裁决',
-      icon: '☀',
+      icon: '日',
       color: '#facc15',
       cost: 110,
       baseCd: 11.0,
@@ -353,7 +353,7 @@
       slot: 'primary',
       characterId: 'blade_saint',
       name: '居合瞬斩',
-      icon: '⚔',
+      icon: '兵',
       color: '#22d3ee',
       cost: 0,
       baseCd: 2.1,
@@ -367,7 +367,7 @@
       slot: 'secret',
       characterId: 'blade_saint',
       name: '万剑天阵',
-      icon: '🗡',
+      icon: '刃',
       color: '#fbbf24',
       cost: 0,
       baseCd: 9.2,
@@ -381,7 +381,7 @@
       slot: 'primary',
       characterId: 'technomancer',
       name: '奥术星爆',
-      icon: '🔮',
+      icon: '星',
       color: '#c084fc',
       cost: 0,
       baseCd: 2.6,
@@ -395,7 +395,7 @@
       slot: 'secret',
       characterId: 'technomancer',
       name: '虚空坍缩',
-      icon: '🌌',
+      icon: '虚',
       color: '#e879f9',
       cost: 0,
       baseCd: 10.0,
@@ -409,7 +409,7 @@
       slot: 'primary',
       characterId: 'juggernaut',
       name: '震地重锤',
-      icon: '🔨',
+      icon: '震',
       color: '#fb923c',
       cost: 0,
       baseCd: 3.0,
@@ -423,7 +423,7 @@
       slot: 'secret',
       characterId: 'juggernaut',
       name: '要塞轨道炮',
-      icon: '🛡',
+      icon: '盾',
       color: '#f97316',
       cost: 0,
       baseCd: 10.5,
@@ -437,7 +437,7 @@
       slot: 'primary',
       characterId: 'phantom',
       name: '暗影袭杀',
-      icon: '🌙',
+      icon: '镰',
       color: '#f43f5e',
       cost: 0,
       baseCd: 2.4,
@@ -451,7 +451,7 @@
       slot: 'secret',
       characterId: 'phantom',
       name: '绝命收割',
-      icon: '☠',
+      icon: '王',
       color: '#e11d48',
       cost: 0,
       baseCd: 9.0,
@@ -470,7 +470,7 @@
       name: '荒原游侠',
       title: '全能枪刃先驱',
       english: 'WASTELAND VANGUARD',
-      icon: '🔫',
+      icon: '游',
       color: '#38bdf8',
       accent: '#e11d48',
       coatColor: '#1e293b',
@@ -489,7 +489,7 @@
       name: '星穹圣刃',
       title: '高爆居合剑客',
       english: 'ASTRAL BLADE SAINT',
-      icon: '⚔',
+      icon: '剑',
       color: '#22d3ee',
       accent: '#fbbf24',
       coatColor: '#1e293b',
@@ -508,7 +508,7 @@
       name: '霓虹秘术师',
       title: '高维奥术骇客',
       english: 'NEON TECHNOMANCER',
-      icon: '🔮',
+      icon: '术',
       color: '#a78bfa',
       accent: '#e879f9',
       coatColor: '#2e1065',
@@ -527,7 +527,7 @@
       name: '铁壁重装',
       title: '堡垒攻坚泰坦',
       english: 'IRON JUGGERNAUT',
-      icon: '🛡',
+      icon: '坦',
       color: '#f97316',
       accent: '#fbbf24',
       coatColor: '#3f2318',
@@ -546,7 +546,7 @@
       name: '暗影猎手',
       title: '剧毒疾影刺客',
       english: 'PHANTOM ASSASSIN',
-      icon: '🌙',
+      icon: '影',
       color: '#f43f5e',
       accent: '#c084fc',
       coatColor: '#181024',
@@ -563,12 +563,12 @@
   };
 
   const BLESSINGS = {
-    blessing_fury: { id: 'blessing_fury', name: '狂怒祝圣', icon: '🔥', color: '#f97316', desc: '下次出征基础伤害 +20%。' },
-    blessing_haste: { id: 'blessing_haste', name: '疾风祝圣', icon: '⚡', color: '#38bdf8', desc: '下次出征攻速与移速 +15%。' },
-    blessing_crit: { id: 'blessing_crit', name: '鹰眼祝圣', icon: '🎯', color: '#fbbf24', desc: '下次出征暴击率 +14%。' },
-    blessing_aegis: { id: 'blessing_aegis', name: '圣盾祝圣', icon: '🛡', color: '#60a5fa', desc: '下次出征开局额外 +2 颗蓝色护盾心。' },
-    blessing_greed: { id: 'blessing_greed', name: '黄金祝圣', icon: '💰', color: '#fde047', desc: '下次出征开局额外 +30 废土金币。' },
-    blessing_stash: { id: 'blessing_stash', name: '军需祝圣', icon: '💣', color: '#34d399', desc: '下次出征开局额外 +2 炸弹与 +2 钥匙。' }
+    blessing_fury: { id: 'blessing_fury', name: '狂怒祝圣', icon: '火', color: '#f97316', desc: '下次出征基础伤害 +20%。' },
+    blessing_haste: { id: 'blessing_haste', name: '疾风祝圣', icon: '核', color: '#38bdf8', desc: '下次出征攻速与移速 +15%。' },
+    blessing_crit: { id: 'blessing_crit', name: '鹰眼祝圣', icon: '赏', color: '#fbbf24', desc: '下次出征暴击率 +14%。' },
+    blessing_aegis: { id: 'blessing_aegis', name: '圣盾祝圣', icon: '盾', color: '#60a5fa', desc: '下次出征开局额外 +2 颗蓝色护盾心。' },
+    blessing_greed: { id: 'blessing_greed', name: '黄金祝圣', icon: '金', color: '#fde047', desc: '下次出征开局额外 +30 废土金币。' },
+    blessing_stash: { id: 'blessing_stash', name: '军需祝圣', icon: '爆', color: '#34d399', desc: '下次出征开局额外 +2 炸弹与 +2 钥匙。' }
   };
 
   function countCleared(saveData, ids) {
@@ -600,38 +600,38 @@
   }
 
   const ACHIEVEMENTS = [
-    { id: 'ach_first_clear', name: '首战告捷', icon: '🏅', desc: '通关任意 1 座地下城章节。', rewardShards: 35, check: (d) => countCleared(d, XLY.BIOME_ORDER) >= 1 },
-    { id: 'ach_act1', name: '外层破壁', icon: '🧱', desc: '通关第一幕全部章节（第 1–4 章）。', rewardShards: 60, check: (d) => countCleared(d, ['vault', 'fungal', 'foundry', 'sanctum']) >= 4 },
-    { id: 'ach_act2', name: '禁区猎手', icon: '🔥', desc: '通关第二幕全部章节（第 5–8 章），解锁秘技【烈阳裁决】。', rewardShards: 80, rewardSkill: 'solar_judgement', check: (d) => countCleared(d, ['cryo', 'cyber', 'crimson', 'clockwork']) >= 4 },
-    { id: 'ach_act3', name: '深渊破壁者', icon: '🌅', desc: '通关第三幕全部章节（第 9–12 章）。', rewardShards: 120, check: (d) => countCleared(d, ['sunken', 'radiant', 'abyss', 'cathedral']) >= 4 },
-    { id: 'ach_act4', name: '高维破晓', icon: '🌌', desc: '通关第四幕全部章节（第 13–16 章）。', rewardShards: 180, check: (d) => countCleared(d, ['core', 'astral', 'mirror', 'singularity']) >= 4 },
-    { id: 'ach_true_end', name: '新纪元缔造者', icon: '✨', desc: '通关最终真终局「零点奇点圣域」。', rewardShards: 220, check: (d) => ((d.clearedBiomes && d.clearedBiomes.singularity) || 0) >= 1 },
-    { id: 'ach_all_10', name: '十层制霸', icon: '👑', desc: '累计通关至少 10 座地下城。', rewardShards: 180, check: (d) => countCleared(d, XLY.BIOME_ORDER) >= 10 },
-    { id: 'ach_all_16', name: '十六层全制霸', icon: '🏆', desc: '累计通关全部 16 座地下城章节。', rewardShards: 320, check: (d) => countCleared(d, XLY.BIOME_ORDER) >= 16 },
-    { id: 'ach_daily_clear', name: '裂隙竞速者', icon: '📅', desc: '完成任意 1 次「每日裂隙挑战」。', rewardShards: 90, check: (d) => ((d.stats && d.stats.dailyClears) || 0) >= 1 },
-    { id: 'ach_heat_5', name: '灾变炼狱行者', icon: '🔥', desc: '在热度 Lv.5 及以上通关任意章节。', rewardShards: 140, check: (d) => ((d.stats && d.stats.maxHeatClear) || 0) >= 5 },
-    { id: 'ach_rank_s', name: '完美远征勋章', icon: '⭐', desc: '以 S 或 S+ 评价通关任意章节。', rewardShards: 110, check: (d) => ((d.stats && d.stats.sRankClears) || 0) >= 1 },
-    { id: 'ach_kills_50', name: '废土清道夫', icon: '⚔', desc: '累计击败 50 名敌人。', rewardShards: 25, check: (d) => (d.totalKills || 0) >= 50 },
-    { id: 'ach_kills_250', name: '百斩行者', icon: '💀', desc: '累计击败 250 名敌人。', rewardShards: 55, check: (d) => (d.totalKills || 0) >= 250 },
-    { id: 'ach_kills_1000', name: '末日收割者', icon: '☠', desc: '累计击败 1000 名敌人。', rewardShards: 100, check: (d) => (d.totalKills || 0) >= 1000 },
-    { id: 'ach_dodge_5', name: '擦弹舞者', icon: '💨', desc: '累计触发 5 次极限闪避。', rewardShards: 35, check: (d) => ((d.stats && d.stats.perfectDodges) || 0) >= 5 },
-    { id: 'ach_prop_master', name: '机关爆破手', icon: '💥', desc: '累计触发 10 次场景交互机关，解锁主动技【猩红虹吸】。', rewardShards: 45, rewardSkill: 'blood_siphon', check: (d) => ((d.stats && d.stats.propsTriggered) || 0) >= 10 },
-    { id: 'ach_chests_3', name: '寻宝专家', icon: '🗝', desc: '累计开启 3 个上锁补给箱。', rewardShards: 40, check: (d) => ((d.stats && d.stats.chestsOpened) || 0) >= 3 },
-    { id: 'ach_extract_1', name: '满载而归', icon: '🎒', desc: '首次将武器或遗物带出对局存入仓库。', rewardShards: 30, check: (d) => Math.max((d.stats && d.stats.extractedItems) || 0, countStashItems(d)) >= 1 },
-    { id: 'ach_extract_8', name: '军火大亨', icon: '💎', desc: '仓库累计收集 8 件带出的武器或遗物。', rewardShards: 70, check: (d) => countStashItems(d) >= 8 },
-    { id: 'ach_skills_4', name: '战术大师', icon: '🎯', desc: '解锁至少 4 种主动技或秘技。', rewardShards: 50, check: (d) => Object.values((d.skills && d.skills.owned) || {}).filter((lv) => lv > 0).length >= 4 },
-    { id: 'ach_skill_max', name: '登峰造极', icon: '⭐', desc: '将任意 1 个技能升至 Lv.5 满级。', rewardShards: 75, check: (d) => Object.values((d.skills && d.skills.owned) || {}).some((lv) => lv >= 5) },
-    { id: 'ach_upgrades_10', name: '工坊常客', icon: '🔨', desc: '避难所属性强化累计达到 10 级。', rewardShards: 45, check: (d) => totalUpgradeRanks(d) >= 10 },
-    { id: 'ach_upgrades_30', name: '钢铁之躯', icon: '🛡', desc: '避难所属性强化累计达到 30 级。', rewardShards: 95, check: (d) => totalUpgradeRanks(d) >= 30 },
-    { id: 'ach_forge_3', name: '熔炉祈愿者', icon: '🔮', desc: '在灵魂熔炉淬炼祈愿 3 次。', rewardShards: 45, check: (d) => ((d.stats && d.stats.forgeRolls) || 0) >= 3 },
-    { id: 'ach_codex_30', name: '末世学者', icon: '📖', desc: '末世图鉴累计发现 30 个条目。', rewardShards: 65, check: (d) => countCodexFound(d) >= 30 },
-    { id: 'ach_nightmare', name: '噩梦征服者', icon: '🩸', desc: '在「噩梦」难度通关任意章节。', rewardShards: 150, check: (d) => ((d.stats && d.stats.nightmareClears) || 0) >= 1 },
-    { id: 'ach_hell', name: '炼狱行者', icon: '🔥', desc: '在「炼狱」或更高难度通关任意章节。', rewardShards: 220, check: (d) => ((d.stats && d.stats.hellClears) || 0) >= 1 },
-    { id: 'ach_abyssal', name: '终末主宰', icon: '💀', desc: '在「终末」难度通关任意章节。', rewardShards: 360, check: (d) => ((d.stats && d.stats.abyssalClears) || 0) >= 1 },
-    { id: 'ach_side_1', name: '秘境探险家', icon: '🧭', desc: '通关任意 1 座支线秘境章节。', rewardShards: 95, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 1 },
-    { id: 'ach_side_all', name: '番外全制霸', icon: '🌘', desc: '通关全部 4 座支线秘境章节。', rewardShards: 260, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 4 },
-    { id: 'ach_endless_5', name: '无尽初探', icon: '♾', desc: '在无尽模式中突破至第 5 层。', rewardShards: 120, check: (d) => ((d.endlessBest && d.endlessBest.floor) || 0) >= 5 },
-    { id: 'ach_endless_15', name: '无尽深渊主宰', icon: '🌌', desc: '在无尽模式中突破至第 15 层。', rewardShards: 320, check: (d) => ((d.endlessBest && d.endlessBest.floor) || 0) >= 15 }
+    { id: 'ach_first_clear', name: '首战告捷', icon: '首', desc: '通关任意 1 座地下城章节。', rewardShards: 35, check: (d) => countCleared(d, XLY.BIOME_ORDER) >= 1 },
+    { id: 'ach_act1', name: '外层破壁', icon: '外', desc: '通关第一幕全部章节（第 1–4 章）。', rewardShards: 60, check: (d) => countCleared(d, ['vault', 'fungal', 'foundry', 'sanctum']) >= 4 },
+    { id: 'ach_act2', name: '禁区猎手', icon: '火', desc: '通关第二幕全部章节（第 5–8 章），解锁秘技【烈阳裁决】。', rewardShards: 80, rewardSkill: 'solar_judgement', check: (d) => countCleared(d, ['cryo', 'cyber', 'crimson', 'clockwork']) >= 4 },
+    { id: 'ach_act3', name: '深渊破壁者', icon: '深', desc: '通关第三幕全部章节（第 9–12 章）。', rewardShards: 120, check: (d) => countCleared(d, ['sunken', 'radiant', 'abyss', 'cathedral']) >= 4 },
+    { id: 'ach_act4', name: '高维破晓', icon: '高', desc: '通关第四幕全部章节（第 13–16 章）。', rewardShards: 180, check: (d) => countCleared(d, ['core', 'astral', 'mirror', 'singularity']) >= 4 },
+    { id: 'ach_true_end', name: '新纪元缔造者', icon: '新', desc: '通关最终真终局「零点奇点圣域」。', rewardShards: 220, check: (d) => ((d.clearedBiomes && d.clearedBiomes.singularity) || 0) >= 1 },
+    { id: 'ach_all_10', name: '十层制霸', icon: '王', desc: '累计通关至少 10 座地下城。', rewardShards: 180, check: (d) => countCleared(d, XLY.BIOME_ORDER) >= 10 },
+    { id: 'ach_all_16', name: '十六层全制霸', icon: '冠', desc: '累计通关全部 16 座地下城章节。', rewardShards: 320, check: (d) => countCleared(d, XLY.BIOME_ORDER) >= 16 },
+    { id: 'ach_daily_clear', name: '裂隙竞速者', icon: '日', desc: '完成任意 1 次「每日裂隙挑战」。', rewardShards: 90, check: (d) => ((d.stats && d.stats.dailyClears) || 0) >= 1 },
+    { id: 'ach_heat_5', name: '灾变炼狱行者', icon: '火', desc: '在热度 Lv.5 及以上通关任意章节。', rewardShards: 140, check: (d) => ((d.stats && d.stats.maxHeatClear) || 0) >= 5 },
+    { id: 'ach_rank_s', name: '完美远征勋章', icon: '完', desc: '以 S 或 S+ 评价通关任意章节。', rewardShards: 110, check: (d) => ((d.stats && d.stats.sRankClears) || 0) >= 1 },
+    { id: 'ach_kills_50', name: '废土清道夫', icon: '兵', desc: '累计击败 50 名敌人。', rewardShards: 25, check: (d) => (d.totalKills || 0) >= 50 },
+    { id: 'ach_kills_250', name: '百斩行者', icon: '镰', desc: '累计击败 250 名敌人。', rewardShards: 55, check: (d) => (d.totalKills || 0) >= 250 },
+    { id: 'ach_kills_1000', name: '末日收割者', icon: '王', desc: '累计击败 1000 名敌人。', rewardShards: 100, check: (d) => (d.totalKills || 0) >= 1000 },
+    { id: 'ach_dodge_5', name: '擦弹舞者', icon: '影', desc: '累计触发 5 次极限闪避。', rewardShards: 35, check: (d) => ((d.stats && d.stats.perfectDodges) || 0) >= 5 },
+    { id: 'ach_prop_master', name: '机关爆破手', icon: '霰', desc: '累计触发 10 次场景交互机关，解锁主动技【猩红虹吸】。', rewardShards: 45, rewardSkill: 'blood_siphon', check: (d) => ((d.stats && d.stats.propsTriggered) || 0) >= 10 },
+    { id: 'ach_chests_3', name: '寻宝专家', icon: '钥', desc: '累计开启 3 个上锁补给箱。', rewardShards: 40, check: (d) => ((d.stats && d.stats.chestsOpened) || 0) >= 3 },
+    { id: 'ach_extract_1', name: '满载而归', icon: '满', desc: '首次将武器或遗物带出对局存入仓库。', rewardShards: 30, check: (d) => Math.max((d.stats && d.stats.extractedItems) || 0, countStashItems(d)) >= 1 },
+    { id: 'ach_extract_8', name: '军火大亨', icon: '镜', desc: '仓库累计收集 8 件带出的武器或遗物。', rewardShards: 70, check: (d) => countStashItems(d) >= 8 },
+    { id: 'ach_skills_4', name: '战术大师', icon: '赏', desc: '解锁至少 4 种主动技或秘技。', rewardShards: 50, check: (d) => Object.values((d.skills && d.skills.owned) || {}).filter((lv) => lv > 0).length >= 4 },
+    { id: 'ach_skill_max', name: '登峰造极', icon: '登', desc: '将任意 1 个技能升至 Lv.5 满级。', rewardShards: 75, check: (d) => Object.values((d.skills && d.skills.owned) || {}).some((lv) => lv >= 5) },
+    { id: 'ach_upgrades_10', name: '工坊常客', icon: '工', desc: '避难所属性强化累计达到 10 级。', rewardShards: 45, check: (d) => totalUpgradeRanks(d) >= 10 },
+    { id: 'ach_upgrades_30', name: '钢铁之躯', icon: '盾', desc: '避难所属性强化累计达到 30 级。', rewardShards: 95, check: (d) => totalUpgradeRanks(d) >= 30 },
+    { id: 'ach_forge_3', name: '熔炉祈愿者', icon: '星', desc: '在灵魂熔炉淬炼祈愿 3 次。', rewardShards: 45, check: (d) => ((d.stats && d.stats.forgeRolls) || 0) >= 3 },
+    { id: 'ach_codex_30', name: '末世学者', icon: '教', desc: '末世图鉴累计发现 30 个条目。', rewardShards: 65, check: (d) => countCodexFound(d) >= 30 },
+    { id: 'ach_nightmare', name: '噩梦征服者', icon: '血', desc: '在「噩梦」难度通关任意章节。', rewardShards: 150, check: (d) => ((d.stats && d.stats.nightmareClears) || 0) >= 1 },
+    { id: 'ach_hell', name: '炼狱行者', icon: '火', desc: '在「炼狱」或更高难度通关任意章节。', rewardShards: 220, check: (d) => ((d.stats && d.stats.hellClears) || 0) >= 1 },
+    { id: 'ach_abyssal', name: '终末主宰', icon: '镰', desc: '在「终末」难度通关任意章节。', rewardShards: 360, check: (d) => ((d.stats && d.stats.abyssalClears) || 0) >= 1 },
+    { id: 'ach_side_1', name: '秘境探险家', icon: '塔', desc: '通关任意 1 座支线秘境章节。', rewardShards: 95, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 1 },
+    { id: 'ach_side_all', name: '番外全制霸', icon: '蚀', desc: '通关全部 4 座支线秘境章节。', rewardShards: 260, check: (d) => countCleared(d, XLY.SIDE_BIOME_ORDER || []) >= 4 },
+    { id: 'ach_endless_5', name: '无尽初探', icon: '无', desc: '在无尽模式中突破至第 5 层。', rewardShards: 120, check: (d) => ((d.endlessBest && d.endlessBest.floor) || 0) >= 5 },
+    { id: 'ach_endless_15', name: '无尽深渊主宰', icon: '无', desc: '在无尽模式中突破至第 15 层。', rewardShards: 320, check: (d) => ((d.endlessBest && d.endlessBest.floor) || 0) >= 15 }
   ];
 
   const RANK_TITLES = [
@@ -671,7 +671,7 @@
       return {
         keyId,
         name: k ? k.name : keyId,
-        icon: k ? k.icon : '🗝',
+        icon: k ? k.icon : '钥',
         fromBiome,
         fromLabel: b ? `${b.chapterLabel} · ${b.name}` : (fromBiome || ''),
         owned
@@ -715,7 +715,7 @@
   function rollSoulForge(saveData) {
     const cost = 35;
     if (!saveData || (saveData.shards || 0) < cost) {
-      return { ok: false, error: `碎片不足（需要 ✦ ${cost}）` };
+      return { ok: false, error: `碎片不足（需要  ${cost}）` };
     }
     saveData.shards -= cost;
     if (XLY.Save && XLY.Save.addStat) XLY.Save.addStat('forgeRolls', 1);
@@ -762,11 +762,11 @@
         result = { ok: true, kind: 'relic', itemId: rel.id, title: `${rel.icon} 淬炼出遗物：${rel.name}`, desc: '已自动存入战利品仓库，出征前可自由携带！', color: rel.color || '#c084fc' };
       } else {
         saveData.shards += 65;
-        result = { ok: true, kind: 'shards', amount: 65, title: '✦ 仓库已满 · 碎片反哺 +65', desc: '灵魂熔炉将多余能量返还为 65 灵魂碎片！', color: '#fde047' };
+        result = { ok: true, kind: 'shards', amount: 65, title: ' 仓库已满 · 碎片反哺 +65', desc: '灵魂熔炉将多余能量返还为 65 灵魂碎片！', color: '#fde047' };
       }
     } else {
       saveData.shards += 70;
-      result = { ok: true, kind: 'shards', amount: 70, title: '✦ 灵魂暴击！碎片涌泉 +70', desc: '熔炉共振爆发出双倍回馈，净赚 35 灵魂碎片！', color: '#fde047' };
+      result = { ok: true, kind: 'shards', amount: 70, title: ' 灵魂暴击！碎片涌泉 +70', desc: '熔炉共振爆发出双倍回馈，净赚 35 灵魂碎片！', color: '#fde047' };
     }
 
     if (XLY.Save && XLY.Save.persist) XLY.Save.persist(saveData);

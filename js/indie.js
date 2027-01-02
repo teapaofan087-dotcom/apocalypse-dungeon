@@ -7,9 +7,9 @@
   const EVOLVED_WEAPONS = {
     starlight_twin_pistol: {
       id: 'starlight_twin_pistol',
-      name: '✦神话·黎明星辉铳',
+      name: '神话·黎明星辉铳',
       rarity: 'legendary',
-      icon: '🌟',
+      icon: '丰',
       typeLabel: '神话进化 · 三连追踪光束',
       desc: '脉冲手枪与高维棱镜融合蜕变：三连发高穿追踪金光，弹幕如星河倾泻！',
       damage: 28,
@@ -30,9 +30,9 @@
     },
     dragonbreath_cannon: {
       id: 'dragonbreath_cannon',
-      name: '✦神话·炼狱龙息炮',
+      name: '神话·炼狱龙息炮',
       rarity: 'legendary',
-      icon: '🐉',
+      icon: '神',
       typeLabel: '神话进化 · 十联龙炎重霰',
       desc: '废铁霰弹超频蜕变：一次轰出 10 发灼热日炎爆裂弹丸，近身瞬间蒸发 Boss！',
       damage: 16,
@@ -52,9 +52,9 @@
     },
     starbreaker_greatsword: {
       id: 'starbreaker_greatsword',
-      name: '✦神话·斩星断界巨剑',
+      name: '神话·斩星断界巨剑',
       rarity: 'legendary',
-      icon: '🗡',
+      icon: '刃',
       typeLabel: '神话进化 · 230px 灭世剑气',
       desc: '龙牙链锯蜕变为猩红断界巨剑：230px 超巨幅新月剑气劈碎全屏弹幕！',
       damage: 58,
@@ -74,9 +74,9 @@
     },
     divine_singularity_rail: {
       id: 'divine_singularity_rail',
-      name: '✦神话·天罚奇点轨炮',
+      name: '神话·天罚奇点轨炮',
       rarity: 'legendary',
-      icon: '⚡',
+      icon: '核',
       typeLabel: '神话进化 · 天罚贯穿+4追踪核',
       desc: '电磁轨炮终极进化：贯穿全房的紫金天罚激光并同步释放 4 枚追踪奇点星核！',
       damage: 74,
@@ -97,9 +97,9 @@
     },
     reaper_twin_chakram: {
       id: 'reaper_twin_chakram',
-      name: '✦神话·霜毒双月轮刃',
+      name: '神话·霜毒双月轮刃',
       rarity: 'legendary',
-      icon: '🌙',
+      icon: '镰',
       typeLabel: '神话进化 · 双重冰毒巨轮',
       desc: '辐射回旋镰觉醒为双月轮刃：齐掷 2 枚附带寒霜与剧毒的巨型贯穿能量环刃！',
       damage: 34,
@@ -135,7 +135,7 @@
       ...weapon,
       id: `${weapon.id}_mythic`,
       baseId: weapon.id,
-      name: `✦神话·${weapon.name}`,
+      name: `神话·${weapon.name}`,
       rarity: 'legendary',
       typeLabel: `神话超频 · ${weapon.typeLabel || '强化'}`,
       damage: Math.round((weapon.damage || 15) * 1.48),
@@ -174,7 +174,7 @@
           if (XLY.Combat && XLY.Combat.addShake) XLY.Combat.addShake(state, 11);
           if (state.rings) state.rings.push({ x: p.x, y: p.y, r: 14, maxR: 185, color: '#fde047', life: 0.42 });
           if (XLY.Combat && XLY.Combat.spawnBurst) XLY.Combat.spawnBurst(state, p.x, p.y, '#fde047', 30, 260);
-          if (XLY.Combat && XLY.Combat.addFloat) XLY.Combat.addFloat(state, p.x, p.y - 62, `🌟 武器神话进化：${evo.name}！`, '#fde047', 22);
+          if (XLY.Combat && XLY.Combat.addFloat) XLY.Combat.addFloat(state, p.x, p.y - 62, ` 武器神话进化：${evo.name}！`, '#fde047', 22);
           if (state.onBanner) {
             state.onBanner('MYTHIC EVOLUTION', `武器进化 · ${evo.name}`, `${rec.title}！${evo.desc}`, 'legendary');
           }
@@ -209,20 +209,20 @@
 
   // ==================== 2. Apocalypse Fishing & Feast Cooking ====================
   const FISH_CATALOG = [
-    { id: 'glow_sardine', name: '荧光沙丁鱼', icon: '🐟', rarity: 'common', color: '#94a3b8', ingredients: 2, bonus: { wood: 4 }, desc: '地下暗河里最常见的发光小鱼，烤起来脆香可口。' },
-    { id: 'rust_eel', name: '锈铁电鳗', icon: '⚡', rarity: 'rare', color: '#38bdf8', ingredients: 4, bonus: { alloy: 4 }, desc: '体内储存微弱高压电流，是提神浓汤的绝佳主料。' },
-    { id: 'crimson_lobster', name: '深渊红螯虾', icon: '🦞', rarity: 'rare', color: '#fb7185', ingredients: 5, bonus: { wood: 5, alloy: 3 }, desc: '肉质紧实鲜辣，吃下后浑身充满狂战热血！' },
-    { id: 'clockwork_koi', name: '机械黄金锦鲤', icon: '🐠', rarity: 'epic', color: '#fbbf24', ingredients: 7, bonus: { alloy: 6, crystal: 3 }, desc: '旧纪元仿生观赏鱼，鳞片闪耀招财金光。' },
-    { id: 'crystal_angler', name: '晶核灯笼鱼', icon: '🏮', rarity: 'epic', color: '#c084fc', ingredients: 8, bonus: { crystal: 5, faith: 6 }, desc: '额前悬着高纯度聚变晶珠，照亮暗渊。' },
-    { id: 'void_leviathan', name: '虚空利维坦幼体', icon: '🐋', rarity: 'legendary', color: '#fde047', ingredients: 14, bonus: { crystal: 10, shards: 25, faith: 12 }, desc: '传说级深渊巨兽幼体！极其罕见的钓鱼大满贯！' },
-    { id: 'sunken_chest', name: '沉没旧纪元宝箱', icon: '🧰', rarity: 'epic', color: '#34d399', ingredients: 4, bonus: { wood: 14, alloy: 12, crystal: 4, shards: 15 }, desc: '从暗河淤泥中钓起的完好补给箱，满载建材！' }
+    { id: 'glow_sardine', name: '荧光沙丁鱼', icon: '鱼', rarity: 'common', color: '#94a3b8', ingredients: 2, bonus: { wood: 4 }, desc: '地下暗河里最常见的发光小鱼，烤起来脆香可口。' },
+    { id: 'rust_eel', name: '锈铁电鳗', icon: '核', rarity: 'rare', color: '#38bdf8', ingredients: 4, bonus: { alloy: 4 }, desc: '体内储存微弱高压电流，是提神浓汤的绝佳主料。' },
+    { id: 'crimson_lobster', name: '深渊红螯虾', icon: '虾', rarity: 'rare', color: '#fb7185', ingredients: 5, bonus: { wood: 5, alloy: 3 }, desc: '肉质紧实鲜辣，吃下后浑身充满狂战热血！' },
+    { id: 'clockwork_koi', name: '机械黄金锦鲤', icon: '鲤', rarity: 'epic', color: '#fbbf24', ingredients: 7, bonus: { alloy: 6, crystal: 3 }, desc: '旧纪元仿生观赏鱼，鳞片闪耀招财金光。' },
+    { id: 'crystal_angler', name: '晶核灯笼鱼', icon: '灯', rarity: 'epic', color: '#c084fc', ingredients: 8, bonus: { crystal: 5, faith: 6 }, desc: '额前悬着高纯度聚变晶珠，照亮暗渊。' },
+    { id: 'void_leviathan', name: '虚空利维坦幼体', icon: '鲸', rarity: 'legendary', color: '#fde047', ingredients: 14, bonus: { crystal: 10, shards: 25, faith: 12 }, desc: '传说级深渊巨兽幼体！极其罕见的钓鱼大满贯！' },
+    { id: 'sunken_chest', name: '沉没旧纪元宝箱', icon: '箱', rarity: 'epic', color: '#34d399', ingredients: 4, bonus: { wood: 14, alloy: 12, crystal: 4, shards: 15 }, desc: '从暗河淤泥中钓起的完好补给箱，满载建材！' }
   ];
 
   const MEALS = [
     {
       id: 'meal_grilled_fillet',
       name: '荧光炙烤鱼排',
-      icon: '🐟',
+      icon: '鱼',
       costIngredients: 4,
       color: '#34d399',
       desc: '下次出征最大生命 +4、初始蓝色护盾 +2，稳健开荒首选！',
@@ -231,7 +231,7 @@
     {
       id: 'meal_crimson_pot',
       name: '红螯狂暴辣味煲',
-      icon: '🦞',
+      icon: '虾',
       costIngredients: 6,
       color: '#fb7185',
       desc: '下次出征攻击 +28%、射击攻速 +16%，火力全开！',
@@ -240,7 +240,7 @@
     {
       id: 'meal_eel_soup',
       name: '雷鳗高能浓汤',
-      icon: '⚡',
+      icon: '核',
       costIngredients: 6,
       color: '#38bdf8',
       desc: '下次出征移速 +14%、熵能充能速度 +50%，丝滑无限超载！',
@@ -249,7 +249,7 @@
     {
       id: 'meal_koi_feast',
       name: '黄金锦鲤满汉全席',
-      icon: '👑',
+      icon: '王',
       costIngredients: 10,
       color: '#fbbf24',
       desc: '下次出征暴击率 +20%、暴击倍率 +0.40x、开局金币 +45！',
@@ -258,11 +258,11 @@
     {
       id: 'meal_citadel_banquet',
       name: '聚落共享大锅饭',
-      icon: '🍲',
+      icon: '锅',
       costIngredients: 5,
       color: '#c084fc',
       instant: true,
-      desc: '立刻举办全城聚餐！所有幸存者士气回满 100%、忠诚 +15，并获得 🙏+25 信念！',
+      desc: '立刻举办全城聚餐！所有幸存者士气回满 100%、忠诚 +15，并获得 +25 信念！',
       mods: {}
     }
   ];
@@ -271,12 +271,12 @@
   const NARRATIVE_EVENTS = [
     {
       id: 'ev_gene_clinic',
-      icon: '🧬',
+      icon: '医',
       title: '地下黑市基因手术台',
       desc: '一台仍在低鸣运转的旧纪元自动手术舱。全息屏闪烁着警告：“高风险基因超频协议待确认。”',
       choices: [
         {
-          label: '接受基因超频（扣除 2 生命 → 攻击 +40% & 随机精良以上遗物）',
+          label: '接受基因超频（扣除 2 生命  攻击 +40% & 随机精良以上遗物）',
           accent: '#fb7185',
           run: (state) => {
             const p = state.player;
@@ -289,13 +289,13 @@
           }
         },
         {
-          label: '拆解手术舱零件（无伤获得 🔩+18 合金 & ✦+14 碎片）',
+          label: '拆解手术舱零件（无伤获得 合金+18、碎片+14）',
           accent: '#38bdf8',
           run: (state) => {
             state.player.runShards += 14;
             if (XLY.City) XLY.City.addResources(XLY.Save.data, { alloy: 18 });
             if (state.runCityLoot) state.runCityLoot.alloy += 18;
-            return '精准拆解完好零件，带回 🔩18 合金与 ✦14 灵魂碎片！';
+            return '精准拆解完好零件，带回 合金18与灵魂碎片14！';
           }
         },
         {
@@ -310,28 +310,28 @@
     },
     {
       id: 'ev_sos_beacon',
-      icon: '📻',
+      icon: '讯',
       title: '废墟中的求救电台',
       desc: '坍塌的掩体下传来微弱敲击声，一名迷路的废土工匠正被碎石困住，身旁散落着一箱补给。',
       choices: [
         {
-          label: '花费 12 金币炸开碎石救人（幸存者加入城市 + 🙏20 信念 + 蓝盾 +2）',
+          label: '花费 12 金币炸开碎石救人（幸存者加入城市 + 信念20 + 蓝盾 +2）',
           accent: '#fbbf24',
           run: (state) => {
             const p = state.player;
             p.coins = Math.max(0, p.coins - 12);
             p.shield += 2;
-            let txt = '成功救出被困者！获得 🙏20 信念与 2 护盾';
+            let txt = '成功救出被困者！获得 信念20与 2 护盾';
             if (XLY.City) {
               XLY.City.addResources(XLY.Save.data, { faith: 20 });
               const r = XLY.City.recruitSurvivor(XLY.Save.data, true);
-              if (r.ok) txt = `成功救出「${r.survivor.name}」加入末世之城，并获 🙏20 信念与 +2 护盾！`;
+              if (r.ok) txt = `成功救出「${r.survivor.name}」加入末世之城，并获 信念20与 +2 护盾！`;
             }
             return txt;
           }
         },
         {
-          label: '直接搬走外围补给箱（+45 金币 · 🪵+20 木材）',
+          label: '直接搬走外围补给箱（+45 金币 · 木材+20）',
           accent: '#fb923c',
           run: (state) => {
             state.player.coins += 45;
@@ -344,12 +344,12 @@
     },
     {
       id: 'ev_mythic_shrine',
-      icon: '🗿',
+      icon: '像',
       title: '古代兵装蜕变神龛',
       desc: '一座燃着金紫火焰的武器锻台浮现眼前，铭文写着：“献上战意，唤醒兵装沉睡的神话形态。”',
       choices: [
         {
-          label: '超频进化当前主武器（升级为 ✦神话进化 形态！）',
+          label: '超频进化当前主武器（升级为 神话进化 形态！）',
           accent: '#fde047',
           run: (state) => {
             const evo = overclockActiveWeapon(state);
@@ -372,7 +372,7 @@
     },
     {
       id: 'ev_mech_hound',
-      icon: '🐺',
+      icon: '犬',
       title: '受损的旧纪元机械猎犬',
       desc: '一只断了能源线的自律追踪猎犬蜷缩在墙角，光学眼仍闪烁着微弱蓝光。',
       choices: [
@@ -389,25 +389,25 @@
           }
         },
         {
-          label: '回收聚变电池（⚡+14 晶核 · 熵能直接回满 100%）',
+          label: '回收聚变电池（晶核+14 · 熵能直接回满 100%）',
           accent: '#c084fc',
           run: (state) => {
             state.player.entropy = 100;
             if (XLY.City) XLY.City.addResources(XLY.Save.data, { crystal: 14 });
             if (state.runCityLoot) state.runCityLoot.crystal += 14;
-            return '提取出完整聚变晶核 ⚡+14，并瞬间充满 100% 熵能！';
+            return '提取出完整聚变晶核 晶核+14，并瞬间充满 100% 熵能！';
           }
         }
       ]
     },
     {
       id: 'ev_forbidden_codex',
-      icon: '📜',
+      icon: '典',
       title: '禁断熵能法典',
       desc: '一本悬浮在半空的暗红典籍翻开扉页：“签下血契，换取撕裂深渊的毁灭之力。”',
       choices: [
         {
-          label: '签下深渊血契（最大生命 -2 → 攻击 +55%、暴击率 +22%、额外弹道 +1）',
+          label: '签下深渊血契（最大生命 -2  攻击 +55%、暴击率 +22%、额外弹道 +1）',
           accent: '#f43f5e',
           run: (state) => {
             const p = state.player;
@@ -422,19 +422,19 @@
           }
         },
         {
-          label: '焚毁法典净化熵污（✦+28 灵魂碎片 · 🙏+20 信念）',
+          label: '焚毁法典净化熵污（灵魂碎片+28 · +20 信念）',
           accent: '#fbbf24',
           run: (state) => {
             state.player.runShards += 28;
             if (XLY.City) XLY.City.addResources(XLY.Save.data, { faith: 20 });
-            return '净化了禁断典籍！收获 ✦28 碎片与 🙏20 聚落信念！';
+            return '净化了禁断典籍！收获 灵魂碎片28与 20 聚落信念！';
           }
         }
       ]
     },
     {
       id: 'ev_roulette_table',
-      icon: '🎰',
+      icon: '赌',
       title: '灰烬命运轮盘',
       desc: '废弃赌场中央的镀金轮盘突然亮起，戴着小丑面具的投影机械师向你鞠躬邀请。',
       choices: [
@@ -455,7 +455,7 @@
           }
         },
         {
-          label: '见好就收，换取筹码（+22 金币 · 🪵12 🔩8）',
+          label: '见好就收，换取筹码（+22 金币 · 木材12 合金8）',
           accent: '#34d399',
           run: (state) => {
             state.player.coins += 22;
@@ -539,7 +539,7 @@
     const meal = MEALS.find((m) => m.id === mealId);
     if (!meal) return { ok: false, error: '未知料理' };
     if ((ind.ingredients || 0) < meal.costIngredients) {
-      return { ok: false, error: `鲜鱼食材不足（需 🍖${meal.costIngredients}，先去钓几条鱼吧！）` };
+      return { ok: false, error: `鲜鱼食材不足（需食材 ${meal.costIngredients}，先去钓几条鱼吧！）` };
     }
     ind.ingredients -= meal.costIngredients;
     ind.mealsCooked = (ind.mealsCooked || 0) + 1;

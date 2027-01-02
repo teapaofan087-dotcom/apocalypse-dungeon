@@ -188,8 +188,8 @@
     if (k === 'shift') return 'Shift';
     if (k === 'arrowup') return '↑';
     if (k === 'arrowdown') return '↓';
-    if (k === 'arrowleft') return '←';
-    if (k === 'arrowright') return '→';
+    if (k === 'arrowleft') return '';
+    if (k === 'arrowright') return '';
     if (k === 'enter') return 'Enter';
     if (k.length === 1) return k.toUpperCase();
     if (!k) return '—';
@@ -845,7 +845,7 @@
       const curLv = Number(this.data.skills.owned[skillId]) || 0;
       if (curLv === 0) {
         const cost = sk.cost || 0;
-        if ((this.data.shards || 0) < cost) return { ok: false, error: `碎片不足（需要 ✦ ${cost}）` };
+        if ((this.data.shards || 0) < cost) return { ok: false, error: `碎片不足（需要  ${cost}）` };
         this.data.shards -= cost;
         this.data.skills.owned[skillId] = 1;
         if (sk.slot === 'secret' && !this.data.skills.equippedSecret) {
@@ -856,7 +856,7 @@
       }
       if (curLv >= 5) return { ok: false, error: '技能已满级' };
       const stats = XLY.Progression ? XLY.Progression.getSkillStats(skillId, curLv) : { upgradeCost: 30 + curLv * 25 };
-      if ((this.data.shards || 0) < stats.upgradeCost) return { ok: false, error: `碎片不足（需要 ✦ ${stats.upgradeCost}）` };
+      if ((this.data.shards || 0) < stats.upgradeCost) return { ok: false, error: `碎片不足（需要  ${stats.upgradeCost}）` };
       this.data.shards -= stats.upgradeCost;
       this.data.skills.owned[skillId] = curLv + 1;
       persistSave(this.data);

@@ -437,10 +437,10 @@
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      if (info.type === 'boss') ctx.fillText('☠', x + 32, y + 32);
-      else if (info.type === 'treasure') ctx.fillText('◆', x + 32, y + 32);
+      if (info.type === 'boss') ctx.fillText('', x + 32, y + 32);
+      else if (info.type === 'treasure') ctx.fillText('', x + 32, y + 32);
       else if (info.type === 'shop') ctx.fillText('$', x + 32, y + 32);
-      else if (info.type === 'altar') ctx.fillText('✦', x + 32, y + 32);
+      else if (info.type === 'altar') ctx.fillText('', x + 32, y + 32);
       else if (info.secret) ctx.fillText('?', x + 32, y + 32);
       ctx.restore();
     });
@@ -605,92 +605,103 @@
   function drawPlayer(ctx, player, time) {
     const cid = player.characterId || (XLY.Save && XLY.Save.getCharacterId ? XLY.Save.getCharacterId() : 'vanguard');
     const cDef = (XLY.CHARACTERS && XLY.CHARACTERS[cid]) || null;
-    const accentCol = (cDef && cDef.color) || '#38bdf8';
-    const scarfCol = (cDef && cDef.scarfColor) || '#e11d48';
-    const coatCol = (cDef && cDef.coatColor) || '#1e293b';
-    const eyeCol = (cDef && cDef.eyeColor) || '#38bdf8';
+    const INK = '#0b0d12';
+    const HERO_PALETTES = {
+      vanguard: { coat: '#2d333d', coatDark: '#1b1f27', coatTrim: '#8b6a45', scarf: '#9e2f3c', scarfHi: '#c84a56', hair: '#1d222c', hairHi: '#424b5c', skin: '#edd0b6', skinSh: '#c9a384', eye: '#e3a548', accent: '#c48436' },
+      blade_saint: { coat: '#23314a', coatDark: '#151f30', coatTrim: '#d1a34b', scarf: '#2d7f9c', scarfHi: '#5db4d0', hair: '#d7dde6', hairHi: '#f4f6fa', skin: '#f0d8c3', skinSh: '#c9a78c', eye: '#4cc0df', accent: '#d1a34b' },
+      technomancer: { coat: '#263445', coatDark: '#161f2b', coatTrim: '#4c99b8', scarf: '#485266', scarfHi: '#74829c', hair: '#cbd4e1', hairHi: '#eef3f9', skin: '#eed6c0', skinSh: '#c4a287', eye: '#4ebad6', accent: '#4c99b8' },
+      juggernaut: { coat: '#3c4048', coatDark: '#23262c', coatTrim: '#c27b38', scarf: '#5a3a26', scarfHi: '#8a5d3f', hair: '#2b2420', hairHi: '#52463f', skin: '#d8b69b', skinSh: '#a88469', eye: '#e8a23c', accent: '#c27b38' },
+      phantom: { coat: '#1e1c29', coatDark: '#111018', coatTrim: '#9e3448', scarf: '#7c2437', scarfHi: '#b54058', hair: '#16151f', hairHi: '#35324a', skin: '#e6cfc0', skinSh: '#b89b89', eye: '#d94c62', accent: '#b54058' }
+    };
+    const pal = HERO_PALETTES[cid] || HERO_PALETTES.vanguard;
+    const accentCol = pal.accent || (cDef && cDef.color) || '#c48436';
+    const scarfCol = player.overdriveTimer > 0 ? '#d99f3f' : pal.scarf;
+    const flash = player.hitFlash > 0;
 
-    // Dodge afterimages
+    // Crisp flat dodge afterimages (no blur)
     if (player.afterimages) {
       for (const ai of player.afterimages) {
         ctx.save();
-        ctx.globalAlpha = Math.max(0, ai.life * 0.45);
-        ctx.fillStyle = player.overdriveTimer > 0 ? '#fbbf24' : accentCol;
-        ctx.beginPath(); ctx.arc(ai.x, ai.y - 4, 15, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = Math.max(0, ai.life * 0.42);
+        ctx.fillStyle = player.overdriveTimer > 0 ? '#d99f3f' : accentCol;
+        ctx.beginPath();
+        ctx.moveTo(ai.x, ai.y - 26);
+        ctx.lineTo(ai.x + 12, ai.y - 8);
+        ctx.lineTo(ai.x + 14, ai.y + 10);
+        ctx.lineTo(ai.x - 14, ai.y + 10);
+        ctx.lineTo(ai.x - 12, ai.y - 8);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
     }
 
-    // Dynamic 5-node trailing scarf / cloak tail
+    // Dynamic 5-node tattered scarf / mantle with dark ink outline + top edge highlight
     if (player.scarf && player.scarf.length > 1) {
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
+      const baseW = cid === 'juggernaut' ? 12 : 10;
       for (let i = 0; i < player.scarf.length - 1; i++) {
-        ctx.strokeStyle = player.overdriveTimer > 0 ? '#fbbf24' : scarfCol;
-        ctx.lineWidth = Math.max(3, (cid === 'juggernaut' ? 12 : 10) - i * 1.6);
+        const p0 = player.scarf[i];
+        const p1 = player.scarf[i + 1];
+        const w = Math.max(3, baseW - i * 1.5);
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = w + 2.4;
         ctx.beginPath();
-        ctx.moveTo(player.scarf[i].x, player.scarf[i].y - 10);
-        ctx.lineTo(player.scarf[i + 1].x, player.scarf[i + 1].y - 10);
+        ctx.moveTo(p0.x, p0.y - 10);
+        ctx.lineTo(p1.x, p1.y - 10);
         ctx.stroke();
+
+        ctx.strokeStyle = scarfCol;
+        ctx.lineWidth = w;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y - 10);
+        ctx.lineTo(p1.x, p1.y - 10);
+        ctx.stroke();
+
+        if (i < 3) {
+          ctx.strokeStyle = player.overdriveTimer > 0 ? '#f0cf80' : pal.scarfHi;
+          ctx.lineWidth = Math.max(1.2, w * 0.28);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y - 11.4);
+          ctx.lineTo(p1.x, p1.y - 11.4);
+          ctx.stroke();
+        }
       }
       ctx.restore();
     }
 
     const px = player.x;
     const py = player.y;
-    const isMoving = Math.hypot(player.vx || 0, player.vy || 0) > 15;
-    const bob = isMoving ? Math.sin(time * 16) * 2.5 : Math.sin(time * 3.2) * 1.1;
+    const vx = player.vx || 0;
+    const vy = player.vy || 0;
+    const speed = Math.hypot(vx, vy);
+    const isMoving = speed > 15;
+    const bob = isMoving ? Math.sin(time * 16) * 2.4 : Math.sin(time * 3.1) * 1.0;
+    const sway = Math.max(-5, Math.min(5, -vx * 0.025)) + (isMoving ? Math.sin(time * 16) * 1.2 : Math.sin(time * 2.4) * 0.6);
+    const aimA = Number.isFinite(player.aimAngle) ? player.aimAngle : 0;
+    const lookX = Math.cos(aimA) * 2.8;
+    const lookY = Math.sin(aimA) * 1.2;
+    const faceDir = Math.cos(aimA) < -0.15 ? -1 : 1;
 
     ctx.save();
     ctx.translate(px, py);
 
-    // Overdrive aura ring
+    // Subtle crisp overdrive geometric ring (no soft bloom)
     if (player.overdriveTimer > 0) {
       ctx.save();
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 3;
-      ctx.globalAlpha = 0.65 + 0.25 * Math.sin(time * 18);
-      ctx.beginPath(); ctx.arc(0, -2, 26 + Math.sin(time * 14) * 3, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
-
-    // Character-specific back ornaments
-    if (cid === 'technomancer') {
-      ctx.save();
-      ctx.translate(0, -18 + bob);
-      ctx.rotate(time * 1.6);
-      ctx.strokeStyle = '#e879f9';
-      ctx.lineWidth = 2;
-      ctx.globalAlpha = 0.85;
-      ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#d99f3f';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath(); ctx.arc(0, -4, 26, time * 2.5, time * 2.5 + Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      for (let i = 0; i < 4; i++) {
-        const a = (Math.PI / 2) * i;
-        ctx.fillStyle = '#c084fc';
-        ctx.beginPath(); ctx.arc(Math.cos(a) * 17, Math.sin(a) * 17, 2.6, 0, Math.PI * 2); ctx.fill();
-      }
       ctx.restore();
-    } else if (cid === 'blade_saint') {
-      // Twin floating energy blades behind shoulders
-      [-1, 1].forEach((side) => {
-        ctx.save();
-        ctx.translate(side * 16, -12 + bob + Math.sin(time * 5 + side) * 2.5);
-        ctx.rotate(side * 0.45);
-        ctx.fillStyle = '#22d3ee';
-        ctx.beginPath();
-        ctx.moveTo(0, -14); ctx.lineTo(3.2, 4); ctx.lineTo(0, 8); ctx.lineTo(-3.2, 4); ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(-3.5, 4, 7, 2.2);
-        ctx.restore();
-      });
     }
 
-    // Shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.48)';
-    ctx.beginPath(); ctx.ellipse(0, 14, cid === 'juggernaut' ? 18 : 15, 7, 0, 0, Math.PI * 2); ctx.fill();
+    // Ground contact shadow (crisp flat ellipse)
+    ctx.fillStyle = 'rgba(0,0,0,0.46)';
+    ctx.beginPath(); ctx.ellipse(0, 14, cid === 'juggernaut' ? 18 : 15, 6.5, 0, 0, Math.PI * 2); ctx.fill();
 
     // Invuln flicker or dodge tilt
     if (player.invulnTimer > 0 && Math.floor(time * 24) % 2 === 0 && player.dodgeTimer <= 0) {
@@ -700,108 +711,448 @@
       ctx.rotate(player.dodgeDirX >= 0 ? time * 18 : -time * 18);
     }
 
-    const flash = player.hitFlash > 0;
-
-    // Animated boots
-    const step = isMoving ? Math.sin(time * 16) * 4 : 0;
-    ctx.fillStyle = flash ? '#fff' : '#0f172a';
-    ctx.fillRect(-9, 6 + step, 6, 8);
-    ctx.fillRect(3, 6 - step, 6, 8);
-
-    // Armored body silhouette (broadened for juggernaut)
-    const bodyW = cid === 'juggernaut' ? 15 : 12;
-    const hemW = cid === 'juggernaut' ? 17 : 15;
-    ctx.fillStyle = flash ? '#fff' : coatCol;
-    ctx.beginPath();
-    ctx.moveTo(-bodyW, -10 + bob);
-    ctx.lineTo(bodyW, -10 + bob);
-    ctx.lineTo(hemW, 11 + bob);
-    ctx.lineTo(-hemW, 11 + bob);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = player.overdriveTimer > 0 ? '#fbbf24' : accentCol;
-    ctx.lineWidth = cid === 'juggernaut' ? 2.2 : 1.6;
-    ctx.stroke();
-
-    if (cid === 'juggernaut') {
-      // Heavy pauldrons & glowing chest reactor
-      ctx.fillStyle = flash ? '#fff' : '#572816';
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 1.5;
+    // Character-specific rear gear behind torso
+    if (cid === 'blade_saint') {
+      // Twin katana scabbards / hilts crossed behind shoulders
       [-1, 1].forEach((side) => {
-        ctx.beginPath();
-        ctx.arc(side * 14, -7 + bob, 6.5, 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
+        ctx.save();
+        ctx.translate(side * 6, -9 + bob);
+        ctx.rotate(side * 0.58);
+        ctx.fillStyle = '#1b2029';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(-2, -22, 4, 28);
+        ctx.strokeRect(-2, -22, 4, 28);
+        // Hilt wrap & gold guard
+        ctx.fillStyle = pal.coatTrim;
+        ctx.fillRect(-4.5, -14, 9, 2.5);
+        ctx.fillStyle = pal.scarf;
+        ctx.fillRect(-2.2, -22, 4.4, 8);
+        ctx.restore();
       });
-      ctx.fillStyle = '#fb923c';
-      ctx.beginPath(); ctx.arc(0, 0 + bob, 4.2, 0, Math.PI * 2); ctx.fill();
-    } else if (cid === 'blade_saint') {
-      // Golden haori sash across chest
-      ctx.strokeStyle = '#fbbf24';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(-10, -8 + bob); ctx.lineTo(10, 6 + bob); ctx.stroke();
+    } else if (cid === 'technomancer') {
+      // Articulated twin hex micro-fin rig behind shoulders
+      ctx.save();
+      ctx.translate(0, -17 + bob);
+      [-1, 1].forEach((side) => {
+        ctx.save();
+        ctx.translate(side * 15, Math.sin(time * 4 + side) * 2);
+        ctx.rotate(side * 0.25);
+        ctx.fillStyle = '#1d2735';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, -8); ctx.lineTo(5, -2); ctx.lineTo(4, 7); ctx.lineTo(-4, 7); ctx.lineTo(-5, -2);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(-2, -4, 4, 7);
+        ctx.restore();
+      });
+      ctx.restore();
+    } else if (cid === 'phantom') {
+      // Asymmetrical split cloak tails
+      ctx.fillStyle = flash ? '#fff' : pal.coatDark;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-10, -8 + bob);
+      ctx.lineTo(-18 + sway * 1.1, 13 + bob);
+      ctx.lineTo(-8 + sway * 0.7, 9 + bob);
+      ctx.lineTo(2 + sway * 0.8, 15 + bob);
+      ctx.lineTo(14 + sway * 1.0, 12 + bob);
+      ctx.lineTo(10, -8 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
     }
 
-    // Scarf collar
-    ctx.fillStyle = flash ? '#fff' : scarfCol;
+    // Articulated armored boots with knee-guards
+    const step = isMoving ? Math.sin(time * 16) * 4.2 : 0;
+    const drawBoot = (bx, by) => {
+      ctx.fillStyle = flash ? '#fff' : '#181c24';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(bx, by, 6.5, 9.5);
+      ctx.strokeRect(bx, by, 6.5, 9.5);
+      // Toe cap & knee guard highlight
+      ctx.fillStyle = flash ? '#fff' : '#353c4a';
+      ctx.fillRect(bx + 1, by + 1, 4.5, 3);
+      ctx.fillStyle = flash ? '#fff' : pal.coatTrim;
+      ctx.fillRect(bx + 1, by + 5.5, 4.5, 1.5);
+    };
+    drawBoot(-8.5, 5 + step);
+    drawBoot(2, 5 - step);
+
+    // Split long coat-tails swaying with movement
+    const bodyW = cid === 'juggernaut' ? 14.5 : 11.5;
+    const hemW = cid === 'juggernaut' ? 16.5 : 14.5;
+    if (cid !== 'juggernaut') {
+      ctx.fillStyle = flash ? '#fff' : pal.coatDark;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-bodyW + 1, -2 + bob);
+      ctx.lineTo(-hemW + sway, 13 + bob);
+      ctx.lineTo(-2.5 + sway * 0.6, 10 + bob);
+      ctx.lineTo(0, 4 + bob);
+      ctx.lineTo(2.5 + sway * 0.6, 10 + bob);
+      ctx.lineTo(hemW + sway, 13 + bob);
+      ctx.lineTo(bodyW - 1, -2 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    }
+
+    // Main sculpted torso armor / coat (2-tone cel-shaded)
+    ctx.fillStyle = flash ? '#fff' : pal.coat;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.ellipse(0, -10 + bob, cid === 'juggernaut' ? 13 : 11, 5, 0, 0, Math.PI * 2);
+    ctx.moveTo(-bodyW, -11 + bob);
+    ctx.lineTo(bodyW, -11 + bob);
+    ctx.lineTo(hemW - 1, 8 + bob);
+    ctx.lineTo(0, 10.5 + bob);
+    ctx.lineTo(-hemW + 1, 8 + bob);
+    ctx.closePath();
     ctx.fill();
 
-    // Head / Helmet / Hood
-    if (cid === 'juggernaut') {
-      ctx.fillStyle = flash ? '#fff' : '#292524';
-      ctx.beginPath(); ctx.arc(0, -21 + bob, 12, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#f97316'; ctx.lineWidth = 1.8; ctx.stroke();
-      // Visor slit
-      ctx.fillStyle = '#fbbf24';
-      ctx.fillRect(-7, -22 + bob, 14, 3.2);
-    } else if (cid === 'phantom') {
-      // Assassin hood cowl
-      ctx.fillStyle = flash ? '#fff' : '#181024';
+    // Right-side cool matte cel-shadow fold
+    if (!flash) {
+      ctx.fillStyle = pal.coatDark;
       ctx.beginPath();
-      ctx.moveTo(0, -33 + bob);
-      ctx.lineTo(13, -15 + bob);
-      ctx.lineTo(9, -10 + bob);
-      ctx.lineTo(-9, -10 + bob);
-      ctx.lineTo(-13, -15 + bob);
+      ctx.moveTo(2, -11 + bob);
+      ctx.lineTo(bodyW, -11 + bob);
+      ctx.lineTo(hemW - 1, 8 + bob);
+      ctx.lineTo(0, 10.5 + bob);
+      ctx.lineTo(1, 1 + bob);
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 1.6; ctx.stroke();
-      const lookX = Math.cos(player.aimAngle || 0) * 2.5;
-      ctx.fillStyle = '#fb7185';
-      ctx.fillRect(-5.5 + lookX, -20 + bob, 3.5, 2.2);
-      ctx.fillRect(2 + lookX, -20 + bob, 3.5, 2.2);
-    } else {
-      ctx.fillStyle = flash ? '#fff' : '#f1d2b6';
-      ctx.beginPath();
-      ctx.arc(0, -20 + bob, 11, 0, Math.PI * 2);
-      ctx.fill();
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.moveTo(-bodyW, -11 + bob);
+    ctx.lineTo(bodyW, -11 + bob);
+    ctx.lineTo(hemW - 1, 8 + bob);
+    ctx.lineTo(0, 10.5 + bob);
+    ctx.lineTo(-hemW + 1, 8 + bob);
+    ctx.closePath();
+    ctx.stroke();
 
-      // Hair
-      ctx.fillStyle = flash ? '#fff' : (cid === 'blade_saint' ? '#e2e8f0' : (cid === 'technomancer' ? '#3b0764' : '#0f172a'));
+    // Coat lapels, belt & character-distinct torso rigging
+    if (!flash) {
+      // Tactical waist belt & metallic buckle
+      ctx.fillStyle = '#151820';
+      ctx.fillRect(-bodyW - 1, 2.5 + bob, (bodyW + 1) * 2, 3.2);
+      ctx.fillStyle = pal.coatTrim;
+      ctx.fillRect(-3, 2.2 + bob, 6, 3.8);
+
+      if (cid === 'vanguard') {
+        // Brass diagonal ammo bandolier + chest pouch
+        ctx.strokeStyle = '#5c4128';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath(); ctx.moveTo(-9, -10 + bob); ctx.lineTo(9, 4 + bob); ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const t = (k + 0.5) / 4;
+          ctx.fillStyle = '#d1a34b';
+          ctx.fillRect(-8.5 + t * 16 - 1.2, -9.5 + t * 13 + bob - 1.5, 2.4, 3.4);
+        }
+        // Subtle coat lapels
+        ctx.strokeStyle = pal.coatTrim;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-5, -10 + bob); ctx.lineTo(-2, -1 + bob);
+        ctx.moveTo(5, -10 + bob); ctx.lineTo(2, -1 + bob);
+        ctx.stroke();
+      } else if (cid === 'blade_saint') {
+        // Gold ronin haori diagonal sash & crisp collar trim
+        ctx.strokeStyle = pal.coatTrim;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-10, -9 + bob); ctx.lineTo(9, 5 + bob); ctx.stroke();
+        ctx.strokeStyle = pal.scarfHi;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.moveTo(-6, -10 + bob); ctx.lineTo(1, 0 + bob); ctx.lineTo(6, -10 + bob); ctx.stroke();
+      } else if (cid === 'technomancer') {
+        // High-tech chest panel & cyan seam
+        ctx.fillStyle = '#141a24';
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.2;
+        ctx.fillRect(-5, -7 + bob, 10, 7);
+        ctx.strokeRect(-5, -7 + bob, 10, 7);
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(-2.5, -5 + bob, 5, 2);
+      } else if (cid === 'juggernaut') {
+        // Beveled siege chest plate & amber core slit
+        ctx.fillStyle = '#2a2d33';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(-9, -8 + bob, 18, 9.5);
+        ctx.strokeRect(-9, -8 + bob, 18, 9.5);
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(-4, -4.5 + bob, 8, 3);
+      } else if (cid === 'phantom') {
+        // Diagonal throwing-dagger harness
+        ctx.strokeStyle = '#524457';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(9, -10 + bob); ctx.lineTo(-9, 3 + bob); ctx.stroke();
+        ctx.fillStyle = pal.scarfHi;
+        ctx.fillRect(-1.5, -5 + bob, 3, 5);
+      }
+    }
+
+    // Sculpted shoulder pauldrons
+    const pSize = cid === 'juggernaut' ? 7.2 : 5.0;
+    [-1, 1].forEach((side) => {
+      ctx.fillStyle = flash ? '#fff' : (cid === 'juggernaut' ? '#4a4e57' : (cid === 'blade_saint' ? '#2c3c59' : pal.coat));
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.arc(0, -23 + bob, 11.5, Math.PI, Math.PI * 2);
-      ctx.lineTo(13, -17 + bob);
-      ctx.lineTo(6, -21 + bob);
-      ctx.lineTo(0, -26 + bob);
-      ctx.lineTo(-7, -20 + bob);
+      ctx.ellipse(side * (bodyW - 1), -8.5 + bob, pSize, pSize * 0.72, side * 0.25, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
+      if (!flash && (cid === 'juggernaut' || cid === 'blade_saint')) {
+        ctx.strokeStyle = pal.coatTrim;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(side * (bodyW - 1), -8.5 + bob, pSize * 0.65, Math.PI * 1.1, Math.PI * 1.9);
+        ctx.stroke();
+      }
+    });
+
+    // Multi-fold neck scarf / fur collar wrap
+    ctx.fillStyle = flash ? '#fff' : scarfCol;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, -10.5 + bob, cid === 'juggernaut' ? 13 : 11.5, 5.2, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    if (!flash) {
+      ctx.strokeStyle = pal.scarfHi;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(0, -10.8 + bob, 8, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+    }
+
+    // ==================== HEAD, HAIR & EXPRESSIVE FACE ====================
+    if (cid === 'juggernaut') {
+      // Angular siege-helm with fur rim & horned crest
+      ctx.fillStyle = flash ? '#fff' : '#2f333b';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-11, -15 + bob);
+      ctx.lineTo(-12, -25 + bob);
+      ctx.lineTo(-5, -31 + bob);
+      ctx.lineTo(5, -31 + bob);
+      ctx.lineTo(12, -25 + bob);
+      ctx.lineTo(11, -15 + bob);
+      ctx.lineTo(6, -11 + bob);
+      ctx.lineTo(-6, -11 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      if (!flash) {
+        // Right cel shadow
+        ctx.fillStyle = '#1d2026';
+        ctx.beginPath();
+        ctx.moveTo(1, -31 + bob); ctx.lineTo(5, -31 + bob); ctx.lineTo(12, -25 + bob);
+        ctx.lineTo(11, -15 + bob); ctx.lineTo(6, -11 + bob); ctx.lineTo(1, -11 + bob);
+        ctx.closePath(); ctx.fill();
+        // Brow ridge + T-visor
+        ctx.fillStyle = '#111318';
+        ctx.fillRect(-8, -23 + bob, 16, 4.2);
+        ctx.fillStyle = player.overdriveTimer > 0 ? '#f0cf80' : pal.eye;
+        ctx.fillRect(-6.5 + lookX * 0.4, -22 + bob, 13, 2.2);
+        ctx.fillRect(-1.2 + lookX * 0.4, -22 + bob, 2.4, 5.5);
+        // Amber crest stripe
+        ctx.fillStyle = pal.coatTrim;
+        ctx.fillRect(-1.5, -30.5 + bob, 3, 6);
+      }
+    } else if (cid === 'phantom') {
+      // Pointed assassin cowl + respirator half-mask
+      ctx.fillStyle = flash ? '#fff' : pal.coat;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      ctx.moveTo(0, -35 + bob);
+      ctx.lineTo(13, -18 + bob);
+      ctx.lineTo(10.5, -10.5 + bob);
+      ctx.lineTo(-10.5, -10.5 + bob);
       ctx.lineTo(-13, -18 + bob);
       ctx.closePath();
-      ctx.fill();
-
-      if (cid === 'blade_saint') {
-        // Golden headband
-        ctx.fillStyle = '#fbbf24';
-        ctx.fillRect(-10, -25 + bob, 20, 2.5);
+      ctx.fill(); ctx.stroke();
+      if (!flash) {
+        // Inner dark hood cavity
+        ctx.fillStyle = '#0d0b12';
+        ctx.beginPath();
+        ctx.moveTo(0, -29 + bob);
+        ctx.lineTo(9.5, -17 + bob);
+        ctx.lineTo(7, -12 + bob);
+        ctx.lineTo(-7, -12 + bob);
+        ctx.lineTo(-9.5, -17 + bob);
+        ctx.closePath(); ctx.fill();
+        // Respirator mask across lower face
+        ctx.fillStyle = '#2d2838';
+        ctx.beginPath();
+        ctx.moveTo(-7.5, -17.5 + bob);
+        ctx.lineTo(7.5, -17.5 + bob);
+        ctx.lineTo(6, -12 + bob);
+        ctx.lineTo(0, -10.5 + bob);
+        ctx.lineTo(-6, -12 + bob);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = pal.scarfHi;
+        ctx.fillRect(-5, -15 + bob, 2.5, 2);
+        ctx.fillRect(2.5, -15 + bob, 2.5, 2);
+        // Crimson cowl trim & sharp eyes
+        ctx.strokeStyle = pal.scarfHi;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(0, -33 + bob); ctx.lineTo(-9.5, -17 + bob); ctx.stroke();
+        ctx.fillStyle = player.overdriveTimer > 0 ? '#f0cf80' : pal.eye;
+        ctx.fillRect(-6 + lookX * 0.6, -21 + bob + lookY * 0.5, 4, 2);
+        ctx.fillRect(2 + lookX * 0.6, -21 + bob + lookY * 0.5, 4, 2);
+      }
+    } else {
+      // Blade Saint flowing rear ponytail
+      if (cid === 'blade_saint' && !flash) {
+        ctx.fillStyle = pal.hair;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(-faceDir * 4, -29 + bob);
+        ctx.quadraticCurveTo(-faceDir * 17 + sway, -24 + bob, -faceDir * 19 + sway * 1.4, -10 + bob);
+        ctx.quadraticCurveTo(-faceDir * 13 + sway, -15 + bob, -faceDir * 6, -22 + bob);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
       }
 
-      // Determined glowing eyes looking toward aim direction
-      const lookX = Math.cos(player.aimAngle || 0) * 3;
-      const lookY = Math.sin(player.aimAngle || 0) * 1.5;
-      ctx.fillStyle = player.overdriveTimer > 0 ? '#fbbf24' : eyeCol;
-      ctx.fillRect(-5 + lookX, -20 + bob + lookY, 3, 2.5);
-      ctx.fillRect(2 + lookX, -20 + bob + lookY, 3, 2.5);
+      // Sculpted head with tapered jaw
+      ctx.fillStyle = flash ? '#fff' : pal.skin;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10.5, -21 + bob);
+      ctx.arc(0, -21 + bob, 10.5, Math.PI, Math.PI * 2);
+      ctx.lineTo(10, -16 + bob);
+      ctx.lineTo(6.5, -11.5 + bob);
+      ctx.lineTo(0, -9.8 + bob);
+      ctx.lineTo(-6.5, -11.5 + bob);
+      ctx.lineTo(-10, -16 + bob);
+      ctx.closePath();
+      ctx.fill();
+
+      if (!flash) {
+        // Right jaw cel shadow
+        ctx.fillStyle = pal.skinSh;
+        ctx.beginPath();
+        ctx.moveTo(4, -22 + bob);
+        ctx.lineTo(10, -16 + bob);
+        ctx.lineTo(6.5, -11.5 + bob);
+        ctx.lineTo(0, -9.8 + bob);
+        ctx.lineTo(5.2, -15.5 + bob);
+        ctx.closePath(); ctx.fill();
+        // Vanguard cheek scar
+        if (cid === 'vanguard') {
+          ctx.strokeStyle = '#9e5352';
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.moveTo(-6.5, -16.5 + bob); ctx.lineTo(-3.2, -13.5 + bob);
+          ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-10.5, -21 + bob);
+      ctx.arc(0, -21 + bob, 10.5, Math.PI, Math.PI * 2);
+      ctx.lineTo(10, -16 + bob);
+      ctx.lineTo(6.5, -11.5 + bob);
+      ctx.lineTo(0, -9.8 + bob);
+      ctx.lineTo(-6.5, -11.5 + bob);
+      ctx.lineTo(-10, -16 + bob);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Expressive cel-shaded eyes + brows
+      if (!flash) {
+        const ex = lookX * 0.65;
+        const ey = lookY * 0.55;
+        [-4.5, 4.5].forEach((ox) => {
+          // Sclera
+          ctx.fillStyle = '#f8f5ef';
+          ctx.fillRect(ox - 2.1 + ex, -20.5 + bob + ey, 4.2, 3.0);
+          // Iris
+          ctx.fillStyle = player.overdriveTimer > 0 ? '#d99f3f' : pal.eye;
+          ctx.fillRect(ox - 1.2 + ex, -20.3 + bob + ey, 2.5, 2.6);
+          // Pupil + crisp catchlight
+          ctx.fillStyle = INK;
+          ctx.fillRect(ox - 0.6 + ex, -19.8 + bob + ey, 1.3, 1.5);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(ox - 1.2 + ex, -20.2 + bob + ey, 1.0, 1.0);
+          // Upper lash line
+          ctx.fillStyle = INK;
+          ctx.fillRect(ox - 2.4 + ex, -21.2 + bob + ey, 4.8, 1.2);
+        });
+        // Technomancer ocular monocle on right eye
+        if (cid === 'technomancer') {
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(4.5 + ex, -19 + bob + ey, 3.2, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      // Layered windswept anime/indie hair crown & bangs
+      ctx.fillStyle = flash ? '#fff' : pal.hair;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-12.5, -16 + bob);
+      ctx.lineTo(-11.8, -26 + bob);
+      ctx.lineTo(-6, -32 + bob);
+      ctx.lineTo(1, -33.5 + bob);
+      ctx.lineTo(7, -31.5 + bob);
+      ctx.lineTo(12, -25.5 + bob);
+      ctx.lineTo(12.8, -16 + bob);
+      ctx.lineTo(8.8, -21 + bob);
+      ctx.lineTo(5.8, -17.5 + bob);
+      ctx.lineTo(2.4, -22.8 + bob);
+      ctx.lineTo(-0.8, -18.2 + bob);
+      ctx.lineTo(-4.8, -23.2 + bob);
+      ctx.lineTo(-8.8, -19 + bob);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      if (!flash) {
+        // Hair highlight ribbon (matte cel band)
+        ctx.fillStyle = pal.hairHi;
+        ctx.beginPath();
+        ctx.moveTo(-8.5, -28 + bob);
+        ctx.quadraticCurveTo(0, -31.5 + bob, 7.5, -28 + bob);
+        ctx.lineTo(6.5, -26.2 + bob);
+        ctx.quadraticCurveTo(0, -29 + bob, -7.5, -26.2 + bob);
+        ctx.closePath();
+        ctx.fill();
+
+        if (cid === 'blade_saint') {
+          ctx.fillStyle = pal.coatTrim;
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1;
+          ctx.fillRect(-10.5, -25.2 + bob, 21, 2.8);
+          ctx.strokeRect(-10.5, -25.2 + bob, 21, 2.8);
+        } else if (cid === 'technomancer') {
+          // Brass tactical goggles resting on brow
+          ctx.fillStyle = '#3b3328';
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.2;
+          ctx.fillRect(-10.5, -27.2 + bob, 21, 3.2);
+          ctx.strokeRect(-10.5, -27.2 + bob, 21, 3.2);
+          [-4.8, 4.8].forEach((gx) => {
+            ctx.fillStyle = '#735834';
+            ctx.beginPath(); ctx.arc(gx, -25.6 + bob, 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = '#4ebad6';
+            ctx.beginPath(); ctx.arc(gx, -25.6 + bob, 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#e6f5fa';
+            ctx.fillRect(gx - 1.2, -26.8 + bob, 1.4, 1.1);
+          });
+        }
+      }
     }
 
     ctx.restore();
@@ -813,7 +1164,7 @@
     drawWeapon(ctx, activeWep, player.aimAngle, player.recoil, time, player.muzzleFlash, player.muzzleColor);
     ctx.restore();
 
-    // Orbital drones
+    // Orbital drones (clean flat matte geometric drones)
     const orbCount = player.stats ? player.stats.orbitalCount : 0;
     for (let i = 0; i < orbCount; i++) {
       const a = time * 2.8 + (Math.PI * 2 / orbCount) * i;
@@ -821,12 +1172,15 @@
       const oy = py + Math.sin(a) * 38;
       ctx.save();
       ctx.translate(ox, oy);
-      ctx.fillStyle = '#0ea5e9';
-      ctx.strokeStyle = '#e0f2fe';
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#263445';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, -8); ctx.lineTo(8, 0); ctx.lineTo(0, 8); ctx.lineTo(-8, 0);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4ebad6';
+      ctx.beginPath(); ctx.arc(0, 0, 3.2, 0, Math.PI * 2); ctx.fill();
       ctx.restore();
     }
   }
@@ -1742,7 +2096,7 @@
       ctx.font = 'bold 20px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('✦', 0, -4);
+      ctx.fillText('', 0, -4);
     } else if (prop.type === 'campfire') {
       const f = 1 + Math.sin(time * 12) * 0.14;
       const g = ctx.createRadialGradient(0, 0, 8, 0, 0, 125 * f);
@@ -1846,7 +2200,7 @@
       ctx.strokeRect(-11, -18, 22, 32);
       ctx.fillStyle = '#e0f2fe';
       ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('❄', 0, -2);
+      ctx.fillText('', 0, -2);
       ctx.fillStyle = '#bae6fd';
       ctx.fillRect(-13, -21, 26, 4);
     } else if (prop.type === 'emp_pylon') {
@@ -1897,7 +2251,7 @@
       ctx.fillRect(-7, -14, 14, 20);
       ctx.fillStyle = '#09090b';
       ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('☢', 0, -4);
+      ctx.fillText('', 0, -4);
     } else if (prop.type === 'locked_chest') {
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.fillRect(-20, 8, 40, 9);
@@ -2068,7 +2422,7 @@
         ctx.fillStyle = col;
         ctx.fillRect(-5, -20 + bob, 3, 2.5);
         ctx.fillRect(2, -20 + bob, 3, 2.5);
-        const icon = ped.npcType === 'blacksmith' ? '🔨' : (ped.npcType === 'armorer' ? '⚔' : (ped.npcType === 'instructor' ? '🎯' : (ped.npcType === 'quartermaster' ? '🎒' : '📖')));
+        const icon = ped.npcType === 'blacksmith' ? '' : (ped.npcType === 'armorer' ? '' : (ped.npcType === 'instructor' ? '' : (ped.npcType === 'quartermaster' ? '' : '')));
         ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText(icon, 20, -12 + bob);
       }
@@ -2097,7 +2451,7 @@
     }
 
     let color = ped.color || '#fbbf24';
-    let icon = '◆';
+    let icon = '';
     let title = ped.label || '';
     if (ped.blind) {
       color = '#e879f9';
@@ -2114,9 +2468,9 @@
       icon = w.icon;
       title = w.name;
     } else if (ped.kind === 'camp_heal') {
-      icon = '💚';
+      icon = '';
     } else if (ped.kind === 'camp_forge') {
-      icon = '🔥';
+      icon = '';
     } else if (ped.kind === 'heal_bundle') {
       icon = '✚';
     }
@@ -2173,12 +2527,12 @@
       ctx.fillStyle = '#ef4444';
       ctx.font = 'bold 18px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('❤', 0, 0);
+      ctx.fillText('', 0, 0);
     } else if (pk.kind === 'shield') {
       ctx.fillStyle = '#38bdf8';
       ctx.font = 'bold 18px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('🛡', 0, 0);
+      ctx.fillText('', 0, 0);
     } else if (pk.kind === 'bomb') {
       ctx.fillStyle = '#1e293b';
       ctx.strokeStyle = '#fb923c';
@@ -2188,7 +2542,7 @@
       ctx.fillStyle = '#fde047';
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('⚷', 0, 0);
+      ctx.fillText('', 0, 0);
     } else if (pk.kind === 'shard') {
       ctx.fillStyle = '#c084fc';
       ctx.beginPath();
@@ -2287,31 +2641,483 @@
     if (!ctx) return;
     const cw = canvas.width || 112;
     const ch = canvas.height || 112;
-    const def = (XLY.CHARACTERS && XLY.CHARACTERS[charId]) || null;
+    const cid = charId || 'vanguard';
+    const INK = '#0b0d12';
+    const P = {
+      vanguard: { coat: '#2d333d', coatSh: '#1b1f27', trim: '#c48436', scarf: '#9e2f3c', scarfHi: '#cc4b58', hair: '#1c212b', hairHi: '#424c5e', skin: '#edd0b6', skinSh: '#c9a384', eye: '#e3a548' },
+      blade_saint: { coat: '#23314a', coatSh: '#151f30', trim: '#d1a34b', scarf: '#2d7f9c', scarfHi: '#5db4d0', hair: '#d8dee8', hairHi: '#f4f7fb', skin: '#f1d8c2', skinSh: '#c9a78c', eye: '#4cc0df' },
+      technomancer: { coat: '#263445', coatSh: '#161f2b', trim: '#4c99b8', scarf: '#485266', scarfHi: '#74829c', hair: '#ccd5e3', hairHi: '#f0f4fa', skin: '#edd5be', skinSh: '#c4a287', eye: '#4ebad6' },
+      juggernaut: { coat: '#3c4048', coatSh: '#23262c', trim: '#c27b38', scarf: '#5a3a26', scarfHi: '#8a5d3f', hair: '#2b2420', hairHi: '#52463f', skin: '#d8b69b', skinSh: '#a88469', eye: '#e8a23c' },
+      phantom: { coat: '#1e1c29', coatSh: '#111018', trim: '#b54058', scarf: '#7c2437', scarfHi: '#b54058', hair: '#16151f', hairHi: '#35324a', skin: '#e6cfc0', skinSh: '#b89b89', eye: '#d94c62' }
+    }[cid] || { coat: '#2d333d', coatSh: '#1b1f27', trim: '#c48436', scarf: '#9e2f3c', scarfHi: '#cc4b58', hair: '#1c212b', hairHi: '#424c5e', skin: '#edd0b6', skinSh: '#c9a384', eye: '#e3a548' };
+
     ctx.clearRect(0, 0, cw, ch);
-
-    const bg = ctx.createRadialGradient(cw * 0.5, ch * 0.42, 6, cw * 0.5, ch * 0.5, cw * 0.58);
-    bg.addColorStop(0, def ? `${def.color}38` : 'rgba(56,189,248,0.22)');
-    bg.addColorStop(1, 'rgba(9,10,14,0.96)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, cw, ch);
-
     ctx.save();
-    ctx.translate(cw * 0.5, ch * 0.62);
-    const scale = cw / 72;
-    ctx.scale(scale, scale);
-    const startWep = def && def.startWeapons && XLY.WEAPONS[def.startWeapons[0]] ? XLY.WEAPONS[def.startWeapons[0]] : (XLY.WEAPONS && XLY.WEAPONS.pulse_pistol);
-    drawPlayer(ctx, {
-      characterId: charId,
-      x: 0, y: 0, vx: 0, vy: 0,
-      aimAngle: -0.22, recoil: 0, muzzleFlash: 0,
-      overdriveTimer: 0, invulnTimer: 0, dodgeTimer: 0, hitFlash: 0,
-      weapons: startWep ? [startWep] : [],
-      activeWeaponIdx: 0,
-      scarf: [{ x: 0, y: 0 }, { x: -8, y: 2 }, { x: -16, y: 5 }, { x: -24, y: 4 }],
-      stats: { orbitalCount: 0 }
-    }, time || 0.8);
+    ctx.scale(cw / 112, ch / 112);
+
+    // 1) Matte dark architectural backdrop (NO radial neon glow)
+    ctx.fillStyle = '#12151d';
+    ctx.fillRect(0, 0, 112, 112);
+
+    // Subtle 45-degree drafting hatch lines
+    ctx.strokeStyle = '#1c212e';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = -112; x < 224; x += 14) {
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + 112, 112);
+    }
+    ctx.stroke();
+
+    // Accent horizontal divider bar behind shoulders
+    ctx.fillStyle = '#191d27';
+    ctx.fillRect(0, 68, 112, 44);
+    ctx.fillStyle = P.trim;
+    ctx.fillRect(0, 67, 112, 1.5);
+
+    // 4 crisp corner frame bracket ticks
+    ctx.strokeStyle = P.trim;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(5, 16); ctx.lineTo(5, 5); ctx.lineTo(16, 5);
+    ctx.moveTo(96, 5); ctx.lineTo(107, 5); ctx.lineTo(107, 16);
+    ctx.moveTo(5, 96); ctx.lineTo(5, 107); ctx.lineTo(16, 107);
+    ctx.moveTo(96, 107); ctx.lineTo(107, 107); ctx.lineTo(107, 96);
+    ctx.stroke();
+
+    const breath = Math.sin((time || 0) * 2.2) * 1.1;
+
+    // 2) Iconic weapon silhouette behind shoulder
+    ctx.save();
+    ctx.translate(0, breath * 0.5);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    if (cid === 'vanguard') {
+      // Tactical carbine barrel rising behind right shoulder
+      ctx.save();
+      ctx.translate(82, 44);
+      ctx.rotate(0.38);
+      ctx.fillStyle = '#252b36';
+      ctx.fillRect(-5, -36, 10, 66); ctx.strokeRect(-5, -36, 10, 66);
+      ctx.fillStyle = '#475166';
+      ctx.fillRect(-2, -32, 4, 24);
+      ctx.fillStyle = P.trim;
+      ctx.fillRect(-6, -12, 12, 4);
+      ctx.restore();
+    } else if (cid === 'blade_saint') {
+      // Crossed katana hilts
+      [-1, 1].forEach((side) => {
+        ctx.save();
+        ctx.translate(56 + side * 24, 52);
+        ctx.rotate(side * 0.42);
+        ctx.fillStyle = '#1b2029';
+        ctx.fillRect(-3.5, -42, 7, 72); ctx.strokeRect(-3.5, -42, 7, 72);
+        ctx.fillStyle = P.trim;
+        ctx.fillRect(-9, -20, 18, 4); ctx.strokeRect(-9, -20, 18, 4);
+        ctx.fillStyle = P.scarf;
+        ctx.fillRect(-3.5, -42, 7, 22);
+        ctx.restore();
+      });
+    } else if (cid === 'technomancer') {
+      // Rail-emitter lance + clean geometric ring frame
+      ctx.save();
+      ctx.translate(86, 48);
+      ctx.rotate(0.24);
+      ctx.fillStyle = '#1e2c3d';
+      ctx.fillRect(-4, -38, 8, 72); ctx.strokeRect(-4, -38, 8, 72);
+      ctx.fillStyle = P.trim;
+      ctx.fillRect(-1.5, -36, 3, 46);
+      ctx.restore();
+    } else if (cid === 'juggernaut') {
+      // Heavy siege hammer head behind shoulder
+      ctx.save();
+      ctx.translate(86, 36);
+      ctx.rotate(0.32);
+      ctx.fillStyle = '#262930';
+      ctx.fillRect(-3, -10, 6, 70); ctx.strokeRect(-3, -10, 6, 70);
+      ctx.fillStyle = '#474c57';
+      ctx.fillRect(-16, -24, 32, 18); ctx.strokeRect(-16, -24, 32, 18);
+      ctx.fillStyle = P.trim;
+      ctx.fillRect(-16, -17, 32, 4);
+      ctx.restore();
+    } else if (cid === 'phantom') {
+      // Curved twin assassin daggers
+      [-1, 1].forEach((side) => {
+        ctx.save();
+        ctx.translate(56 + side * 26, 48);
+        ctx.rotate(side * 0.55);
+        ctx.fillStyle = '#38324a';
+        ctx.beginPath();
+        ctx.moveTo(0, -34); ctx.quadraticCurveTo(side * 8, -14, 2, 18);
+        ctx.lineTo(-4, 18); ctx.quadraticCurveTo(side * 2, -14, 0, -34);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = P.trim;
+        ctx.fillRect(-6, 14, 12, 3.5);
+        ctx.restore();
+      });
+    }
     ctx.restore();
+
+    // 3) 3/4 Bust: Shoulders, Armor/Coat, Collar & Sash
+    ctx.save();
+    ctx.translate(56, 62 + breath);
+
+    // Broad coat / armor shoulders
+    const shW = cid === 'juggernaut' ? 48 : 42;
+    ctx.fillStyle = P.coat;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-shW, 52);
+    ctx.lineTo(-shW + 5, 22);
+    ctx.quadraticCurveTo(-24, 10, -10, 8);
+    ctx.lineTo(10, 8);
+    ctx.quadraticCurveTo(24, 10, shW - 5, 22);
+    ctx.lineTo(shW, 52);
+    ctx.closePath();
+    ctx.fill();
+
+    // Matte cel-shadow across right shoulder & chest
+    ctx.fillStyle = P.coatSh;
+    ctx.beginPath();
+    ctx.moveTo(4, 8);
+    ctx.lineTo(10, 8);
+    ctx.quadraticCurveTo(24, 10, shW - 5, 22);
+    ctx.lineTo(shW, 52);
+    ctx.lineTo(6, 52);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp outer shoulder outline
+    ctx.beginPath();
+    ctx.moveTo(-shW, 52);
+    ctx.lineTo(-shW + 5, 22);
+    ctx.quadraticCurveTo(-24, 10, -10, 8);
+    ctx.lineTo(10, 8);
+    ctx.quadraticCurveTo(24, 10, shW - 5, 22);
+    ctx.lineTo(shW, 52);
+    ctx.stroke();
+
+    // Bespoke chest rigging & lapels
+    if (cid === 'vanguard') {
+      ctx.strokeStyle = '#5c4128';
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(-26, 14); ctx.lineTo(18, 52); ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = '#d1a34b';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1;
+        ctx.fillRect(-19 + i * 9, 20 + i * 7, 5, 8);
+        ctx.strokeRect(-19 + i * 9, 20 + i * 7, 5, 8);
+      }
+    } else if (cid === 'blade_saint') {
+      ctx.fillStyle = P.trim;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-26, 14); ctx.lineTo(-14, 12); ctx.lineTo(20, 52); ctx.lineTo(6, 52);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (cid === 'technomancer') {
+      ctx.fillStyle = '#141a24';
+      ctx.strokeStyle = P.trim;
+      ctx.lineWidth = 1.6;
+      ctx.fillRect(-14, 24, 28, 18);
+      ctx.strokeRect(-14, 24, 28, 18);
+      ctx.fillStyle = P.trim;
+      ctx.fillRect(-8, 30, 16, 4);
+    } else if (cid === 'juggernaut') {
+      // Heavy riveted pauldrons & fur collar mantle
+      [-1, 1].forEach((side) => {
+        ctx.fillStyle = '#4a4e57';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(side * 16, 10);
+        ctx.lineTo(side * 44, 16);
+        ctx.lineTo(side * 48, 38);
+        ctx.lineTo(side * 22, 34);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = P.trim;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(side * 20, 14); ctx.lineTo(side * 42, 20); ctx.stroke();
+      });
+      ctx.fillStyle = '#2a2d33';
+      ctx.fillRect(-16, 26, 32, 18);
+      ctx.fillStyle = P.trim;
+      ctx.fillRect(-7, 32, 14, 5);
+    } else if (cid === 'phantom') {
+      ctx.strokeStyle = P.trim;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(22, 16); ctx.lineTo(-18, 50); ctx.stroke();
+    }
+
+    // Layered neck scarf / tactical cowl
+    ctx.fillStyle = P.scarf;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-22, 12);
+    ctx.quadraticCurveTo(0, 22, 22, 12);
+    ctx.lineTo(25, 22);
+    ctx.quadraticCurveTo(0, 34, -25, 22);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = P.scarfHi;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(-18, 16); ctx.quadraticCurveTo(0, 24, 18, 16); ctx.stroke();
+
+    // 4) Detailed Head / Helmet / Hood Bust
+    ctx.save();
+    ctx.translate(0, -14);
+
+    if (cid === 'juggernaut') {
+      ctx.fillStyle = '#32363f';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-20, 20);
+      ctx.lineTo(-22, -6);
+      ctx.lineTo(-12, -22);
+      ctx.lineTo(12, -22);
+      ctx.lineTo(22, -6);
+      ctx.lineTo(20, 20);
+      ctx.lineTo(10, 27);
+      ctx.lineTo(-10, 27);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#1e2128';
+      ctx.beginPath();
+      ctx.moveTo(2, -22); ctx.lineTo(12, -22); ctx.lineTo(22, -6); ctx.lineTo(20, 20); ctx.lineTo(10, 27); ctx.lineTo(2, 27);
+      ctx.closePath(); ctx.fill();
+
+      // Visor housing & crisp amber T-slit
+      ctx.fillStyle = '#0e1015';
+      ctx.fillRect(-16, -4, 32, 9);
+      ctx.fillStyle = P.eye;
+      ctx.fillRect(-13, -1.5, 26, 4);
+      ctx.fillRect(-2.5, -1.5, 5, 14);
+      // Forehead crest plate
+      ctx.fillStyle = P.trim;
+      ctx.fillRect(-3.5, -21, 7, 13);
+    } else if (cid === 'phantom') {
+      // Deep hooded cloak + sculpted half-face respirator
+      ctx.fillStyle = P.coat;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(0, -32);
+      ctx.lineTo(27, -2);
+      ctx.lineTo(22, 26);
+      ctx.lineTo(-22, 26);
+      ctx.lineTo(-27, -2);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = '#0c0b12';
+      ctx.beginPath();
+      ctx.moveTo(0, -23);
+      ctx.lineTo(19, -1);
+      ctx.lineTo(16, 22);
+      ctx.lineTo(-16, 22);
+      ctx.lineTo(-19, -1);
+      ctx.closePath(); ctx.fill();
+
+      // Upper skin brow & fierce crimson eyes
+      ctx.fillStyle = P.skin;
+      ctx.fillRect(-13, -6, 26, 13);
+      ctx.fillStyle = P.skinSh;
+      ctx.fillRect(3, -6, 10, 13);
+      [-7.5, 7.5].forEach((ex) => {
+        ctx.fillStyle = '#f8f5ef';
+        ctx.fillRect(ex - 4.2, -1.5, 8.4, 4.4);
+        ctx.fillStyle = P.eye;
+        ctx.fillRect(ex - 2.2, -1.2, 4.4, 4);
+        ctx.fillStyle = INK;
+        ctx.fillRect(ex - 1, -0.4, 2, 2.2);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(ex - 2.2, -1.2, 1.5, 1.4);
+      });
+      // Angled fierce eyebrows
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-13, -5); ctx.lineTo(-3, -2);
+      ctx.moveTo(13, -5); ctx.lineTo(3, -2);
+      ctx.stroke();
+
+      // Half-face respirator mask
+      ctx.fillStyle = '#2d2838';
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(-16, 5); ctx.lineTo(16, 5); ctx.lineTo(14, 20); ctx.lineTo(0, 26); ctx.lineTo(-14, 20);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = P.trim;
+      ctx.fillRect(-11, 11, 5, 4);
+      ctx.fillRect(6, 11, 5, 4);
+      ctx.fillRect(-3, 14, 6, 3);
+      // Hood rim highlight
+      ctx.strokeStyle = P.trim;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(0, -30); ctx.lineTo(-22, -2); ctx.stroke();
+    } else {
+      // Blade Saint rear ponytail
+      if (cid === 'blade_saint') {
+        ctx.fillStyle = P.hair;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-10, -24);
+        ctx.quadraticCurveTo(-36, -12, -38, 22);
+        ctx.quadraticCurveTo(-24, 10, -14, -8);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+      }
+
+      // Shaded neck
+      ctx.fillStyle = P.skinSh;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(-7, 14, 14, 12);
+      ctx.strokeRect(-7, 14, 14, 12);
+
+      // Sculpted 3/4 face & jawline
+      ctx.fillStyle = P.skin;
+      ctx.beginPath();
+      ctx.moveTo(-18, -8);
+      ctx.arc(0, -8, 18, Math.PI, Math.PI * 2);
+      ctx.lineTo(17, 6);
+      ctx.lineTo(10, 17);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(-10, 17);
+      ctx.lineTo(-17, 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Right jawline cel shadow
+      ctx.fillStyle = P.skinSh;
+      ctx.beginPath();
+      ctx.moveTo(9, -6); ctx.lineTo(17, 6); ctx.lineTo(10, 17); ctx.lineTo(0, 22); ctx.lineTo(7, 12); ctx.lineTo(11, 2);
+      ctx.closePath(); ctx.fill();
+
+      // Head outline
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-18, -8);
+      ctx.arc(0, -8, 18, Math.PI, Math.PI * 2);
+      ctx.lineTo(17, 6);
+      ctx.lineTo(10, 17);
+      ctx.lineTo(0, 22);
+      ctx.lineTo(-10, 17);
+      ctx.lineTo(-17, 6);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Vanguard cheek scar
+      if (cid === 'vanguard') {
+        ctx.strokeStyle = '#9e5352';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(-12, 4); ctx.lineTo(-5, 10); ctx.stroke();
+      }
+
+      // Subtle nose bridge & determined mouth
+      ctx.strokeStyle = '#9e7a5f';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(1, 3); ctx.lineTo(-1, 8); ctx.lineTo(2, 9); ctx.stroke();
+      ctx.strokeStyle = '#6e4d3a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(-5, 14); ctx.lineTo(5, 13.2); ctx.stroke();
+
+      // Detailed stylized eyes
+      [-7.8, 7.2].forEach((ex) => {
+        ctx.fillStyle = '#f8f5ef';
+        ctx.fillRect(ex - 4.2, -1.5, 8.4, 5.4);
+        ctx.fillStyle = P.eye;
+        ctx.fillRect(ex - 2.3, -1.2, 4.6, 4.8);
+        ctx.fillStyle = INK;
+        ctx.fillRect(ex - 1.1, -0.1, 2.2, 2.6);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ex - 2.2, -1.0, 1.8, 1.6);
+        // Thick upper lash line
+        ctx.fillStyle = INK;
+        ctx.fillRect(ex - 4.6, -2.8, 9.2, 1.8);
+      });
+      // Expressive angled eyebrows
+      ctx.strokeStyle = P.hair;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-13, -5.8); ctx.lineTo(-3, -3.5);
+      ctx.moveTo(12.5, -5.8); ctx.lineTo(2.5, -3.5);
+      ctx.stroke();
+
+      // Technomancer ocular monocle
+      if (cid === 'technomancer') {
+        ctx.strokeStyle = P.trim;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(7.2, 1.2, 6, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Layered windswept hair strands with 2-tone cel highlight
+      ctx.fillStyle = P.hair;
+      ctx.strokeStyle = INK;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-21, 5);
+      ctx.lineTo(-22, -12);
+      ctx.lineTo(-14, -26);
+      ctx.lineTo(-3, -30);
+      ctx.lineTo(9, -28);
+      ctx.lineTo(20, -16);
+      ctx.lineTo(22, 4);
+      ctx.lineTo(15, -5);
+      ctx.lineTo(10, 2);
+      ctx.lineTo(5, -9);
+      ctx.lineTo(-1, -1);
+      ctx.lineTo(-7, -10);
+      ctx.lineTo(-14, -3);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+
+      ctx.fillStyle = P.hairHi;
+      ctx.beginPath();
+      ctx.moveTo(-14, -18);
+      ctx.quadraticCurveTo(0, -25, 13, -18);
+      ctx.lineTo(11, -14);
+      ctx.quadraticCurveTo(0, -20, -12, -14);
+      ctx.closePath();
+      ctx.fill();
+
+      if (cid === 'blade_saint') {
+        ctx.fillStyle = P.trim;
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(-19, -15, 38, 4.5);
+        ctx.strokeRect(-19, -15, 38, 4.5);
+      } else if (cid === 'technomancer') {
+        // Brass aviator goggles resting on brow
+        ctx.fillStyle = '#3b3328';
+        ctx.strokeStyle = INK;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-19, -19, 38, 5.5);
+        ctx.strokeRect(-19, -19, 38, 5.5);
+        [-8.5, 8.5].forEach((gx) => {
+          ctx.fillStyle = '#735834';
+          ctx.beginPath(); ctx.arc(gx, -16.5, 6.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#4ebad6';
+          ctx.beginPath(); ctx.arc(gx, -16.5, 3.8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e6f5fa';
+          ctx.fillRect(gx - 2, -18.5, 2.4, 1.8);
+        });
+      }
+    }
+
+    ctx.restore(); // end head
+    ctx.restore(); // end bust
+    ctx.restore(); // end canvas scale
   }
 
   const Sprites = {

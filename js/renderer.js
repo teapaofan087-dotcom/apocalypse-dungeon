@@ -544,7 +544,7 @@
         // Stars for level
         ctx.font = 'bold 9px "Microsoft YaHei", sans-serif';
         ctx.fillStyle = '#fde047';
-        ctx.fillText('★'.repeat(plot.level), 0, 19);
+        ctx.fillText(`Lv.${plot.level}`, 0, 19);
         ctx.restore();
       }
 
@@ -583,10 +583,10 @@
         ctx.textAlign = 'center';
         ctx.strokeStyle = 'rgba(0,0,0,0.85)';
         ctx.lineWidth = 2.5;
-        const roleTag = s.role === 'pray' ? '🙏' : (s.role === 'scout' ? '🧭' : '🪵');
-        ctx.strokeText(`${roleTag}${s.name}`, 0, -23 - bob);
+        const roleTag = s.role === 'pray' ? '祈' : (s.role === 'scout' ? '侦' : '采');
+        ctx.strokeText(`${roleTag}·${s.name}`, 0, -23 - bob);
         ctx.fillStyle = '#f8fafc';
-        ctx.fillText(`${roleTag}${s.name}`, 0, -23 - bob);
+        ctx.fillText(`${roleTag}·${s.name}`, 0, -23 - bob);
         ctx.restore();
       }
     }
@@ -1310,7 +1310,7 @@
       ctx.font = '900 32px "Microsoft YaHei", sans-serif';
       ctx.strokeStyle = '#000';
       ctx.lineWidth = 6;
-      const kcTxt = `⚔ 领主讨伐 · ${kc.name} 陨落！`;
+      const kcTxt = `领主讨伐 · ${kc.name}`;
       ctx.strokeText(kcTxt, C.CENTER_X, C.CENTER_Y + 8);
       ctx.fillStyle = '#fde047';
       ctx.fillText(kcTxt, C.CENTER_X, C.CENTER_Y + 8);
@@ -1568,14 +1568,14 @@
       ctx.textBaseline = 'middle';
       ctx.fillStyle = isCur ? '#111' : '#fff';
       if (!r.visited && mutator === 'blind_map') ctx.fillText('?', rx + cellW / 2, ry + cellH / 2 + 1);
-      else if (r.type === 'boss') ctx.fillText('☠', rx + cellW / 2, ry + cellH / 2 + 1);
-      else if (r.type === 'gauntlet') ctx.fillText('🏟', rx + cellW / 2, ry + cellH / 2 + 1);
-      else if (r.type === 'treasure') ctx.fillText('◆', rx + cellW / 2, ry + cellH / 2 + 1);
+      else if (r.type === 'boss') ctx.fillText('B', rx + cellW / 2, ry + cellH / 2 + 1);
+      else if (r.type === 'gauntlet') ctx.fillText('试', rx + cellW / 2, ry + cellH / 2 + 1);
+      else if (r.type === 'treasure') ctx.fillText('宝', rx + cellW / 2, ry + cellH / 2 + 1);
       else if (r.type === 'shop') ctx.fillText('$', rx + cellW / 2, ry + cellH / 2 + 1);
-      else if (r.type === 'altar') ctx.fillText('✦', rx + cellW / 2, ry + cellH / 2 + 1);
-      else if (r.type === 'campfire') ctx.fillText('🔥', rx + cellW / 2, ry + cellH / 2 + 1);
+      else if (r.type === 'altar') ctx.fillText('坛', rx + cellW / 2, ry + cellH / 2 + 1);
+      else if (r.type === 'campfire') ctx.fillText('火', rx + cellW / 2, ry + cellH / 2 + 1);
       else if (r.type === 'mystery') ctx.fillText('?', rx + cellW / 2, ry + cellH / 2 + 1);
-      else if (r.type === 'elite') ctx.fillText('★', rx + cellW / 2, ry + cellH / 2 + 1);
+      else if (r.type === 'elite') ctx.fillText('精', rx + cellW / 2, ry + cellH / 2 + 1);
     }
   }
 
@@ -1763,7 +1763,7 @@
       ctx.font = '800 13px "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#38bdf8';
-      ctx.fillText('APOCALYPSE ROGUELIKE · 末世动作肉鸽', 0, -56);
+      // clean kicker removed
 
       // Metallic Main Title
       ctx.font = '900 76px "Microsoft YaHei", "PingFang SC", sans-serif';

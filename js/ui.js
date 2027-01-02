@@ -36,12 +36,12 @@
     const iconEl = $('ach-toast-icon');
     const titleEl = $('ach-toast-title');
     const subEl = $('ach-toast-sub');
-    if (iconEl) iconEl.textContent = next.icon || '🏆';
+    if (iconEl) iconEl.textContent = next.icon || '';
     if (titleEl) titleEl.textContent = next.name || '';
     const extra = next.rewardSkill && XLY.SKILLS && XLY.SKILLS[next.rewardSkill]
-      ? ` · 解锁技能【${XLY.SKILLS[next.rewardSkill].name}】`
+      ? `· 解锁技能【${XLY.SKILLS[next.rewardSkill].name}】`
       : '';
-    if (subEl) subEl.textContent = `奖励 ✦ +${next.rewardShards || 0}${extra}`;
+    if (subEl) subEl.textContent = `奖励  +${next.rewardShards || 0}${extra}`;
     toast.classList.remove('hidden');
     achToastTimer = setTimeout(() => {
       toast.classList.add('hidden');
@@ -169,8 +169,8 @@
         </div>
         <div class="char-desc">${c.desc}</div>
         <div class="char-skills-box">
-          ${pSk ? `<div class="char-skill-row"><span class="char-sk-tag primary">主动</span><b>${pSk.icon} ${pSk.name}</b><span>${pSk.desc}</span></div>` : ''}
-          ${sSk ? `<div class="char-skill-row"><span class="char-sk-tag secret">秘技</span><b>${sSk.icon} ${sSk.name}</b><span>${sSk.desc}</span></div>` : ''}
+          ${pSk ? `<div class="char-skill-row"><span class="char-sk-tag primary">主动</span><b>${pSk.icon} ${pSk.name}</b><span>${pSk.desc}</span></div>`: ''}
+          ${sSk ? `<div class="char-skill-row"><span class="char-sk-tag secret">秘技</span><b>${sSk.icon} ${sSk.name}</b><span>${sSk.desc}</span></div>`: ''}
         </div>
         <div class="char-card-foot">
           <span class="char-start-wep">初始武装：${wNames}</span>
@@ -210,7 +210,7 @@
       const tags = [];
       if (sl.exists) {
         tags.push(`通关 ${sl.clearedCount}/${totalCh}`);
-        tags.push(`✦ ${sl.shards}`);
+        tags.push(`${sl.shards}`);
         if (sl.hasActiveRun) tags.push('征途进行中');
         if (sl.creatorUnlocked) tags.push('全章已解锁');
       } else {
@@ -266,7 +266,7 @@
     const hubPill = $('hub-quest-pill');
     const totalCh = (XLY.BIOME_ORDER && XLY.BIOME_ORDER.length) || 16;
     if (hubPill) {
-      hubPill.textContent = q.completedAll ? `主线 ${totalCh}/${totalCh}` : `主线 ${q.clearedCount}/${totalCh}`;
+      hubPill.textContent = q.completedAll ? `主线 ${totalCh}/${totalCh}`: `主线 ${q.clearedCount}/${totalCh}`;
       hubPill.title = q.title;
     }
     const chBanner = $('chapter-quest-banner');
@@ -437,7 +437,7 @@
     const typeName = { hub: '互动空间', start: '起点', combat: '战斗区', elite: '精英区', gauntlet: '竞技试炼', horde: '狂潮血战', shop: '黑市商铺', altar: '血之祭坛', campfire: '营地篝火', treasure: '遗物宝库', mystery: '未知裂隙', secret: '隐藏密室', boss: '领主殿堂' }[room.type] || room.type;
     const tagLabel = { bounty: ' · 赏金', volatile: ' · 爆破', sanctified: ' · 圣光', swarm: ' · 虫潮' }[room.roomTag] || '';
     $('hud-stage-label').textContent = state.isEndless
-      ? `♾ 无尽第 ${state.endlessFloor || 1} 层 · ${biome.name} · ${typeName}${tagLabel}`
+      ? `无尽第 ${state.endlessFloor || 1} 层 · ${biome.name} · ${typeName}${tagLabel}`
       : `${biome.chapterLabel} · ${biome.name} · ${typeName}${tagLabel}`;
 
     const hubBar = $('hub-bar');
@@ -466,7 +466,7 @@
     const ptEl = $('hud-power-tier');
     if (ptEl && p.stats) {
       const info = p.powerTierInfo || (C.POWER_TIERS && C.POWER_TIERS[p.powerTier || 0]) || { tier: 0, name: '残火 · 凡躯', color: '#94a3b8' };
-      ptEl.textContent = `⚡ ${info.name} · 火力×${p.stats.damageMult.toFixed(1)}`;
+      ptEl.textContent = `${info.name} · 火力×${p.stats.damageMult.toFixed(1)}`;
       ptEl.style.color = info.color;
       ptEl.style.borderColor = `${info.color}77`;
       ptEl.classList.toggle('tier-high', (info.tier || 0) >= 2);
@@ -479,10 +479,10 @@
       if (state.mode === 'playing' && state.floorBounty) {
         const bt = state.floorBounty;
         const w = state.weather;
-        const wStr = w ? `${w.icon}${w.name} · ` : '';
+        const wStr = w ? `${w.icon}${w.name} · `: '';
         bEl.textContent = bt.completed
-          ? `${wStr}✓ 悬赏「${bt.title}」已完成`
-          : `${wStr}🎯 悬赏：${bt.title} (${Math.min(bt.target, bt.progress)}/${bt.target})`;
+          ? `${wStr}已完成 · 悬赏「${bt.title}」已完成`
+          : `${wStr}悬赏：${bt.title} (${Math.min(bt.target, bt.progress)}/${bt.target})`;
         bEl.classList.toggle('done', Boolean(bt.completed));
         bEl.classList.remove('hidden');
       } else if (state.mode === 'hub' && state.weather) {
@@ -498,7 +498,7 @@
     const sKey = p.synergies.map((s) => s.id).join(',');
     if (sKey !== lastSynKey) {
       lastSynKey = sKey;
-      $('hud-synergies').innerHTML = p.synergies.map((s) => `<span class="synergy-badge">✦ ${s.name}</span>`).join('');
+      $('hud-synergies').innerHTML = p.synergies.map((s) => `<span class="synergy-badge"> ${s.name}</span>`).join('');
     }
 
     // Boss bar
@@ -621,8 +621,8 @@
     const prompt = $('interact-prompt');
     const actHint = state.isTouchMode ? '点击' : fmtKey(kb.interact);
     const renderPrompt = (keyText, titleText, badgeText, descText) => {
-      const badge = badgeText ? `<span class="ip-badge">${badgeText}</span>` : '';
-      const desc = descText ? `<div class="ip-desc">${descText}</div>` : '';
+      const badge = badgeText ? `<span class="ip-badge">${badgeText}</span>`: '';
+      const desc = descText ? `<div class="ip-desc">${descText}</div>`: '';
       prompt.innerHTML = `<div class="ip-head"><span class="ip-key">${keyText}</span><span>${titleText}</span>${badge}</div>${desc}`;
     };
     if (nearest) {
@@ -648,14 +648,14 @@
           renderPrompt(actHint, '开启未知盲盒遗物', '???', '拾取前效果隐藏，高稀有遗物概率大幅提升。');
         } else if (ped.kind === 'relic') {
           const r = XLY.RELICS[ped.itemId];
-          const priceStr = ped.price ? (ped.currency === 'maxhp' ? `-${ped.price / 2} 心上限` : `$${ped.price}`) : '免费';
+          const priceStr = ped.price ? (ped.currency === 'maxhp' ? `-${ped.price / 2} 心上限`: `$${ped.price}`) : '免费';
           renderPrompt(actHint, `遗物「${r.name}」`, priceStr, r.tagline);
         } else if (ped.kind === 'weapon') {
           const w = XLY.WEAPONS[ped.itemId];
-          const priceStr = ped.price ? `$${ped.price}` : '免费';
+          const priceStr = ped.price ? `$${ped.price}`: '免费';
           renderPrompt(actHint, `武器「${w.name}」`, priceStr, w.typeLabel);
         } else {
-          const priceStr = ped.price ? `$${ped.price}` : '';
+          const priceStr = ped.price ? `$${ped.price}`: '';
           renderPrompt(actHint, ped.label, priceStr, ped.desc);
         }
       }
@@ -665,7 +665,7 @@
     }
 
     // Mute button icon & virtual touch button states
-    $('btn-mute').textContent = XLY.Audio.isMuted() ? '🔇' : '🔊';
+    $('btn-mute').textContent = XLY.Audio.isMuted() ? '' : '';
     if (XLY.Touch) XLY.Touch.syncButtons(state);
   }
 
@@ -677,11 +677,11 @@
 
   function renderTitleResume() {
     const eb = (XLY.Save && XLY.Save.data && XLY.Save.data.endlessBest) || { floor: 0 };
-    const eLabel = (eb.floor || 0) > 0 ? `♾ 无尽模式 · 最高第 ${eb.floor} 层` : '♾ 无尽模式';
+    const eLabel = (eb.floor || 0) > 0 ? ` 无尽模式 · 最高第 ${eb.floor} 层`: ' 无尽模式';
     const tEndBtn = $('btn-title-endless');
     if (tEndBtn) tEndBtn.textContent = eLabel;
     const cEndBtn = $('btn-chapters-endless');
-    if (cEndBtn) cEndBtn.textContent = (eb.floor || 0) > 0 ? `♾ 无尽(最高${eb.floor}层)` : '♾ 无尽模式';
+    if (cEndBtn) cEndBtn.textContent = (eb.floor || 0) > 0 ? ` 无尽(最高${eb.floor}层)`: ' 无尽模式';
 
     const btn = $('btn-continue-run');
     if (!btn) return;
@@ -746,7 +746,7 @@
         </div>
         <div class="upgrade-pips">${pips}</div>
         <button class="upgrade-btn" ${maxed || data.shards < cost ? 'disabled' : ''}>
-          ${maxed ? '已满级' : `强化（✦ ${cost}）`}
+          ${maxed ? '已满级' : `强化（ ${cost}）`}
         </button>
       `;
       card.querySelector('.upgrade-btn').addEventListener('click', () => {
@@ -776,11 +776,11 @@
     const clearedCount = Object.keys(data.clearedBiomes || {}).length;
     const prog = XLY.Codex ? XLY.Codex.getProgress() : { found: 0, total: 0, pct: 0 };
     codex.innerHTML = [
-      `📖 图鉴进度：${prog.found}/${prog.total}（${prog.pct}%）`,
-      `🏆 成就：${Object.keys(data.achievements || {}).length}/${(XLY.ACHIEVEMENTS || []).length}`,
-      `⚔ 仓库：${((data.stash && data.stash.weapons) || []).length + ((data.stash && data.stash.relics) || []).length} 件`,
-      `👑 通关：${clearedCount}/${XLY.BIOME_ORDER.length}`,
-      `☠ 魔物：${Object.keys(XLY.ENEMIES).length}+${Object.keys(XLY.BOSSES).length}`
+      `图鉴进度：${prog.found}/${prog.total}（${prog.pct}%）`,
+      `成就：${Object.keys(data.achievements || {}).length}/${(XLY.ACHIEVEMENTS || []).length}`,
+      `仓库：${((data.stash && data.stash.weapons) || []).length + ((data.stash && data.stash.relics) || []).length} 件`,
+      `通关：${clearedCount}/${XLY.BIOME_ORDER.length}`,
+      `魔物：${Object.keys(XLY.ENEMIES).length}+${Object.keys(XLY.BOSSES).length}`
     ].map((t) => `<span class="codex-tag">${t}</span>`).join('');
     const ioBox = $('save-io-box');
     if (ioBox) ioBox.classList.add('hidden');
@@ -797,7 +797,7 @@
     const heat = Math.max(0, Math.min(10, Number(data.heatLevel) || 0));
     const heatEl = $('heat-level-val');
     if (heatEl) {
-      heatEl.textContent = `🔥 热度 ${heat}`;
+      heatEl.textContent = `热度 ${heat}`;
       heatEl.classList.toggle('hot', heat > 0);
     }
     const dailyBtn = $('btn-daily-run');
@@ -805,12 +805,12 @@
       const dc = XLY.Progression.getDailyChallenge();
       const db = XLY.BIOMES[dc.biomeId];
       const clearedToday = Boolean(data.dailyBest && data.dailyBest[dc.dateKey]);
-      dailyBtn.textContent = `📅 每日：${db ? db.name : dc.biomeId}${clearedToday ? ' ✓' : ''}`;
+      dailyBtn.textContent = `每日：${db ? db.name : dc.biomeId}${clearedToday ? ' ' : ''}`;
     }
     const cEndBtn = $('btn-chapters-endless');
     if (cEndBtn) {
       const eb = (data.endlessBest && data.endlessBest.floor) || 0;
-      cEndBtn.textContent = eb > 0 ? `♾ 无尽(最高${eb}层)` : '♾ 无尽模式';
+      cEndBtn.textContent = eb > 0 ? `无尽(最高${eb}层)` : ' 无尽模式';
     }
 
     const q = XLY.StoryData && XLY.StoryData.getCurrentQuest ? XLY.StoryData.getCurrentQuest(data) : null;
@@ -818,7 +818,7 @@
     if (keysSummary && XLY.CHAPTER_KEYS) {
       const keyIds = Object.keys(XLY.CHAPTER_KEYS).filter((k) => k !== 'genesis_spark');
       const ownedCnt = keyIds.filter((kid) => Boolean(data.unlockedKeys && data.unlockedKeys[kid])).length;
-      keysSummary.innerHTML = `<span style="margin-right:4px;flex-shrink:0;">密匙 ${ownedCnt}/${keyIds.length}</span>` + keyIds.map((kid) => {
+      keysSummary.innerHTML = `<span style="margin-right:4px;flex-shrink:0;">密匙 ${ownedCnt}/${keyIds.length}</span>`+ keyIds.map((kid) => {
         const k = XLY.CHAPTER_KEYS[kid];
         const owned = Boolean(data.unlockedKeys && data.unlockedKeys[kid]);
         return `<span class="wm-key-chip${owned ? ' owned' : ''}" title="${k.name}：${k.desc}">${k.icon}</span>`;
@@ -868,7 +868,7 @@
         row.type = 'button';
         row.className = `chapter-row${isSelected ? ' selected' : ''}${st.unlocked ? '' : ' locked'}`;
         row.style.setProperty('--row-accent', (b.palette && b.palette.wallTrim) || '#d98a2b');
-        const starText = !st.unlocked ? '🔒' : (isSelected ? '进入 ▶' : (clears > 0 ? `★${clears}` : (isQuest ? '✦' : '●')));
+        const starText = !st.unlocked ? '' : (isSelected ? '进入 ' : (clears > 0 ? `${clears}`: (isQuest ? '' : '')));
         row.innerHTML = `
           <div class="chapter-row-idx">${b.isSide ? b.index : `#${b.index}`}</div>
           <div class="chapter-row-info">
@@ -911,19 +911,19 @@
       spot.innerHTML = `
         <div class="spotlight-banner" style="background:${b.bannerGrad}">
           <div>
-            <div class="spotlight-banner-kicker">${b.isSide ? '支线秘境 · ' : ''}${b.chapterLabel}${bestH > 0 ? ` · 最高热度 Lv.${bestH}` : ''}</div>
+            <div class="spotlight-banner-kicker">${b.isSide ? '支线秘境 · ' : ''}${b.chapterLabel}${bestH > 0 ? `· 最高热度 Lv.${bestH}` : ''}</div>
             <div class="spotlight-banner-title">${b.name}</div>
             <div class="spotlight-banner-en">${b.english}</div>
           </div>
-          <span class="chapter-clear-badge">${clears > 0 ? `★ 已通关 ${clears} 次` : (st.unlocked ? '可挑战' : '待解锁')}</span>
+          <span class="chapter-clear-badge">${clears > 0 ? `已通关 ${clears} 次` : (st.unlocked ? '可挑战' : '待解锁')}</span>
         </div>
         <div class="spotlight-body">
           <div class="spotlight-desc">${b.desc}</div>
           <div class="wm-unlock-box${st.unlocked ? ' ready' : ''}">
             <div class="spotlight-card-label"><span>${st.unlocked ? '已满足进入条件' : '解锁所需密匙（仅来自前章）'}</span></div>
             ${st.requires.length === 0
-              ? '<div class="wm-req-row met">✓ 初始开放区域，可直接出征</div>'
-              : st.requires.map((rq) => `<div class="wm-req-row ${rq.owned ? 'met' : 'miss'}">${rq.owned ? '✓' : '✕'} ${rq.icon} <b>${rq.name}</b> <span style="opacity:0.8">（${rq.fromLabel}）</span></div>`).join('')}
+              ? '<div class="wm-req-row met"> 初始开放区域，可直接出征</div>'
+              : st.requires.map((rq) => `<div class="wm-req-row ${rq.owned ? 'met' : 'miss'}">${rq.owned ? '' : '✕'} ${rq.icon} <b>${rq.name}</b> <span style="opacity:0.8">（${rq.fromLabel}）</span></div>`).join('')}
             ${!st.unlocked && st.missing.length > 0 && st.missing[0].fromBiome
               ? `<button type="button" class="mini-toggle-btn btn-jump-prereq" data-target="${st.missing[0].fromBiome}" style="align-self:flex-start;margin-top:4px;">定位前置：${st.missing[0].fromLabel}</button>`
               : ''}
@@ -931,8 +931,8 @@
           <div class="spotlight-cards">
             <div class="spotlight-card">
               <div class="spotlight-card-label"><span>终层领主 & 首次掉落</span></div>
-              <div class="spotlight-card-val boss">☠ ${boss ? boss.name : '未知'}</div>
-              ${st.dropsKey ? `<div class="spotlight-card-sub">掉落密匙：<b style="color:#f4d29b">${st.dropsKey.icon} ${st.dropsKey.name}</b></div>` : ''}
+              <div class="spotlight-card-val boss"> ${boss ? boss.name : '未知'}</div>
+              ${st.dropsKey ? `<div class="spotlight-card-sub">掉落密匙：<b style="color:#f4d29b">${st.dropsKey.icon} ${st.dropsKey.name}</b></div>`: ''}
             </div>
             ${specWep ? `
               <div class="spotlight-card">
@@ -940,25 +940,25 @@
                 <div class="spotlight-card-val" style="color:${specWep.color}">${specWep.icon} ${specWep.name}</div>
                 <div class="spotlight-card-sub">${specWep.typeLabel} · ${specWep.desc}</div>
               </div>
-            ` : (ip ? `
+            `: (ip ? `
               <div class="spotlight-card">
                 <div class="spotlight-card-label"><span>专属交互机关</span><span class="spotlight-trigger-pill">${ip.trigger}</span></div>
                 <div class="spotlight-card-val" style="color:${ip.color}">${ip.icon} ${ip.name}</div>
                 <div class="spotlight-card-sub">${ip.desc}</div>
               </div>
-            ` : '')}
+            `: '')}
           </div>
           <div class="wm-loadout-mini">
-            <div style="font-weight:700;color:#f4d29b;">当前出征整备${charDef ? ` · ${charDef.icon} ${charDef.name}` : ''}</div>
-            <div>主动技：${pSk ? `${pSk.icon} ${pSk.name}` : '无'} ｜ 秘技：${sSk ? `${sSk.icon} ${sSk.name}` : '未装配'} ｜ 武器：${eqW} ｜ 遗物：${eqRCount} 件</div>
-            ${ip && specWep ? `<div style="color:${ip.color}">机关：${ip.icon} ${ip.name}（${ip.trigger}）</div>` : ''}
-            ${heat > 0 ? `<div style="color:#fb923c">灾变热度 Lv.${heat}：敌血 +${heat * 10}% ｜ 收益 +${heat * 15}%</div>` : ''}
-            ${bl ? `<div style="color:${bl.color}">熔炉赐福：${bl.icon} ${bl.name}</div>` : ''}
+            <div style="font-weight:700;color:#f4d29b;">当前出征整备${charDef ? ` · ${charDef.icon} ${charDef.name}`: ''}</div>
+            <div>主动技：${pSk ? `${pSk.icon} ${pSk.name}`: '无'} ｜ 秘技：${sSk ? `${sSk.icon} ${sSk.name}`: '未装配'} ｜ 武器：${eqW} ｜ 遗物：${eqRCount} 件</div>
+            ${ip && specWep ? `<div style="color:${ip.color}">机关：${ip.icon} ${ip.name}（${ip.trigger}）</div>`: ''}
+            ${heat > 0 ? `<div style="color:#fb923c">灾变热度 Lv.${heat}：敌血 +${heat * 10}% ｜ 收益 +${heat * 15}%</div>`: ''}
+            ${bl ? `<div style="color:${bl.color}">熔炉赐福：${bl.icon} ${bl.name}</div>`: ''}
           </div>
         </div>
         <div class="spotlight-actions">
           <button type="button" class="btn-primary btn-enter-chapter" ${st.unlocked ? '' : 'disabled'}>
-            ${st.unlocked ? `进入 ${b.chapterLabel} · ${b.name}` : '需先获取前置章节密匙'}
+            ${st.unlocked ? `进入 ${b.chapterLabel} · ${b.name}`: '需先获取前置章节密匙'}
           </button>
         </div>
       `;
@@ -1012,8 +1012,8 @@
       const bar = document.createElement('div');
       bar.className = 'skill-loadout-bar';
       bar.innerHTML = `
-        <div class="skill-slot-preview"><span>主动技 [右键]</span><b style="color:${eqP ? eqP.color : '#fff'}">${eqP ? `${eqP.icon} ${eqP.name} (Lv.${skData.owned[eqP.id] || 1})` : '未装配'}</b></div>
-        <div class="skill-slot-preview"><span>秘技槽 [R]</span><b style="color:${eqS ? eqS.color : '#94a3b8'}">${eqS ? `${eqS.icon} ${eqS.name} (Lv.${skData.owned[eqS.id] || 1})` : '未装配（购买后可装）'}</b></div>
+        <div class="skill-slot-preview"><span>主动技 [右键]</span><b style="color:${eqP ? eqP.color : '#fff'}">${eqP ? `${eqP.icon} ${eqP.name} (Lv.${skData.owned[eqP.id] || 1})`: '未装配'}</b></div>
+        <div class="skill-slot-preview"><span>秘技槽 [R]</span><b style="color:${eqS ? eqS.color : '#94a3b8'}">${eqS ? `${eqS.icon} ${eqS.name} (Lv.${skData.owned[eqS.id] || 1})`: '未装配（购买后可装）'}</b></div>
       `;
       content.appendChild(bar);
 
@@ -1033,14 +1033,14 @@
         card.innerHTML = `
           <div class="skill-card-head">
             <span style="font-size:14px;font-weight:900;color:${sk.color}">${sk.icon} ${sk.name}</span>
-            <span class="codex-pill">${sk.slot === 'primary' ? '主动 [右键]' : '秘技 [R]'} · ${owned ? `Lv.${lv}/5` : '未解锁'}</span>
+            <span class="codex-pill">${sk.slot === 'primary' ? '主动 [右键]' : '秘技 [R]'} · ${owned ? `Lv.${lv}/5`: '未解锁'}</span>
           </div>
           <div class="codex-card-desc">${sk.desc}</div>
-          <div style="font-size:10.5px;color:#cbd5e1;">冷却 ${st.cd}s${st.dmg ? ` ｜ 伤害 ${st.dmg}` : ''}${st.duration ? ` ｜ 持续 ${st.duration}s` : ''}</div>
-          ${achName && !owned ? `<div style="font-size:10px;color:#fde68a;">也可通过成就「${achName}」免费解锁</div>` : ''}
+          <div style="font-size:10.5px;color:#cbd5e1;">冷却 ${st.cd}s${st.dmg ? ` ｜ 伤害 ${st.dmg}`: ''}${st.duration ? ` ｜ 持续 ${st.duration}s`: ''}</div>
+          ${achName && !owned ? `<div style="font-size:10px;color:#fde68a;">也可通过成就「${achName}」免费解锁</div>`: ''}
           <div class="skill-card-actions">
             <button type="button" class="btn-sk-buy primary" ${maxed || data.shards < cost ? 'disabled' : ''}>
-              ${maxed ? '已满级' : (owned ? `升级 (✦${cost})` : `购买 (✦${cost})`)}
+              ${maxed ? '已满级' : (owned ? `升级 (${cost})`: `购买 (${cost})`)}
             </button>
             <button type="button" class="btn-sk-eq" ${!owned || isEq ? 'disabled' : ''}>
               ${isEq ? '已装配' : '装配'}
@@ -1098,7 +1098,7 @@
             <div class="codex-card-desc">${def.desc || def.tagline || ''}</div>
             <div class="skill-card-actions">
               <button type="button" class="btn-st-eq primary">${isEq ? '卸下' : '带入出征'}</button>
-              <button type="button" class="btn-st-salvage">分解 (+15✦)</button>
+              <button type="button" class="btn-st-salvage">分解 (+15)</button>
             </div>
           `;
           card.querySelector('.btn-st-eq').addEventListener('click', () => {
@@ -1136,7 +1136,7 @@
       grid.className = 'ach-grid';
       XLY.ACHIEVEMENTS.forEach((a) => {
         const done = Boolean(unlockedMap[a.id]);
-        const skExtra = a.rewardSkill && XLY.SKILLS[a.rewardSkill] ? ` · 解锁【${XLY.SKILLS[a.rewardSkill].name}】` : '';
+        const skExtra = a.rewardSkill && XLY.SKILLS[a.rewardSkill] ? `· 解锁【${XLY.SKILLS[a.rewardSkill].name}】` : '';
         const card = document.createElement('div');
         card.className = `ach-card${done ? ' unlocked' : ' locked'}`;
         card.innerHTML = `
@@ -1145,7 +1145,7 @@
             <span class="codex-pill">${done ? '已达成' : '未完成'}</span>
           </div>
           <div class="codex-card-desc">${a.desc}</div>
-          <div class="ach-reward">奖励：✦ +${a.rewardShards}${skExtra}</div>
+          <div class="ach-reward">奖励： +${a.rewardShards}${skExtra}</div>
         `;
         grid.appendChild(card);
       });
@@ -1171,7 +1171,7 @@
     }
 
     if (player) {
-      $('route-hero-bar').innerHTML = `<span>❤ ${player.hp / 2}/${player.maxHp / 2}</span><span>🛡 ${player.shield / 2}</span><span style="color:#fbbf24">$ ${player.coins}</span><span style="color:#c084fc">✦ ${player.runShards}</span>`;
+      $('route-hero-bar').innerHTML = `<span> ${player.hp / 2}/${player.maxHp / 2}</span><span> ${player.shield / 2}</span><span style="color:#fbbf24">$ ${player.coins}</span><span style="color:#c084fc"> ${player.runShards}</span>`;
     }
 
     const svg = $('route-svg');
@@ -1219,7 +1219,7 @@
         const el = document.createElement('button');
         const isCurrent = route.currentNodeId === n.id;
         const canClick = !previewOnly && n.available;
-        el.className = `route-node rn-type-${n.type} ` + (isCurrent ? 'node-current' : (n.visited ? 'node-visited' : (canClick ? 'node-available' : 'node-locked')));
+        el.className = `route-node rn-type-${n.type} `+ (isCurrent ? 'node-current' : (n.visited ? 'node-visited' : (canClick ? 'node-available' : 'node-locked')));
         el.style.left = `${(n.x / mapW) * 100}%`;
         el.style.top = `${(n.y / mapH) * 100}%`;
         el.innerHTML = `<div class="rn-icon">${n.icon}</div><div class="rn-label">${n.label}</div>`;
@@ -1295,7 +1295,7 @@
     `).join('');
 
     $('pause-synergies').innerHTML = p.synergies.length
-      ? p.synergies.map((s) => `<div class="syn-row"><b>✦ ${s.name}</b> — ${s.desc}</div>`).join('')
+      ? p.synergies.map((s) => `<div class="syn-row"><b> ${s.name}</b> — ${s.desc}</div>`).join('')
       : '<div style="color:#94a3b8">尚未激活协同共鸣（集齐成对遗物即可自动激活）。</div>';
 
     const counts = {};
@@ -1304,7 +1304,7 @@
     $('pause-relics').innerHTML = keys.length
       ? keys.map((id) => {
         const r = XLY.RELICS[id];
-        return `<div class="pr-row rarity-${r.rarity}"><b>${r.icon} ${r.name}${counts[id] > 1 ? ` x${counts[id]}` : ''}</b> — <span>${r.desc}</span></div>`;
+        return `<div class="pr-row rarity-${r.rarity}"><b>${r.icon} ${r.name}${counts[id] > 1 ? `x${counts[id]}` : ''}</b> — <span>${r.desc}</span></div>`;
       }).join('')
       : '<div style="color:#94a3b8">本局暂未收集遗物。</div>';
   }
@@ -1322,7 +1322,7 @@
     const hName = XLY.Save.getHeroName ? XLY.Save.getHeroName() : '末世行者';
     $('end-title').textContent = isEndless
       ? `无尽深渊 · 止步第 ${state.endlessFloor || 1} 层`
-      : (victory ? `征服「${biome.name}」！` : `${hName}倒下了…`);
+      : (victory ? `征服「${biome.name}」！`: `${hName}倒下了…`);
     $('end-subtitle').textContent = isEndless
       ? `历史最高纪录：第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 层（共斩杀 ${state.kills} 敌）· 灵魂碎片已全部带回避难所。`
       : (victory
@@ -1338,15 +1338,15 @@
         rankEl.innerHTML = '';
       }
     }
-    $('end-shards-earned').textContent = `✦ 本局带回 +${state.player.runShards} 灵魂碎片`;
+    $('end-shards-earned').textContent = `本局带回 +${state.player.runShards} 灵魂碎片`;
 
     const keyBanner = $('end-key-banner');
     if (keyBanner) {
       if (victory && meta.droppedKey) {
         keyBanner.classList.remove('hidden');
         keyBanner.textContent = meta.isNewKey
-          ? `🗝 首次夺得关键密匙：${meta.droppedKey.icon} ${meta.droppedKey.name}！已解锁新的世界地图章节。`
-          : `🗝 持有密匙：${meta.droppedKey.icon} ${meta.droppedKey.name}（${meta.droppedKey.desc}）`;
+          ? `首次夺得关键密匙：${meta.droppedKey.icon} ${meta.droppedKey.name}！已解锁新的世界地图章节。`
+          : `持有密匙：${meta.droppedKey.icon} ${meta.droppedKey.name}（${meta.droppedKey.desc}）`;
       } else {
         keyBanner.classList.add('hidden');
       }
@@ -1364,7 +1364,7 @@
       if (candidates.length > 0) {
         let picked = 0;
         extractBox.classList.remove('hidden');
-        extractBox.innerHTML = `<div class="extract-title">🎒 选择带出对局存入仓库的装备（可选 ${maxExtract} 件）</div><div class="extract-grid"></div>`;
+        extractBox.innerHTML = `<div class="extract-title"> 选择带出对局存入仓库的装备（可选 ${maxExtract} 件）</div><div class="extract-grid"></div>`;
         const eGrid = extractBox.querySelector('.extract-grid');
         const st = XLY.Save.data.stash || { weapons: [], relics: [] };
         candidates.forEach((item) => {
@@ -1381,7 +1381,7 @@
               picked++;
               chip.classList.add('done');
               chip.disabled = true;
-              chip.textContent = `${item.icon} ${item.name} ✓ 已带出`;
+              chip.textContent = `${item.icon} ${item.name}  已带出`;
               XLY.Audio.playBuy();
               if (meta.onExtracted) meta.onExtracted();
               if (picked >= maxExtract) {
@@ -1407,12 +1407,12 @@
     ];
     if (state.isEndless) {
       summaryRows.unshift(['无尽纪录', `第 ${state.endlessFloor || 1} 层（历史最高第 ${Math.max(eb.floor || 0, state.endlessFloor || 1)} 层）`]);
-      summaryRows.unshift(['挑战模式', '♾ 无尽深渊模式']);
+      summaryRows.unshift(['挑战模式', ' 无尽深渊模式']);
     } else if (state.isDaily) {
       summaryRows.unshift(['挑战模式', `每日裂隙 (${state.dailyDateKey || ''})`]);
     }
     if (state.runCityLoot && (state.runCityLoot.wood || state.runCityLoot.alloy || state.runCityLoot.crystal)) {
-      summaryRows.push(['带回建材', `🪵${state.runCityLoot.wood} 🔩${state.runCityLoot.alloy} ⚡${state.runCityLoot.crystal}`]);
+      summaryRows.push(['带回建材', `木${state.runCityLoot.wood} 铁${state.runCityLoot.alloy} 核${state.runCityLoot.crystal}`]);
     }
     $('end-summary').innerHTML = summaryRows.map(([k, v]) => `<div class="stat-row"><span>${k}</span><b>${v}</b></div>`).join('');
 
@@ -1449,34 +1449,34 @@
     const hBtn = $('btn-city-harvest');
     if (hBtn) {
       const cyc = city.pendingCycles || 0;
-      hBtn.textContent = cyc > 0 ? `📦 收取产出 (${cyc}轮)` : '📦 暂无产出';
+      hBtn.textContent = cyc > 0 ? `收取产出 (${cyc}轮)`: '暂无产出';
       hBtn.classList.toggle('ready', cyc > 0);
     }
 
     const resBar = $('city-res-bar');
     if (resBar) {
       resBar.innerHTML = [
-        `<span class="cres">🪵 木材 <b>${city.resources.wood}</b> <small>+${sum.perCycle.wood}/轮</small></span>`,
-        `<span class="cres">🔩 合金 <b>${city.resources.alloy}</b> <small>+${sum.perCycle.alloy}/轮</small></span>`,
-        `<span class="cres">⚡ 晶核 <b>${city.resources.crystal}</b> <small>+${sum.perCycle.crystal}/轮</small></span>`,
-        `<span class="cres">🙏 信念 <b>${city.resources.faith}</b> <small>+${sum.perCycle.faith}/轮</small></span>`,
-        `<span class="cres">👥 幸存者 <b>${sum.survivorCount}/${sum.maxSurvivors}</b> <small>士气 ${sum.avgMood}%</small></span>`
+        `<span class="cres"> 木材 <b>${city.resources.wood}</b> <small>+${sum.perCycle.wood}/轮</small></span>`,
+        `<span class="cres"> 合金 <b>${city.resources.alloy}</b> <small>+${sum.perCycle.alloy}/轮</small></span>`,
+        `<span class="cres"> 晶核 <b>${city.resources.crystal}</b> <small>+${sum.perCycle.crystal}/轮</small></span>`,
+        `<span class="cres"> 信念 <b>${city.resources.faith}</b> <small>+${sum.perCycle.faith}/轮</small></span>`,
+        `<span class="cres"> 幸存者 <b>${sum.survivorCount}/${sum.maxSurvivors}</b> <small>士气 ${sum.avgMood}%</small></span>`
       ].join('');
     }
 
     const buffEl = $('city-buff-strip');
     if (buffEl) {
       const items = [];
-      if (bon.dmgMult > 0) items.push(`⚔ 攻击 +${Math.round(bon.dmgMult * 100)}%`);
-      if (bon.critChance > 0) items.push(`🎯 暴击 +${Math.round(bon.critChance * 100)}%`);
-      if (bon.critMult > 0) items.push(`💥 爆伤 +${bon.critMult.toFixed(2)}x`);
-      if (bon.maxHpBonus > 0) items.push(`❤ 生命 +${bon.maxHpBonus}`);
-      if (bon.shieldBonus > 0) items.push(`🛡 蓝盾 +${bon.shieldBonus}`);
-      if (bon.moveSpeedPct > 0) items.push(`💨 移速 +${Math.round(bon.moveSpeedPct * 100)}%`);
-      if (bon.entropyMult > 0) items.push(`⚡ 熵能 +${Math.round(bon.entropyMult * 100)}%`);
+      if (bon.dmgMult > 0) items.push(`攻击 +${Math.round(bon.dmgMult * 100)}%`);
+      if (bon.critChance > 0) items.push(`暴击 +${Math.round(bon.critChance * 100)}%`);
+      if (bon.critMult > 0) items.push(`爆伤 +${bon.critMult.toFixed(2)}x`);
+      if (bon.maxHpBonus > 0) items.push(`生命 +${bon.maxHpBonus}`);
+      if (bon.shieldBonus > 0) items.push(`蓝盾 +${bon.shieldBonus}`);
+      if (bon.moveSpeedPct > 0) items.push(`移速 +${Math.round(bon.moveSpeedPct * 100)}%`);
+      if (bon.entropyMult > 0) items.push(`熵能 +${Math.round(bon.entropyMult * 100)}%`);
       if (city.activeRitual) items.push(`${city.activeRitual.icon} 生效仪式：${city.activeRitual.name}`);
       buffEl.innerHTML = items.length > 0
-        ? `<b>聚落实战加成：</b>${items.map((x) => `<span class="cbuff-pill">${x}</span>`).join('')}`
+        ? `<b>聚落实战加成：</b>${items.join(' / ')}`
         : '<b>提示：</b>建造建筑并指派幸存者，永久强化你在地牢中的各项战斗属性！';
     }
 
@@ -1550,8 +1550,8 @@
             </div>
             <div class="ci-actions">
               ${isMax
-                ? '<button class="btn-secondary" type="button" disabled>已达满级 ★</button>'
-                : `<button class="btn-primary ci-up-btn" type="button"${canUp ? '' : ' disabled'}>⬆ 升级至 Lv.${curPlot.level + 1} (🪵${nextCost.wood} 🔩${nextCost.alloy}${nextCost.crystal ? ` ⚡${nextCost.crystal}` : ''})</button>`}
+                ? '<button class="btn-secondary" type="button" disabled>已达满级 </button>'
+                : `<button class="btn-primary ci-up-btn" type="button"${canUp ? '' : ' disabled'}> 升级至 Lv.${curPlot.level + 1} (木${nextCost.wood} 铁${nextCost.alloy}${nextCost.crystal ? `核${nextCost.crystal}` : ''})</button>`}
               <button class="mini-toggle-btn danger ci-del-btn" type="button">拆除（返还60%）</button>
             </div>
           </div>
@@ -1574,7 +1574,7 @@
             const res = XLY.City.demolishPlot(save, selectedCityPlot);
             if (res.ok) {
               if (XLY.Audio) XLY.Audio.playUiClick();
-              setMsg(`已拆除 ${def.name}，返还 🪵${res.refund.wood} 🔩${res.refund.alloy} ⚡${res.refund.crystal}`, true);
+              setMsg(`已拆除 ${def.name}，返还 木${res.refund.wood} 铁${res.refund.alloy} 核${res.refund.crystal}`, true);
               if (cb.onChanged) cb.onChanged();
               renderCityModal(opts);
             }
@@ -1595,11 +1595,11 @@
           const card = document.createElement('button');
           card.type = 'button';
           card.className = `city-bcard${ok ? '' : ' locked'}`;
-          card.style.borderColor = ok ? `${def.color}88` : 'rgba(148,163,184,0.22)';
+          card.style.borderColor = ok ? `${def.color}88`: 'rgba(148,163,184,0.22)';
           card.innerHTML = `
             <div class="cb-top"><span class="cb-ico">${def.icon}</span><b class="cb-name">${def.name}</b></div>
             <div class="cb-buff">${def.combatDesc}</div>
-            <div class="cb-cost">🪵${cost.wood} 🔩${cost.alloy}${cost.crystal ? ` ⚡${cost.crystal}` : ''}</div>
+            <div class="cb-cost">木${cost.wood} 铁${cost.alloy}${cost.crystal ? `核${cost.crystal}` : ''}</div>
           `;
           card.addEventListener('click', () => {
             const res = XLY.City.buildOnPlot(save, selectedCityPlot, bid);
@@ -1625,7 +1625,7 @@
       const recBtn = document.createElement('button');
       recBtn.type = 'button';
       recBtn.className = 'btn-primary';
-      recBtn.textContent = `📢 招募幸存者 (🪵16 🔩6) [${sum.survivorCount}/${sum.maxSurvivors}]`;
+      recBtn.textContent = `招募幸存者 (木16 铁6) [${sum.survivorCount}/${sum.maxSurvivors}]`;
       recBtn.addEventListener('click', () => {
         const res = XLY.City.recruitSurvivor(save, false);
         if (res.ok) {
@@ -1645,16 +1645,16 @@
       if (city.expedition) {
         const exp = city.expedition;
         const left = Math.max(0, Math.ceil(exp.durationSec - (Date.now() - exp.startedAt) / 1000));
-        expBox.innerHTML = `<span>🧭 远征中：<b>${exp.survivorName}</b>（${left > 0 ? `剩余 ${left}s，或通 1 房立即归队` : '已凯旋归来！'}）</span>`;
+        expBox.innerHTML = `<span> 远征中：<b>${exp.survivorName}</b>（${left > 0 ? `剩余 ${left}s，或通 1 房立即归队`: '已凯旋归来！'}）</span>`;
         const clBtn = document.createElement('button');
         clBtn.type = 'button';
         clBtn.className = left <= 0 ? 'btn-accent' : 'mini-toggle-btn';
-        clBtn.textContent = left <= 0 ? '🎁 领取战利品' : '刷新进度';
+        clBtn.textContent = left <= 0 ? ' 领取战利品' : '刷新进度';
         clBtn.addEventListener('click', () => {
           const r = XLY.City.claimExpedition(save, false);
           if (r.ok) {
             if (XLY.Audio) XLY.Audio.playVictoryFanfare();
-            setMsg(`远征凯旋！获得 🪵${r.reward.wood} 🔩${r.reward.alloy} ⚡${r.reward.crystal} ✦${r.reward.shards}！`, true);
+            setMsg(`远征凯旋！获得 木${r.reward.wood} 铁${r.reward.alloy} 核${r.reward.crystal} 碎片${r.reward.shards}！`, true);
             if (cb.onChanged) cb.onChanged();
           } else {
             setMsg(r.error, false);
@@ -1663,11 +1663,11 @@
         });
         expBox.appendChild(clBtn);
       } else {
-        expBox.innerHTML = '<span>🧭 荒原远征队待命中：派遣幸存者外出搜刮大量建材与灵魂碎片</span>';
+        expBox.innerHTML = '<span> 荒原远征队待命中：派遣幸存者外出搜刮大量建材与灵魂碎片</span>';
         const goBtn = document.createElement('button');
         goBtn.type = 'button';
         goBtn.className = 'btn-accent';
-        goBtn.textContent = '🧭 立即派遣远征';
+        goBtn.textContent = ' 立即派遣远征';
         goBtn.addEventListener('click', () => {
           const r = XLY.City.startExpedition(save);
           if (r.ok) {
@@ -1695,20 +1695,20 @@
               <b>${s.name} <small>Lv.${s.level}</small></b>
               <span>${tr.name} · ${tr.desc}</span>
             </div>
-            <button class="mini-toggle-btn sc-inspire-btn" type="button">✨ 鼓舞</button>
+            <button class="mini-toggle-btn sc-inspire-btn" type="button"> 鼓舞</button>
           </div>
           <div class="sc-bars">士气 ${s.mood}% · 忠诚 ${s.loyalty}%</div>
           <div class="sc-roles">
-            <button type="button" class="mini-toggle-btn${s.role === 'gather' ? ' active' : ''}" data-role="gather">🪵 采集</button>
-            <button type="button" class="mini-toggle-btn${s.role === 'pray' ? ' active' : ''}" data-role="pray">🙏 祈祷</button>
-            <button type="button" class="mini-toggle-btn${s.role === 'scout' ? ' active' : ''}" data-role="scout">🧭 侦察</button>
+            <button type="button" class="mini-toggle-btn${s.role === 'gather' ? ' active' : ''}" data-role="gather"> 采集</button>
+            <button type="button" class="mini-toggle-btn${s.role === 'pray' ? ' active' : ''}" data-role="pray"> 祈祷</button>
+            <button type="button" class="mini-toggle-btn${s.role === 'scout' ? ' active' : ''}" data-role="scout"> 侦察</button>
           </div>
         `;
         card.querySelector('.sc-inspire-btn').addEventListener('click', () => {
           const r = XLY.City.inspireSurvivor(save, s.id);
           if (r.ok) {
             if (XLY.Audio) XLY.Audio.playTutorialStep();
-            setMsg(`鼓舞了「${s.name}」，士气与忠诚上升，获得 🙏+${r.faithGain} 信念！`, true);
+            setMsg(`鼓舞了「${s.name}」，士气与忠诚上升，获得 信念+${r.faithGain}！`, true);
             if (cb.onChanged) cb.onChanged();
             renderCityModal(opts);
           }
@@ -1736,16 +1736,16 @@
         card.className = `ritual-card${isActive ? ' active' : ''}`;
         card.style.borderColor = isActive ? '#fde047' : `${rit.color}77`;
         card.innerHTML = `
-          <div class="rc-head"><span class="rc-ico">${rit.icon}</span><b>${rit.name}</b><span class="rc-cost">🙏 ${rit.faithCost}</span></div>
+          <div class="rc-head"><span class="rc-ico">${rit.icon}</span><b>${rit.name}</b><span class="rc-cost">信念 ${rit.faithCost}</span></div>
           <div class="rc-desc">${rit.desc}</div>
-          <button type="button" class="${isActive ? 'btn-secondary' : 'btn-primary'} rc-cast-btn"${canCast ? '' : ' disabled'}>${isActive ? '✦ 已激活（下局生效）' : '举行仪式'}</button>
+          <button type="button" class="${isActive ? 'btn-secondary' : 'btn-primary'} rc-cast-btn"${canCast ? '' : ' disabled'}>${isActive ? ' 已激活（下局生效）' : '举行仪式'}</button>
         `;
         card.querySelector('.rc-cast-btn').addEventListener('click', () => {
           const r = XLY.City.enactRitual(save, rit.id);
           if (r.ok) {
             if (XLY.Audio) XLY.Audio.playPowerAscend(3);
             setMsg(rit.instant
-              ? `举行「${rit.name}」！立刻丰收 🪵${r.gain.wood} 🔩${r.gain.alloy} ⚡${r.gain.crystal}，全城士气暴涨！`
+              ? `举行「${rit.name}」！立刻丰收 木${r.gain.wood} 铁${r.gain.alloy} 核${r.gain.crystal}，全城士气暴涨！`
               : `仪式「${rit.name}」已生效！下次出征立即获得强力赐福！`, true);
             if (cb.onChanged) cb.onChanged();
             renderCityModal(opts);
@@ -1766,7 +1766,7 @@
     const wrap = $('boon-cards');
     const rrBtn = $('btn-boon-reroll');
     if (rrBtn) {
-      rrBtn.textContent = `🎲 刷新重抽 (${Math.max(0, rerollsLeft || 0)})`;
+      rrBtn.textContent = `重抽 (${Math.max(0, rerollsLeft || 0)})`;
       rrBtn.disabled = (rerollsLeft || 0) <= 0;
     }
     if (!wrap) return;
@@ -1781,7 +1781,7 @@
         <div class="boon-icon">${b.icon}</div>
         <div class="boon-name">${b.name}</div>
         <div class="boon-desc">${b.desc}</div>
-        <div class="boon-pick-tag">点击装配此祝福</div>
+        
       `;
       card.addEventListener('click', () => {
         if (h.onPick) h.onPick(b);
@@ -1802,7 +1802,7 @@
     const save = XLY.Save.data;
     const ind = XLY.Indie.ensureIndie(save);
     const ingEl = $('leisure-ing-badge');
-    if (ingEl) ingEl.textContent = `🍖 鲜鱼食材：${ind.ingredients} · 已钓 ${ind.totalFish} 条`;
+    if (ingEl) ingEl.textContent = `鲜鱼食材：${ind.ingredients} · 已钓 ${ind.totalFish} 条`;
 
     ['fish', 'cook', 'evo'].forEach((t) => {
       const tb = $(`leisure-tab-${t}`);
@@ -1831,7 +1831,7 @@
           <div id="fish-cursor" class="fish-cursor" style="left:50%"></div>
         </div>
         <div class="fish-actions">
-          <button id="btn-fish-reel" class="btn-primary fish-reel-btn" type="button">🎣 立刻提竿！</button>
+          <button id="btn-fish-reel" class="btn-primary fish-reel-btn" type="button"> 立刻提竿！</button>
         </div>
       `;
       stage.querySelector('#btn-fish-reel').addEventListener('click', () => {
@@ -1850,7 +1850,7 @@
         const cnt = (ind.fishCaught && ind.fishCaught[f.id]) || 0;
         const card = document.createElement('div');
         card.className = `fish-card${cnt > 0 ? ' caught' : ''}`;
-        card.style.borderColor = cnt > 0 ? `${f.color}88` : 'rgba(148,163,184,0.2)';
+        card.style.borderColor = cnt > 0 ? `${f.color}88`: 'rgba(148,163,184,0.2)';
         card.innerHTML = `
           <div class="fc-head"><span>${f.icon}</span><b>${f.name}</b><small>×${cnt}</small></div>
           <div class="fc-desc">${f.desc}</div>
@@ -1875,15 +1875,15 @@
         card.className = `ritual-card${isAct ? ' active' : ''}`;
         card.style.borderColor = isAct ? '#fde047' : `${m.color}77`;
         card.innerHTML = `
-          <div class="rc-head"><span class="rc-ico">${m.icon}</span><b>${m.name}</b><span class="rc-cost">🍖 ${m.costIngredients}</span></div>
+          <div class="rc-head"><span class="rc-ico">${m.icon}</span><b>${m.name}</b><span class="rc-cost">食材 ${m.costIngredients}</span></div>
           <div class="rc-desc">${m.desc}</div>
-          <button type="button" class="${isAct ? 'btn-secondary' : 'btn-primary'} meal-cook-btn"${canCook ? '' : ' disabled'}>${isAct ? '✦ 已备餐（下局生效）' : '🔥 立即烹饪'}</button>
+          <button type="button" class="${isAct ? 'btn-secondary' : 'btn-primary'} meal-cook-btn"${canCook ? '' : ' disabled'}>${isAct ? ' 已备餐（下局生效）' : ' 立即烹饪'}</button>
         `;
         card.querySelector('.meal-cook-btn').addEventListener('click', () => {
           const r = XLY.Indie.cookMeal(save, m.id);
           if (r.ok) {
             if (XLY.Audio) XLY.Audio.playPowerAscend(2);
-            setMsg(m.instant ? `烹制了「${m.name}」！全城幸存者士气回满 100%，信念 +25！` : `烹制成功！「${m.name}」将在下次出征立即生效！`, true);
+            setMsg(m.instant ? `烹制了「${m.name}」！全城幸存者士气回满 100%，信念 +25！`: `烹制成功！「${m.name}」将在下次出征立即生效！`, true);
             if (cb.onChanged) cb.onChanged();
             renderLeisureModal(opts);
           } else setMsg(r.error, false);
@@ -1911,13 +1911,13 @@
 
       const eHead = document.createElement('div');
       eHead.className = 'city-sub-head';
-      eHead.textContent = '🌟 武器神话进化合成公式（局内同时持有基础武器 + 任一触媒遗物即自动进化！其余武器可在奇遇神龛超频进化）';
+      eHead.textContent = ' 武器神话进化合成公式（局内同时持有基础武器 + 任一触媒遗物即自动进化！其余武器可在奇遇神龛超频进化）';
       body.appendChild(eHead);
 
       const eGrid = document.createElement('div');
       eGrid.className = 'ritual-grid';
       for (const rec of XLY.Indie.EVOLUTION_RECIPES) {
-        const bw = (XLY.WEAPONS && XLY.WEAPONS[rec.baseWeapon]) || { name: rec.baseWeapon, icon: '🔫' };
+        const bw = (XLY.WEAPONS && XLY.WEAPONS[rec.baseWeapon]) || { name: rec.baseWeapon, icon: '' };
         const ew = XLY.Indie.EVOLVED_WEAPONS[rec.resultId];
         const catNames = rec.catalysts.map((cid) => (XLY.RELICS && XLY.RELICS[cid] ? XLY.RELICS[cid].name : cid)).join(' / ');
         const card = document.createElement('div');
@@ -1941,7 +1941,7 @@
     const chEl = $('event-choices');
     const resEl = $('event-result');
     const leaveBtn = $('btn-event-leave');
-    if (iconEl) iconEl.textContent = ev.icon || '🎴';
+    if (iconEl) iconEl.textContent = ev.icon || '';
     if (titleEl) titleEl.textContent = ev.title || '随机奇遇';
     if (descEl) descEl.textContent = ev.desc || '';
     if (resEl) { resEl.textContent = ''; resEl.classList.add('hidden'); }

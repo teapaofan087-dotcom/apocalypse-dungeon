@@ -974,26 +974,26 @@
   };
 
   const BIOME_MONSTER_SKILLS = {
-    vault: { id: 'rust_shrapnel', name: '破片齐射', icon: '⚙', cd: 3.6, color: '#fb923c', desc: '向目标扇形倾泻 3 枚锈蚀铁片弹。' },
-    fungal: { id: 'spore_cloud', name: '毒孢扩散', icon: '🍄', cd: 4.0, color: '#5eead4', desc: '在目标脚下播撒延时爆裂的毒孢预警区。' },
-    foundry: { id: 'magma_eruption', name: '熔岩喷发', icon: '🔥', cd: 4.0, color: '#f97316', desc: '引燃地面预警环，片刻后喷涌熔岩冲击。' },
-    sanctum: { id: 'void_blink_ring', name: '虚空闪现环', icon: '✦', cd: 4.4, color: '#c4b5fd', desc: '短距侧翼瞬移并释放 6 向星骸脉冲弹。' },
-    cryo: { id: 'frost_lance', name: '寒冰裂矛', icon: '❄', cd: 3.5, color: '#7dd3fc', desc: '射出高速寒冰长矛，命中短暂冰缓移速。' },
-    cyber: { id: 'cyber_lock_laser', name: '霓虹锁定射线', icon: '⚡', cd: 4.2, color: '#22d3ee', desc: '拉出警示瞄准线后瞬发高能霓虹激光。' },
-    crimson: { id: 'blood_frenzy_leap', name: '血肉狂跃', icon: '🩸', cd: 4.5, color: '#fb7185', desc: '汲血回复 12% 生命并猛扑溅射 4 枚血弹。' },
-    clockwork: { id: 'gear_boomerang', name: '齿轮回旋斩', icon: '⏱', cd: 3.8, color: '#fbbf24', desc: '抛出双发高速交错的发条锯齿光弹。' },
-    sunken: { id: 'abyss_shockwave', name: '深水电弧波', icon: '🌊', cd: 4.1, color: '#22d3ee', desc: '释放扩音电弧环并扇形齐射 5 枚高压水弹。' },
-    radiant: { id: 'rad_fallout_cross', name: '核能十字射线', icon: '☢', cd: 4.6, color: '#a3e635', desc: '预警后向斜十字方向释放 4 道辐射射线。' },
-    abyss: { id: 'abyss_gravity_pull', name: '深渊引力涡', icon: '🕳', cd: 4.6, color: '#f59e0b', desc: '短促牵引猎物并齐射 8 向暗金星弹。' },
-    cathedral: { id: 'plague_bell_curse', name: '灾厄钟鸣', icon: '🔔', cd: 4.8, color: '#a3e635', desc: '敲响邪钟短暂加速周围魔物并扩散 6 枚瘟疫弹。' },
-    core: { id: 'plasma_overload', name: '堆芯超载爆', icon: '⚛', cd: 4.4, color: '#facc15', desc: '蓄能爆裂释放 10 向高能等离子光环。' },
-    astral: { id: 'meteor_call', name: '星陨召唤', icon: '☄', cd: 4.5, color: '#818cf8', desc: '在目标前路连续呼唤 2 道错落星陨预警。' },
-    mirror: { id: 'prism_split_shot', name: '镜面折返弹', icon: '◈', cd: 3.9, color: '#e879f9', desc: '射出撞墙弹射并分裂成双束的棱镜光弹。' },
-    singularity: { id: 'entropy_rift', name: '奇点裂隙斩', icon: '✴', cd: 4.4, color: '#fde047', desc: '预警释放现实射线并伴随双环反向星爆。' },
-    side_ashen_market: { id: 'bazaar_coin_barrage', name: '黑市金弹雨', icon: '💰', cd: 3.7, color: '#fbbf24', desc: '扇形抛射 5 枚高速弹射金币破片。' },
-    side_clock_vault: { id: 'vault_prism_cage', name: '金库棱镜阵', icon: '💠', cd: 4.2, color: '#2dd4bf', desc: '预警发射双道交错翡翠射线并带折返光弹。' },
-    side_crimson_arena: { id: 'arena_blade_storm', name: '血渊刃风暴', icon: '⚔', cd: 3.9, color: '#f43f5e', desc: '突进并向四周挥洒 8 枚猩红剑气弹。' },
-    side_eclipse_spire: { id: 'eclipse_corona', name: '日蚀日冕环', icon: '🌘', cd: 4.3, color: '#f59e0b', desc: '在目标脚下召唤黑日预警区并释放双层日冕弹。' }
+    vault: { id: 'rust_shrapnel', name: '破片齐射', icon: '轮', cd: 3.6, color: '#fb923c', desc: '向目标扇形倾泻 3 枚锈蚀铁片弹。' },
+    fungal: { id: 'spore_cloud', name: '毒孢扩散', icon: '破', cd: 4.0, color: '#5eead4', desc: '在目标脚下播撒延时爆裂的毒孢预警区。' },
+    foundry: { id: 'magma_eruption', name: '熔岩喷发', icon: '火', cd: 4.0, color: '#f97316', desc: '引燃地面预警环，片刻后喷涌熔岩冲击。' },
+    sanctum: { id: 'void_blink_ring', name: '虚空闪现环', icon: '熔', cd: 4.4, color: '#c4b5fd', desc: '短距侧翼瞬移并释放 6 向星骸脉冲弹。' },
+    cryo: { id: 'frost_lance', name: '寒冰裂矛', icon: '霜', cd: 3.5, color: '#7dd3fc', desc: '射出高速寒冰长矛，命中短暂冰缓移速。' },
+    cyber: { id: 'cyber_lock_laser', name: '霓虹锁定射线', icon: '核', cd: 4.2, color: '#22d3ee', desc: '拉出警示瞄准线后瞬发高能霓虹激光。' },
+    crimson: { id: 'blood_frenzy_leap', name: '血肉狂跃', icon: '血', cd: 4.5, color: '#fb7185', desc: '汲血回复 12% 生命并猛扑溅射 4 枚血弹。' },
+    clockwork: { id: 'gear_boomerang', name: '齿轮回旋斩', icon: '齿', cd: 3.8, color: '#fbbf24', desc: '抛出双发高速交错的发条锯齿光弹。' },
+    sunken: { id: 'abyss_shockwave', name: '深水电弧波', icon: '潮', cd: 4.1, color: '#22d3ee', desc: '释放扩音电弧环并扇形齐射 5 枚高压水弹。' },
+    radiant: { id: 'rad_fallout_cross', name: '核能十字射线', icon: '核', cd: 4.6, color: '#a3e635', desc: '预警后向斜十字方向释放 4 道辐射射线。' },
+    abyss: { id: 'abyss_gravity_pull', name: '深渊引力涡', icon: '核', cd: 4.6, color: '#f59e0b', desc: '短促牵引猎物并齐射 8 向暗金星弹。' },
+    cathedral: { id: 'plague_bell_curse', name: '灾厄钟鸣', icon: '钟', cd: 4.8, color: '#a3e635', desc: '敲响邪钟短暂加速周围魔物并扩散 6 枚瘟疫弹。' },
+    core: { id: 'plasma_overload', name: '堆芯超载爆', icon: '灾', cd: 4.4, color: '#facc15', desc: '蓄能爆裂释放 10 向高能等离子光环。' },
+    astral: { id: 'meteor_call', name: '星陨召唤', icon: '轨', cd: 4.5, color: '#818cf8', desc: '在目标前路连续呼唤 2 道错落星陨预警。' },
+    mirror: { id: 'prism_split_shot', name: '镜面折返弹', icon: '星', cd: 3.9, color: '#e879f9', desc: '射出撞墙弹射并分裂成双束的棱镜光弹。' },
+    singularity: { id: 'entropy_rift', name: '奇点裂隙斩', icon: '星', cd: 4.4, color: '#fde047', desc: '预警释放现实射线并伴随双环反向星爆。' },
+    side_ashen_market: { id: 'bazaar_coin_barrage', name: '黑市金弹雨', icon: '金', cd: 3.7, color: '#fbbf24', desc: '扇形抛射 5 枚高速弹射金币破片。' },
+    side_clock_vault: { id: 'vault_prism_cage', name: '金库棱镜阵', icon: '弹', cd: 4.2, color: '#2dd4bf', desc: '预警发射双道交错翡翠射线并带折返光弹。' },
+    side_crimson_arena: { id: 'arena_blade_storm', name: '血渊刃风暴', icon: '兵', cd: 3.9, color: '#f43f5e', desc: '突进并向四周挥洒 8 枚猩红剑气弹。' },
+    side_eclipse_spire: { id: 'eclipse_corona', name: '日蚀日冕环', icon: '蚀', cd: 4.3, color: '#f59e0b', desc: '在目标脚下召唤黑日预警区并释放双层日冕弹。' }
   };
 
   XLY.BIOME_MONSTER_SKILLS = BIOME_MONSTER_SKILLS;

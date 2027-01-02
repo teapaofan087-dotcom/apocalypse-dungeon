@@ -37,7 +37,7 @@
       interactProp: {
         type: 'steam_valve',
         name: '高压蒸汽阀',
-        icon: '♨',
+        icon: '高',
         trigger: '射击 / [E]',
         color: '#fb923c',
         desc: '引爆 165px 灼热蒸汽波，震退并灼伤周围敌群，清空范围内敌方弹幕。'
@@ -76,7 +76,7 @@
       interactProp: {
         type: 'glow_shroom',
         name: '荧光孢子菇',
-        icon: '🍄',
+        icon: '荧',
         trigger: '射击 / [E]',
         color: '#2dd4bf',
         desc: '爆开 160px 荧光毒雾令敌群持续中毒，并为勇者恢复半颗红心（满血转护盾）。'
@@ -115,7 +115,7 @@
       interactProp: {
         type: 'furnace_lever',
         name: '熔炉泄压杆',
-        icon: '⚙',
+        icon: '轮',
         trigger: '[E] 交互',
         color: '#f97316',
         desc: '排干本房全部熔岩与地刺，并沿横向喷射双道高热烈焰横扫敌阵。'
@@ -154,7 +154,7 @@
       interactProp: {
         type: 'warp_beacon',
         name: '折跃星辰信标',
-        icon: '✦',
+        icon: '折',
         trigger: '[E] 交互',
         color: '#a78bfa',
         desc: '成对出现；瞬间闪现至配对信标处，获得短暂无敌并释放虚空震波（2秒冷却）。'
@@ -193,7 +193,7 @@
       interactProp: {
         type: 'cryo_canister',
         name: '液氮冷冻罐',
-        icon: '❄',
+        icon: '霜',
         trigger: '射击 / [E]',
         color: '#38bdf8',
         desc: '爆裂释放 185px 极寒冲击，造成碎冰伤害并冻结范围内敌群 3.5 秒。'
@@ -232,7 +232,7 @@
       interactProp: {
         type: 'emp_pylon',
         name: 'EMP 干扰塔',
-        icon: '⚡',
+        icon: '核',
         trigger: '射击 / [E]',
         color: '#22d3ee',
         desc: '释放全屏电磁脉冲，清除全场敌方弹幕、破除护盾并链式电击敌群。'
@@ -271,7 +271,7 @@
       interactProp: {
         type: 'blood_font',
         name: '血脉涌泉',
-        icon: '🩸',
+        icon: '血',
         trigger: '[E] 交互',
         color: '#fb7185',
         desc: '受伤时回复 1 颗完整红心；满血时汲取血能获得 +35 熵能与半心蓝盾。'
@@ -310,7 +310,7 @@
       interactProp: {
         type: 'chrono_gear',
         name: '时序齿轮阀',
-        icon: '⚙',
+        icon: '轮',
         trigger: '射击 / [E]',
         color: '#f59e0b',
         desc: '减速敌群 2.5 秒、清除周边敌弹并释放青铜震波。'
@@ -349,7 +349,7 @@
       interactProp: {
         type: 'hydro_turbine',
         name: '高压涡轮闸',
-        icon: '🌊',
+        icon: '潮',
         trigger: '射击 / [E]',
         color: '#06b6d4',
         desc: '掀起全房潮汐击退敌群、冲散弹幕并附加高压电击。'
@@ -388,7 +388,7 @@
       interactProp: {
         type: 'rad_prism',
         name: '核能棱镜塔',
-        icon: '☢',
+        icon: '核',
         trigger: '射击 / [E]',
         color: '#a3e635',
         desc: '向四周折射 6 道弹射辐射光束并施加持续核毒。'
@@ -427,7 +427,7 @@
       interactProp: {
         type: 'abyss_brazier',
         name: '深渊祭火盆',
-        icon: '🔥',
+        icon: '火',
         trigger: '[E] 交互',
         color: '#f59e0b',
         desc: '点燃圣焰射出 4 枚追踪金焰弹，并使本局伤害永久提升 +10%。'
@@ -466,7 +466,7 @@
       interactProp: {
         type: 'sanctuary_bell',
         name: '圣咏钟铃',
-        icon: '🔔',
+        icon: '钟',
         trigger: '射击 / [E]',
         color: '#fbbf24',
         desc: '敲响全房圣咏波，清除敌方弹幕、震退并迟缓敌群，赐予半心蓝盾。'
@@ -505,7 +505,7 @@
       interactProp: {
         type: 'reactor_coil',
         name: '过载电容柱',
-        icon: '☢',
+        icon: '核',
         trigger: '射击 / [E]',
         color: '#facc15',
         desc: '立即充能 +45 熵能，并锁定房内最高血量目标射出双道聚变射线。'
@@ -544,7 +544,7 @@
       interactProp: {
         type: 'star_obelisk',
         name: '碎星引力碑',
-        icon: '☄',
+        icon: '轨',
         trigger: '射击 / [E]',
         color: '#818cf8',
         desc: '将周边敌人牵引聚拢，随即召唤 3 发陨星轰炸。'
@@ -583,7 +583,7 @@
       interactProp: {
         type: 'prism_mirror',
         name: '折射棱镜柱',
-        icon: '💎',
+        icon: '镜',
         trigger: '射击 / [E]',
         color: '#e879f9',
         desc: '赋予 1 颗护盾心，并齐射 8 道追踪晶刃弹幕。'
@@ -622,7 +622,7 @@
       interactProp: {
         type: 'entropy_anchor',
         name: '现实锚定桩',
-        icon: '⚡',
+        icon: '核',
         trigger: '射击 / [E]',
         color: '#fde047',
         desc: '清空全场敌弹、释放现实震波，回复 +1 护盾与 +50 熵能！'
@@ -662,7 +662,7 @@
       interactProp: {
         type: 'smuggler_crate',
         name: '走私军火箱',
-        icon: '📦',
+        icon: '援',
         trigger: '射击 / [E]',
         color: '#fbbf24',
         desc: '引爆违禁火药清扫敌弹并爆出赏金金币，同时向周围发射 8 枚金色破片弹。'
@@ -702,7 +702,7 @@
       interactProp: {
         type: 'vault_prism',
         name: '时空折射仪',
-        icon: '💠',
+        icon: '弹',
         trigger: '射击 / [E]',
         color: '#2dd4bf',
         desc: '激发时滞冲击波令全房敌人冰缓减速，并向周围放射 6 道穿透棱镜光束。'
@@ -742,7 +742,7 @@
       interactProp: {
         type: 'blood_brazier',
         name: '血誓火盆',
-        icon: '🔥',
+        icon: '火',
         trigger: '射击 / [E]',
         color: '#f43f5e',
         desc: '引燃血焰震波重创 190px 内敌群，赋予 1 颗蓝色护盾心并回复 +25 熵能！'
@@ -782,7 +782,7 @@
       interactProp: {
         type: 'eclipse_obelisk',
         name: '日蚀方尖碑',
-        icon: '🌘',
+        icon: '蚀',
         trigger: '射击 / [E]',
         color: '#f59e0b',
         desc: '释放全房日蚀冲击波清空弹幕并震伤全场敌军，同时灌注 +40 熵能！'
@@ -826,70 +826,70 @@
     darkness: {
       id: 'darkness',
       name: '迷雾诅咒',
-      icon: '🌑',
+      icon: '迷',
       color: '#94a3b8',
       desc: '视野收窄为提灯光圈，但灵魂碎片掉落 +25%。'
     },
     blind_map: {
       id: 'blind_map',
       name: '盲图迷宫',
-      icon: '🧭',
+      icon: '塔',
       color: '#c084fc',
       desc: '小地图隐藏未探索房间图标，金币掉落 +20%。'
     },
     blood_moon: {
       id: 'blood_moon',
       name: '血月狂潮',
-      icon: '🩸',
+      icon: '血',
       color: '#f43f5e',
       desc: '敌人移速 +15% 且精英率上升，金币与碎片 +35%。'
     },
     gilded: {
       id: 'gilded',
       name: '黄金秘境',
-      icon: '💰',
+      icon: '金',
       color: '#fbbf24',
       desc: '金币掉落 +50%，并额外刷新补给木箱。'
     },
     entropy_storm: {
       id: 'entropy_storm',
       name: '熵能风暴',
-      icon: '⚡',
+      icon: '核',
       color: '#38bdf8',
       desc: '熵能充能速度翻倍，可高频释放灾变超载。'
     },
     blind_relics: {
       id: 'blind_relics',
       name: '盲盒诅咒',
-      icon: '🎁',
+      icon: '盲',
       color: '#e879f9',
       desc: '宝库/密室遗物隐藏真身，但高稀有概率大幅提升。'
     },
     twin_surge: {
       id: 'twin_surge',
       name: '双生狂潮',
-      icon: '🌀',
+      icon: '双',
       color: '#38bdf8',
       desc: '更多战斗房会触发二段增援波次，金币与碎片掉落 +45%。'
     },
     volatile_floor: {
       id: 'volatile_floor',
       name: '易爆矿区',
-      icon: '💥',
+      icon: '霰',
       color: '#fb923c',
       desc: '房间额外刷新爆裂油桶与机关，所有爆炸范围 +25%。'
     },
     glass_cannon: {
       id: 'glass_cannon',
       name: '玻璃大炮',
-      icon: '🗡',
+      icon: '刃',
       color: '#facc15',
       desc: '勇者伤害 +35%，但敌方移速与攻势提升 12%。'
     },
     relic_echo: {
       id: 'relic_echo',
       name: '遗物回响',
-      icon: '✨',
+      icon: '遗',
       color: '#a78bfa',
       desc: '勇者暴击率 +12%，精英与宝库更易出现高稀有战利品。'
     }

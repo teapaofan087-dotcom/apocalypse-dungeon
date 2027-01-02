@@ -113,7 +113,7 @@
         const locked = cnt <= 0;
         const reqNames = s.requires.map((rid) => (XLY.RELICS[rid] ? XLY.RELICS[rid].name : rid)).join(' + ');
         grid.appendChild(makeCard(
-          '✦',
+          '',
           s.name,
           locked ? '神秘组合' : `组合：${reqNames}`,
           locked ? '集齐特定的成对遗物后自动激活并记录。' : s.desc,
@@ -176,7 +176,7 @@
         const clears = (XLY.Save.data.clearedBiomes && XLY.Save.data.clearedBiomes[id]) || 0;
         const specWep = b.specialWeapon && XLY.WEAPONS ? XLY.WEAPONS[b.specialWeapon] : null;
         grid.appendChild(makeCard(
-          b.isSide ? '🧭' : '🗺',
+          b.isSide ? '' : '',
           `${b.chapterLabel} · ${b.name}`,
           `${b.english}${specWep ? ` · 专属武器：${specWep.name}` : ''}`,
           b.desc,
@@ -253,7 +253,7 @@
       prolCard.className = 'story-chapter-card';
       prolCard.innerHTML = `
         <div class="story-chapter-head">
-          <span class="story-chapter-name">✦ 序章 · 灰烬苏醒</span>
+          <span class="story-chapter-name"> 序章 · 灰烬苏醒</span>
           <span class="story-chapter-act">零号避难所</span>
         </div>
         <div class="story-replay-btns">
