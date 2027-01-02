@@ -2519,7 +2519,7 @@ check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized or
 
   // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102o"']) {
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102p"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -2701,7 +2701,7 @@ check('Dynamic lighting, bloom, AO, directional shadows, combat caps, XP gem mer
   const rendererSrc = fs.readFileSync(path.join(ROOT, 'js/renderer.js'), 'utf8');
   assert.ok(!rendererSrc.includes('ctx.shadowBlur'), 'Hot-path ctx.shadowBlur should be removed from renderer.js');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  assert.ok(html.includes('?v=20270102o"'), 'Missing ?v=20270102o cache-buster');
+  assert.ok(html.includes('?v=20270102p"'), 'Missing ?v=20270102p cache-buster');
 
   XLY.Save.reset();
 });
@@ -2942,7 +2942,7 @@ check('Weapon upgrade system: permanent Lv.0-5, breakthrough traits, mythic inhe
   assert.ok(elMap['armory-detail'].innerHTML.includes('穿甲膛线'), 'Detail panel must display breakthrough trait');
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102o"']) {
+  for (const m of ['id="screen-armory"', 'id="btn-hub-armory"', 'id="btn-title-armory"', 'id="btn-sanctuary-armory"', 'id="btn-pause-armory"', 'id="btn-armory-close"', '?v=20270102p"']) {
     assert.ok(html.includes(m), `Missing HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3321,7 +3321,7 @@ await check('Multiplayer Co-op & PvP BO3: exports, 1.55x scaling, revive, PvP so
   assert.ok(elMap['btn-mp-start-match'].textContent.includes('对战'));
 
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['js/multiplayer.js?v=20270102o', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
+  for (const m of ['js/multiplayer.js?v=20270102p', 'id="screen-mp"', 'id="mp-hud"', 'id="btn-title-mp"', 'id="btn-hub-mp"', 'id="mp-tab-coop"', 'id="mp-tab-pvp"', 'id="btn-mp-start-match"', 'id="btn-mp-start-bot"']) {
     assert.ok(html.includes(m), `Missing Multiplayer HTML marker ${m}`);
   }
   const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
@@ -3496,9 +3496,20 @@ await check('In-App OTA Hot-Update: version.json manifest, Desktop loopback OTA 
   for (const m of ['@CapacitorPlugin(name = "HotUpdate")', 'setServerBasePath', 'setServerAssetPath', 'MessageDigest.getInstance("SHA-256")', 'registerPlugin(HotUpdatePlugin.class)', 'android:hardwareAccelerated="true"', 'android:largeHeap="true"']) {
     assert.ok(androidScript.includes(m), `Missing Android HotUpdatePlugin marker ${m}`);
   }
+  // Verify MQTT 3.1.1 cloud room framing (including >127B multi-byte varint payload) & invite URL
+  assert.ok(XLY.Multiplayer && typeof XLY.Multiplayer.createCloudRoom === 'function' && typeof XLY.Multiplayer.joinCloudRoom === 'function');
+  const invUrl = XLY.Multiplayer.buildInviteUrl('XLY777');
+  assert.ok(invUrl.includes('join=XLY777'), 'buildInviteUrl must include join query param');
+  const bigMsg = JSON.stringify({ from: 'host_1', packet: { type: 'match_start', mode: 'pvp', pad: 'x'.repeat(240) } });
+  const pubFrame = XLY.Multiplayer._mqtt.mqttBuildPublish('xly/ad/v1/room/XLY777', bigMsg);
+  const parsedPkts = XLY.Multiplayer._mqtt.mqttParsePackets(pubFrame);
+  assert.equal(parsedPkts.length, 1);
+  assert.equal(parsedPkts[0].topic, 'xly/ad/v1/room/XLY777');
+  assert.equal(parsedPkts[0].payload, bigMsg);
+
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  for (const m of ['js/updater.js?v=20270102o', 'id="ota-bar"', 'id="btn-ota-check"', 'id="btn-ota-apply"', 'id="profile-ota-box"', 'id="input-mp-relay-url"', 'id="btn-mp-probe-relay"']) {
-    assert.ok(html.includes(m), `Missing OTA HTML marker ${m}`);
+  for (const m of ['js/updater.js?v=20270102p', 'id="ota-bar"', 'id="btn-ota-check"', 'id="btn-ota-apply"', 'id="profile-ota-box"', 'id="input-mp-relay-url"', 'id="btn-mp-probe-relay"', 'id="btn-mp-copy-code"', 'id="btn-mp-copy-link"', 'id="btn-mp-create-lan"', 'id="btn-mp-join-lan"']) {
+    assert.ok(html.includes(m), `Missing OTA/Cloud MP HTML marker ${m}`);
   }
 });
 

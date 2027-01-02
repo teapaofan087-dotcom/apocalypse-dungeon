@@ -2878,18 +2878,24 @@
     const trEl = $('mp-transport-badge');
     if (trEl) {
       const trMap = {
+        cloud: `🌐 公网云房${sess.pingMs ? ` ${sess.pingMs}ms` : ''}`,
         relay: `局域网中继${sess.pingMs ? ` ${sess.pingMs}ms` : ''}`,
         channel: '同机双开直连',
         webrtc: '公网 WebRTC P2P',
         bot: '战术 AI 搭档/对手'
       };
-      trEl.textContent = trMap[sess.transport] || (sess.relayAvailable ? '局域网中继可用' : '离线 / 支持双开与 P2P');
+      trEl.textContent = trMap[sess.transport] || (sess.relayAvailable ? '🌐 云房 & 局域网就绪' : '🌐 公网云房就绪');
     }
 
     const codeDisp = $('mp-room-code-display');
     if (codeDisp) {
       codeDisp.textContent = sess.code ? `房间码：${sess.code}` : '房间码：—';
     }
+
+    const copyCodeBtn = $('btn-mp-copy-code');
+    if (copyCodeBtn) copyCodeBtn.disabled = !sess.code;
+    const copyLinkBtn = $('btn-mp-copy-link');
+    if (copyLinkBtn) copyLinkBtn.disabled = !sess.code;
 
     const relayInput = $('input-mp-relay-url');
     if (relayInput && !relayInput.value && sess.relayBase && !/^(https?:\/\/)?(localhost|127\.0\.0\.1|teapaofan087-dotcom\.github\.io)/i.test(sess.relayBase)) {

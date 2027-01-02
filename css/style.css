@@ -7823,6 +7823,38 @@ body.layout-editing .layout-selected {
   word-break: break-all;
 }
 
+.mp-cloud-hero {
+  border: 1.5px solid rgba(56, 189, 248, 0.52);
+  background: linear-gradient(145deg, rgba(14, 28, 48, 0.85), rgba(22, 16, 42, 0.85));
+  margin-bottom: 10px;
+}
+
+.mp-advanced {
+  margin-bottom: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  background: rgba(9, 13, 24, 0.65);
+  padding: 6px 10px;
+}
+
+.mp-advanced-summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+  user-select: none;
+  padding: 2px 0;
+}
+
+.mp-advanced[open] .mp-advanced-summary {
+  color: #7dd3fc;
+  margin-bottom: 8px;
+}
+
+.mp-adv-grid {
+  margin-bottom: 4px;
+}
+
 @media (max-width: 780px) {
   .mp-panel-grid {
     grid-template-columns: 1fr;

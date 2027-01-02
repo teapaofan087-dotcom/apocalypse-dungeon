@@ -74,6 +74,14 @@
     ]
   };
   const RELAY_STORAGE_KEY = 'xly_mp_relay_base';
+  const PUBLIC_PAGES_URL = 'https://teapaofan087-dotcom.github.io/apocalypse-dungeon/';
+  const CLOUD_BROKERS = [
+    'wss://broker.emqx.io:8084/mqtt',
+    'wss://broker.hivemq.com:8884/mqtt'
+  ];
+  const CLOUD_TOPIC_PREFIX = 'xly/ad/v1/room/';
+  const CLOUD_CONNECT_TIMEOUT_MS = 6000;
+  const CLOUD_PING_INTERVAL_MS = 18000;
 
   const BOT_ROSTER = [
     { charId: 'blade_saint', name: '星穹影刃', weaponId: 'chainsaw_blade' },
@@ -409,10 +417,157 @@
   let bcHandle = null;
   let rtcPc = null;
   let rtcDc = null;
+  let cloudWs = null;
+  let cloudTopic = '';
+  let cloudPingTimer = null;
+  let cloudRttTimer = null;
   let relayLobbyTimer = null;
   let channelHelloTimer = null;
   let relayPollInFlight = false;
   let activeMatchStateRef = null;
+
+  // ==================== Zero-Dependency MQTT 3.1.1 over WSS (Cloud Remote Rooms) ====================
+  function utf8Encode(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(String(str));
+    if (typeof Buffer !== 'undefined') return new Uint8Array(Buffer.from(String(str), 'utf8'));
+    const s = unescape(encodeURIComponent(String(str)));
+    const out = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+
+  function utf8Decode(bytes) {
+    if (typeof TextDecoder !== 'undefined') return new TextDecoder('utf-8').decode(bytes);
+    if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('utf8');
+    let s = '';
+    for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    return decodeURIComponent(escape(s));
+  }
+
+  function concatU8(parts) {
+    let total = 0;
+    for (let i = 0; i < parts.length; i++) total += parts[i].length;
+    const out = new Uint8Array(total);
+    let off = 0;
+    for (let i = 0; i < parts.length; i++) {
+      out.set(parts[i], off);
+      off += parts[i].length;
+    }
+    return out;
+  }
+
+  function mqttEncStr(str) {
+    const b = utf8Encode(str);
+    return concatU8([new Uint8Array([(b.length >> 8) & 0xff, b.length & 0xff]), b]);
+  }
+
+  function mqttEncVarLen(n) {
+    const out = [];
+    let x = n;
+    do {
+      let d = x % 128;
+      x = Math.floor(x / 128);
+      if (x > 0) d |= 0x80;
+      out.push(d);
+    } while (x > 0);
+    return new Uint8Array(out);
+  }
+
+  function mqttBuildConnect(clientId) {
+    const vh = concatU8([mqttEncStr('MQTT'), new Uint8Array([4, 2, 0, 30])]);
+    const pl = mqttEncStr(clientId);
+    const body = concatU8([vh, pl]);
+    return concatU8([new Uint8Array([0x10]), mqttEncVarLen(body.length), body]);
+  }
+
+  function mqttBuildSubscribe(packetId, topic) {
+    const body = concatU8([
+      new Uint8Array([(packetId >> 8) & 0xff, packetId & 0xff]),
+      mqttEncStr(topic),
+      new Uint8Array([0])
+    ]);
+    return concatU8([new Uint8Array([0x82]), mqttEncVarLen(body.length), body]);
+  }
+
+  function mqttBuildPublish(topic, textPayload) {
+    const body = concatU8([mqttEncStr(topic), utf8Encode(textPayload)]);
+    return concatU8([new Uint8Array([0x30]), mqttEncVarLen(body.length), body]);
+  }
+
+  function mqttBuildPingReq() {
+    return new Uint8Array([0xc0, 0x00]);
+  }
+
+  function mqttBuildDisconnect() {
+    return new Uint8Array([0xe0, 0x00]);
+  }
+
+  function mqttParsePackets(u8) {
+    const packets = [];
+    let off = 0;
+    while (off + 2 <= u8.length) {
+      const header = u8[off];
+      const type = header >> 4;
+      const qos = (header >> 1) & 0x03;
+      let mult = 1;
+      let remLen = 0;
+      let pos = off + 1;
+      let valid = false;
+      for (let i = 0; i < 4 && pos < u8.length; i++) {
+        const b = u8[pos++];
+        remLen += (b & 0x7f) * mult;
+        mult *= 128;
+        if ((b & 0x80) === 0) {
+          valid = true;
+          break;
+        }
+      }
+      if (!valid || pos + remLen > u8.length) break;
+      const bodyEnd = pos + remLen;
+      if (type === 3) {
+        if (pos + 2 <= bodyEnd) {
+          const tLen = (u8[pos] << 8) | u8[pos + 1];
+          const tStart = pos + 2;
+          const tEnd = tStart + tLen;
+          if (tEnd <= bodyEnd) {
+            const topic = utf8Decode(u8.subarray(tStart, tEnd));
+            const pStart = tEnd + (qos > 0 ? 2 : 0);
+            const payload = pStart <= bodyEnd ? utf8Decode(u8.subarray(pStart, bodyEnd)) : '';
+            packets.push({ type, topic, payload });
+          }
+        }
+      } else {
+        packets.push({ type });
+      }
+      off = bodyEnd;
+    }
+    return packets;
+  }
+
+  function stopCloudTimers() {
+    if (cloudPingTimer !== null) {
+      clearInterval(cloudPingTimer);
+      cloudPingTimer = null;
+    }
+    if (cloudRttTimer !== null) {
+      clearInterval(cloudRttTimer);
+      cloudRttTimer = null;
+    }
+  }
+
+  function buildInviteUrl(codeRaw) {
+    const code = String(codeRaw || session.code || '').trim().toUpperCase();
+    if (!code) return PUBLIC_PAGES_URL;
+    try {
+      const loc = global.location || (global.window && global.window.location);
+      if (loc && loc.protocol === 'https:' && /github\.io/i.test(loc.host || '')) {
+        const u = new URL(loc.origin + loc.pathname);
+        u.searchParams.set('join', code);
+        return u.toString();
+      }
+    } catch {}
+    return `${PUBLIC_PAGES_URL}?join=${encodeURIComponent(code)}`;
+  }
 
   const session = {
     active: false,
@@ -491,6 +646,17 @@
   function enqueueIncoming(packet) {
     if (!packet || typeof packet !== 'object') return;
     // Handle control / handshake packets immediately so Lobby UI reacts in real time
+    if (packet.type === 'mp_ping') {
+      sendPacket({ type: 'mp_pong', ts: packet.ts });
+      return;
+    }
+    if (packet.type === 'mp_pong') {
+      if (Number.isFinite(packet.ts)) {
+        session.pingMs = Math.max(1, Math.min(9999, Math.round((Date.now() - packet.ts) / 2)));
+        emitStateChange();
+      }
+      return;
+    }
     if (packet.type === 'peer_joined') {
       if (packet.info) session.remoteInfo = { ...packet.info };
       session.connected = true;
@@ -589,8 +755,14 @@
   function teardownTransports(notifyPeer) {
     stopLobbyPollTimer();
     stopChannelHelloTimer();
+    stopCloudTimers();
     if (notifyPeer && session.active) {
-      if (session.transport === 'relay' && hasFetch() && session.code && session.peerId) {
+      if (session.transport === 'cloud' && cloudWs && cloudWs.readyState === 1 && cloudTopic) {
+        try {
+          cloudWs.send(mqttBuildPublish(cloudTopic, JSON.stringify({ from: session.peerId, packet: { type: 'peer_left', peerId: session.peerId } })));
+          cloudWs.send(mqttBuildDisconnect());
+        } catch {}
+      } else if (session.transport === 'relay' && hasFetch() && session.code && session.peerId) {
         const url = `${session.relayBase}/api/mp/leave`;
         try {
           global.fetch(url, {
@@ -616,6 +788,17 @@
       }
     }
 
+    if (cloudWs) {
+      try {
+        cloudWs.onopen = null;
+        cloudWs.onmessage = null;
+        cloudWs.onerror = null;
+        cloudWs.onclose = null;
+        cloudWs.close();
+      } catch { /* ignore */ }
+      cloudWs = null;
+      cloudTopic = '';
+    }
     if (bcHandle) {
       try { bcHandle.close(); } catch { /* ignore */ }
       bcHandle = null;
@@ -655,6 +838,15 @@
   function sendPacket(packet) {
     if (!session.active || !packet) return false;
     if (session.transport === 'bot') return false;
+
+    if (session.transport === 'cloud' && cloudWs && cloudWs.readyState === 1 && cloudTopic) {
+      try {
+        cloudWs.send(mqttBuildPublish(cloudTopic, JSON.stringify({ from: session.peerId, packet })));
+        return true;
+      } catch {
+        return false;
+      }
+    }
 
     if (session.transport === 'channel' && bcHandle) {
       try {
@@ -786,8 +978,233 @@
     return true;
   }
 
+  function connectCloudBroker(brokerUrl, topic, peerId) {
+    return new Promise((resolve, reject) => {
+      if (typeof global.WebSocket !== 'function') {
+        reject(new Error('websocket_unsupported'));
+        return;
+      }
+      let settled = false;
+      let ws = null;
+      const doneOk = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(ws);
+      };
+      const doneErr = (msg) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { if (ws) ws.close(); } catch {}
+        reject(new Error(msg || 'cloud_connect_failed'));
+      };
+      const timer = setTimeout(() => doneErr('cloud_timeout'), CLOUD_CONNECT_TIMEOUT_MS);
+
+      try {
+        ws = new global.WebSocket(brokerUrl, 'mqtt');
+        ws.binaryType = 'arraybuffer';
+      } catch (err) {
+        doneErr((err && err.message) || 'ws_init_failed');
+        return;
+      }
+
+      ws.onopen = () => {
+        try {
+          ws.send(mqttBuildConnect(`xly_${peerId}_${Math.floor(Math.random() * 9999)}`));
+        } catch {
+          doneErr('connect_send_failed');
+        }
+      };
+
+      ws.onmessage = (ev) => {
+        const raw = ev && ev.data;
+        let u8 = null;
+        if (raw instanceof ArrayBuffer) u8 = new Uint8Array(raw);
+        else if (ArrayBuffer.isView(raw)) u8 = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+        if (!u8 || u8.length < 2) return;
+
+        const pkts = mqttParsePackets(u8);
+        for (const p of pkts) {
+          if (p.type === 2) {
+            // CONNACK -> subscribe to room topic
+            try { ws.send(mqttBuildSubscribe(1, topic)); } catch { doneErr('sub_send_failed'); }
+          } else if (p.type === 9) {
+            // SUBACK -> ready!
+            doneOk();
+          } else if (p.type === 3 && p.payload) {
+            try {
+              const env = JSON.parse(p.payload);
+              if (!env || env.from === session.peerId || !env.packet) continue;
+              enqueueIncoming(env.packet);
+            } catch {
+              // Ignore malformed messages
+            }
+          }
+        }
+      };
+
+      ws.onerror = () => {
+        if (!settled) doneErr('cloud_ws_error');
+      };
+
+      ws.onclose = () => {
+        if (!settled) {
+          doneErr('cloud_ws_closed');
+          return;
+        }
+        if (cloudWs === ws && session.active && session.transport === 'cloud') {
+          stopCloudTimers();
+          session.connected = false;
+          session.statusText = '公网云房连接已断开，请重新创建或加入房间';
+          emitStateChange();
+        }
+      };
+    });
+  }
+
+  async function openCloudChannel(code, peerId, brokersOverride) {
+    const topic = `${CLOUD_TOPIC_PREFIX}${code}`;
+    const list = Array.isArray(brokersOverride) && brokersOverride.length > 0 ? brokersOverride : CLOUD_BROKERS;
+    let lastErr = 'cloud_unreachable';
+    for (const url of list) {
+      try {
+        const ws = await connectCloudBroker(url, topic, peerId);
+        cloudWs = ws;
+        cloudTopic = topic;
+        stopCloudTimers();
+        if (typeof setInterval === 'function') {
+          cloudPingTimer = setInterval(() => {
+            if (cloudWs && cloudWs.readyState === 1) {
+              try { cloudWs.send(mqttBuildPingReq()); } catch {}
+            } else {
+              stopCloudTimers();
+            }
+          }, CLOUD_PING_INTERVAL_MS);
+          if (cloudPingTimer && typeof cloudPingTimer.unref === 'function') cloudPingTimer.unref();
+
+          cloudRttTimer = setInterval(() => {
+            if (session.active && session.connected && session.transport === 'cloud') {
+              sendPacket({ type: 'mp_ping', ts: Date.now() });
+            }
+          }, 3500);
+          if (cloudRttTimer && typeof cloudRttTimer.unref === 'function') cloudRttTimer.unref();
+        }
+        return { ok: true, broker: url, topic };
+      } catch (err) {
+        lastErr = (err && err.message) || lastErr;
+      }
+    }
+    return { ok: false, error: lastErr };
+  }
+
+  async function createCloudRoom(opts) {
+    const o = opts || {};
+    teardownTransports(false);
+    const mode = o.mode === 'pvp' ? 'pvp' : 'coop';
+    const biomeId = String(o.biomeId || 'vault');
+    const localInfo = readLocalPlayerInfo(o);
+    const code = (o.code ? String(o.code).trim().toUpperCase() : randomCode());
+    const peerId = randomPeerId('chost');
+
+    session.statusText = '正在连接公网云联机节点…';
+    emitStateChange();
+
+    const conn = await openCloudChannel(code, peerId, o.brokers);
+    if (!conn.ok) {
+      session.statusText = '公网云节点暂不可达，可改用局域网或 AI 对战';
+      emitStateChange();
+      return { ok: false, error: conn.error };
+    }
+
+    session.active = true;
+    session.connected = false;
+    session.transport = 'cloud';
+    session.role = 'host';
+    session.code = code;
+    session.mode = mode;
+    session.localInfo = localInfo;
+    session.remoteInfo = null;
+    session.meta = { mode, biomeId, createdAt: Date.now() };
+    session.peerId = peerId;
+    session.pingMs = 0;
+    session.statusText = `🌐 远程房间 ${code} 已就绪！发给好友房间码或邀请链接即可直连`;
+    emitStateChange();
+
+    return {
+      ok: true,
+      code,
+      peerId,
+      role: 'host',
+      transport: 'cloud',
+      mode,
+      meta: session.meta,
+      inviteUrl: buildInviteUrl(code)
+    };
+  }
+
+  async function joinCloudRoom(codeRaw, opts) {
+    const o = opts || {};
+    const code = String(codeRaw || '').trim().toUpperCase();
+    if (!code) return { ok: false, error: 'empty_code' };
+    teardownTransports(false);
+
+    const mode = o.mode === 'pvp' ? 'pvp' : 'coop';
+    const localInfo = readLocalPlayerInfo(o);
+    const peerId = randomPeerId('cguest');
+
+    session.statusText = `正在连接公网远程房间 ${code}…`;
+    emitStateChange();
+
+    const conn = await openCloudChannel(code, peerId, o.brokers);
+    if (!conn.ok) {
+      session.statusText = '公网云节点连接失败，请检查网络';
+      emitStateChange();
+      return { ok: false, error: conn.error };
+    }
+
+    session.active = true;
+    session.connected = false;
+    session.transport = 'cloud';
+    session.role = 'guest';
+    session.code = code;
+    session.mode = mode;
+    session.localInfo = localInfo;
+    session.remoteInfo = null;
+    session.meta = { mode, biomeId: String(o.biomeId || 'vault') };
+    session.peerId = peerId;
+    session.pingMs = 0;
+    session.statusText = `正在握手远程房间 ${code}，等待房主响应…`;
+    emitStateChange();
+
+    sendPacket({ type: 'hello_join', info: localInfo, ts: Date.now() });
+    if (typeof setInterval === 'function') {
+      let retries = 0;
+      channelHelloTimer = setInterval(() => {
+        retries++;
+        if (!session.active || session.connected || session.transport !== 'cloud' || retries > 30) {
+          stopChannelHelloTimer();
+          if (session.active && !session.connected && session.transport === 'cloud') {
+            session.statusText = `尚未收到房主响应，请确认房主已创建房间 ${code}`;
+            emitStateChange();
+          }
+          return;
+        }
+        sendPacket({ type: 'hello_join', info: localInfo, ts: Date.now() });
+      }, 600);
+      if (channelHelloTimer && typeof channelHelloTimer.unref === 'function') {
+        channelHelloTimer.unref();
+      }
+    }
+
+    return { ok: true, code, peerId, role: 'guest', transport: 'cloud', mode, meta: session.meta };
+  }
+
   async function createRoom(opts) {
     const o = opts || {};
+    if (o.transport === 'cloud') {
+      return createCloudRoom(o);
+    }
     teardownTransports(false);
 
     const mode = o.mode === 'pvp' ? 'pvp' : 'coop';
@@ -865,6 +1282,9 @@
 
   async function joinRoom(codeRaw, opts) {
     const o = opts || {};
+    if (o.transport === 'cloud') {
+      return joinCloudRoom(codeRaw, o);
+    }
     const code = String(codeRaw || '').trim().toUpperCase();
     if (!code) return { ok: false, error: 'empty_code' };
     teardownTransports(false);
@@ -2709,7 +3129,10 @@
     getSession,
     setRelayBase,
     getRelayBase,
+    buildInviteUrl,
     probeRelay,
+    createCloudRoom,
+    joinCloudRoom,
     createRoom,
     joinRoom,
     disconnect,
@@ -2720,6 +3143,12 @@
     onStateChange,
     onMatchStart,
     onRoomSync,
+    _mqtt: {
+      mqttBuildConnect,
+      mqttBuildSubscribe,
+      mqttBuildPublish,
+      mqttParsePackets
+    },
 
     // Entities, Arena & Match Lifecycle
     createPartnerEntity,

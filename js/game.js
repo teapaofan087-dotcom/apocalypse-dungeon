@@ -2135,27 +2135,99 @@
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
       if (!XLY.Multiplayer) return;
       const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
-      const res = await XLY.Multiplayer.createRoom({ mode: mpLobbyMode, biomeId });
+      setMpMsg('正在创建公网远程房间…', true);
+      let res = XLY.Multiplayer.createCloudRoom
+        ? await XLY.Multiplayer.createCloudRoom({ mode: mpLobbyMode, biomeId })
+        : { ok: false };
+      if (!res || !res.ok) {
+        res = await XLY.Multiplayer.createRoom({ mode: mpLobbyMode, biomeId });
+      }
       if (res && res.ok) {
-        setMpMsg(`已创建房间 ${res.code}（${res.transport === 'relay' ? '局域网中继' : '同浏览器双开'}），把房间码发给好友即可加入！`, true);
+        const modeText = res.transport === 'cloud'
+          ? '🌐 公网远程房间已就绪！点击「复制码」或「复制邀请链接」发给好友即可跨网直连'
+          : (res.transport === 'relay' ? '局域网中继房间已创建' : '同浏览器双开房间已创建');
+        setMpMsg(`${modeText}（房间码：${res.code}）`, true);
       } else {
-        setMpMsg('创建房间失败：当前环境无可用中继或广播通道，可使用公网 P2P 或 AI 搭档。', false);
+        setMpMsg('创建房间失败：请检查网络连接，或使用下方局域网 / AI 对战。', false);
       }
       if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
     });
     $('btn-mp-join').addEventListener('click', async () => {
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
       if (!XLY.Multiplayer) return;
-      const code = ($('input-mp-join-code') && $('input-mp-join-code').value) || '';
+      const code = ($('input-mp-join-code') && $('input-mp-join-code').value) ? $('input-mp-join-code').value.trim().toUpperCase() : '';
+      if (!code) {
+        setMpMsg('请先输入好友发来的 6 位房间码（如 XLY482）。', false);
+        return;
+      }
       const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
-      const res = await XLY.Multiplayer.joinRoom(code, { mode: mpLobbyMode, biomeId });
+      setMpMsg(`正在加入远程房间 ${code}…`, true);
+      const res = XLY.Multiplayer.joinCloudRoom
+        ? await XLY.Multiplayer.joinCloudRoom(code, { mode: mpLobbyMode, biomeId })
+        : await XLY.Multiplayer.joinRoom(code, { mode: mpLobbyMode, biomeId });
       if (res && res.ok) {
         if (res.mode) mpLobbyMode = res.mode;
-        setMpMsg(`已加入房间 ${res.code}！点击「开始联机出发」同步进入战场。`, true);
+        setMpMsg(`🌐 已进入远程房间 ${res.code}！握手成功后，房主点开战将自动同步进入战场。`, true);
       } else {
-        setMpMsg(`加入失败：${(res && res.error) || '请检查房间码是否正确'}`, false);
+        setMpMsg(`加入失败：${(res && res.error) || '请检查网络或房间码是否正确'}`, false);
       }
       if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    $('btn-mp-create-lan').addEventListener('click', async () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!XLY.Multiplayer) return;
+      const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
+      const res = await XLY.Multiplayer.createRoom({ mode: mpLobbyMode, biomeId, transport: 'auto' });
+      if (res && res.ok) {
+        setMpMsg(`🏠 已创建${res.transport === 'relay' ? '局域网中继' : '同机双开'}房间 ${res.code}！`, true);
+      } else {
+        setMpMsg('创建局域网房间失败，请先连接局域网主机或使用上方远程房间。', false);
+      }
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    $('btn-mp-join-lan').addEventListener('click', async () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      if (!XLY.Multiplayer) return;
+      const code = ($('input-mp-join-code') && $('input-mp-join-code').value) ? $('input-mp-join-code').value.trim().toUpperCase() : '';
+      const biomeId = ($('mp-biome-select') && $('mp-biome-select').value) || 'vault';
+      const res = await XLY.Multiplayer.joinRoom(code, { mode: mpLobbyMode, biomeId, transport: 'auto' });
+      if (res && res.ok) {
+        if (res.mode) mpLobbyMode = res.mode;
+        setMpMsg(`🏠 已加入局域网/双开房间 ${res.code}！`, true);
+      } else {
+        setMpMsg(`加入局域网房间失败：${(res && res.error) || '房间不存在'}`, false);
+      }
+      if (XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+    });
+    const copyTextFallback = async (txt, okLabel) => {
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(txt);
+          setMpMsg(`✅ ${okLabel}：${txt}`, true);
+          return;
+        }
+      } catch {}
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); setMpMsg(`✅ ${okLabel}：${txt}`, true); }
+      catch { setMpMsg(`请手动复制：${txt}`, true); }
+      document.body.removeChild(ta);
+    };
+    $('btn-mp-copy-code').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const sess = XLY.Multiplayer && XLY.Multiplayer.getSession ? XLY.Multiplayer.getSession() : null;
+      if (sess && sess.code) copyTextFallback(sess.code, '已复制房间码');
+    });
+    $('btn-mp-copy-link').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      const sess = XLY.Multiplayer && XLY.Multiplayer.getSession ? XLY.Multiplayer.getSession() : null;
+      if (sess && sess.code && XLY.Multiplayer.buildInviteUrl) {
+        copyTextFallback(XLY.Multiplayer.buildInviteUrl(sess.code), '已复制邀请链接（好友点开自动进房）');
+      }
     });
     $('btn-mp-probe-relay').addEventListener('click', async () => {
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
@@ -3510,7 +3582,29 @@
       });
     }
     lastFrame = performance.now();
-    startIntro();
+    // Auto-join remote cloud room when opened via ?join=XLYxxx invite link
+    let autoJoinCode = '';
+    try {
+      const sp = new URLSearchParams((global.location && global.location.search) || '');
+      autoJoinCode = String(sp.get('join') || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 12);
+    } catch {}
+    if (autoJoinCode && XLY.Multiplayer && XLY.Multiplayer.joinCloudRoom) {
+      state.mode = 'title';
+      openMpModal('title', 'coop');
+      const codeInput = document.getElementById('input-mp-join-code');
+      if (codeInput) codeInput.value = autoJoinCode;
+      setMpMsg(`🔗 正在通过邀请链接自动加入远程房间 ${autoJoinCode}…`, true);
+      XLY.Multiplayer.joinCloudRoom(autoJoinCode, { mode: 'coop' }).then((res) => {
+        if (res && res.ok) {
+          setMpMsg(`🌐 已通过邀请链接进入远程房间 ${autoJoinCode}，等待房主开战！`, true);
+        } else {
+          setMpMsg(`自动加入房间 ${autoJoinCode} 失败，请手动点击「加入房间」重试。`, false);
+        }
+        if (XLY.UI && XLY.UI.renderMpLobby) XLY.UI.renderMpLobby(state, { mode: mpLobbyMode });
+      });
+    } else {
+      startIntro();
+    }
     global.requestAnimationFrame(loop);
   }
 

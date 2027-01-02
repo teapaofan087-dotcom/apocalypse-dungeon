@@ -1,21 +1,21 @@
 {
   "schema": 1,
   "appId": "com.teapaofan.apocalypsedungeon",
-  "version": "3.3.1",
-  "buildId": "20270102o",
-  "releasedAt": "2027-01-02T11:04:20.098Z",
-  "notes": "修复多人联机客机自动进场/防双倍伤害/局域网IP填连，以及手机端GPU显存爆满导致的黑屏卡死",
-  "totalBytes": 1652664,
+  "version": "3.3.2",
+  "buildId": "20270102p",
+  "releasedAt": "2027-01-02T11:12:30.867Z",
+  "notes": "升级一键远程联机：公网 6 位房间码直连 + 一键复制邀请链接自动进房（全网跨设备免配置）",
+  "totalBytes": 1673573,
   "files": [
     {
       "path": "index.html",
-      "sha256": "985bff6fe01503b845771fd89a93eb4b1f62a5ffbed995d537325f13b8f25d1c",
-      "size": 58904
+      "sha256": "5dce840db5746600c6f7b7c053c4ad45267c1f7bdeac950f8647822a8c67fb53",
+      "size": 59915
     },
     {
       "path": "css/style.css",
-      "sha256": "52369d6a30c5c485b2089adb532c5c3fa5c2ddf6e3ba31021981561664a87acc",
-      "size": 155346
+      "sha256": "ee5eb7fd0bbf166aaecdf79a24d1f6f35af0ea17c1dc617b8ab119bb4b38bed3",
+      "size": 155958
     },
     {
       "path": "js/audio.js",
@@ -74,8 +74,8 @@
     },
     {
       "path": "js/game.js",
-      "sha256": "94cdea874b10d36c9155ff42cc702d5a7ead9df1e7cc0f71bda6b4a393adf386",
-      "size": 144267
+      "sha256": "7bcdab130ef152aa39db92ef0d8c227c1ccac3249e6d28bce40b78474e87fd5e",
+      "size": 149209
     },
     {
       "path": "js/hub.js",
@@ -89,8 +89,8 @@
     },
     {
       "path": "js/multiplayer.js",
-      "sha256": "68f56718166682505d1e41304d79047815495789a4601bde33657b3715f8536f",
-      "size": 94500
+      "sha256": "f13c4ccdca29eefc1d9e444113b3d32ed7fca317af9681c5ae61541510455cd7",
+      "size": 108557
     },
     {
       "path": "js/renderer.js",
@@ -114,12 +114,12 @@
     },
     {
       "path": "js/ui.js",
-      "sha256": "c40498175ea4dd6e3aa9be1b27ea771d3f619dbacbd4948e4aa1644df60154a0",
-      "size": 141524
+      "sha256": "ec4a01e23afb72a85081cb2c9ccdbbea2c9c17b588196a376d883062bd62bcda",
+      "size": 141811
     },
     {
       "path": "js/updater.js",
-      "sha256": "56d43b1303823e79294e9fa01fd844efc989978b3a6a563d04e4ad9e0f09dcbc",
+      "sha256": "9f386f5f362fb36440343e9ae916180e0b1a6f2c8b6e380175615a44b49d30bf",
       "size": 13414
     }
   ]

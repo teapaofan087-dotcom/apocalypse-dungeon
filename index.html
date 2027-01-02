@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102o" />
+  <link rel="stylesheet" href="css/style.css?v=20270102p" />
 </head>
 <body>
   <div id="game-shell">
@@ -928,12 +928,12 @@
         <button class="modal-close-x" type="button" data-close-target="btn-mp-close" aria-label="关闭">×</button>
         <div class="panel-header">
           <div>
-            <h2>🌐 多人联机大厅 · 刷关 & 决斗</h2>
-            <p class="panel-desc">支持局域网中继、同浏览器双开、公网 WebRTC 直连，以及单人 + 战术 AI 搭档/对手即刻开战。</p>
+            <h2>🌐 多人联机大厅 · 远程直连 & 决斗</h2>
+            <p class="panel-desc">一键创建 6 位远程房间码或分享邀请链接，跨网/手机/电脑直接秒连；也支持局域网与战术 AI 开黑。</p>
           </div>
           <div class="mp-conn-row">
             <span id="mp-conn-status" class="mp-conn-status">未连接</span>
-            <span id="mp-transport-badge" class="mp-transport-badge">离线 / 待命</span>
+            <span id="mp-transport-badge" class="mp-transport-badge">🌐 公网云房就绪</span>
           </div>
         </div>
         <div class="mp-tabs">
@@ -946,33 +946,45 @@
             <option value="vault">第1章 · 锈蚀避难所</option>
           </select>
         </div>
-        <div class="mp-panel-grid">
-          <div class="mp-room-box">
-            <div class="sub-head">房间码联机（局域网 / 同机双开）</div>
-            <div class="mp-room-controls">
-              <button id="btn-mp-create" class="btn-accent" type="button">创建房间</button>
-              <span id="mp-room-code-display" class="mp-room-code-display">房间码：—</span>
-              <button id="btn-mp-disconnect" class="mini-toggle-btn danger" type="button">断开</button>
-            </div>
-            <div class="mp-join-row">
-              <input id="input-mp-join-code" type="text" maxlength="10" placeholder="输入房间码（如 XLY123）…" />
-              <button id="btn-mp-join" class="btn-secondary" type="button">加入房间</button>
-            </div>
-            <div class="mp-lan-row">
-              <input id="input-mp-relay-url" type="text" maxlength="96" placeholder="局域网主机IP（手机/异机连电脑填，如 192.168.1.5:18765）" />
-              <button id="btn-mp-probe-relay" class="mini-toggle-btn" type="button">连接主机</button>
-            </div>
-            <div id="mp-lan-hint" class="mp-lan-hint">提示：同 Wi-Fi 下手机/另一台电脑填入房主电脑局域网地址即可房间码直连。</div>
+        <div class="mp-room-box mp-cloud-hero">
+          <div class="sub-head">🌐 一键远程联机（全网通用 · 手机/电脑/网页互连 · 无需配置）</div>
+          <div class="mp-room-controls">
+            <button id="btn-mp-create" class="btn-accent" type="button">🌐 创建远程房间</button>
+            <span id="mp-room-code-display" class="mp-room-code-display">房间码：—</span>
+            <button id="btn-mp-copy-code" class="mini-toggle-btn" type="button" title="复制 6 位房间码">📋 复制码</button>
+            <button id="btn-mp-copy-link" class="mini-toggle-btn" type="button" title="复制一键进房邀请链接">🔗 复制邀请链接</button>
+            <button id="btn-mp-disconnect" class="mini-toggle-btn danger" type="button">断开</button>
           </div>
-          <div class="mp-p2p-box">
-            <div class="sub-head">公网 P2P 直连（无服务器 WebRTC）</div>
-            <div class="mp-p2p-btns">
-              <button id="btn-mp-p2p-offer" class="mini-toggle-btn" type="button">生成公网邀请码</button>
-              <button id="btn-mp-p2p-accept" class="mini-toggle-btn" type="button">接受邀请/应答码</button>
-            </div>
-            <textarea id="mp-p2p-code" class="mp-p2p-code" rows="3" placeholder="粘贴好友的 XLY-OFFER:... 或 XLY-ANSWER:... 邀请/应答码"></textarea>
+          <div class="mp-join-row">
+            <input id="input-mp-join-code" type="text" maxlength="10" placeholder="输入好友发来的 6 位房间码（如 XLY482）…" />
+            <button id="btn-mp-join" class="btn-primary" type="button">🚀 加入房间</button>
           </div>
         </div>
+        <details class="mp-advanced">
+          <summary class="mp-advanced-summary">📡 高级联机：局域网低延迟直连 / 手动 WebRTC P2P（可选）</summary>
+          <div class="mp-panel-grid mp-adv-grid">
+            <div class="mp-room-box">
+              <div class="sub-head">局域网中继（同 Wi-Fi 超低延迟）</div>
+              <div class="mp-lan-row">
+                <input id="input-mp-relay-url" type="text" maxlength="96" placeholder="房主电脑局域网地址，如 192.168.1.5:18765" />
+                <button id="btn-mp-probe-relay" class="mini-toggle-btn" type="button">连接主机</button>
+              </div>
+              <div class="mp-lan-row">
+                <button id="btn-mp-create-lan" class="mini-toggle-btn" type="button">🏠 创建局域网房</button>
+                <button id="btn-mp-join-lan" class="mini-toggle-btn" type="button">加入局域网房</button>
+              </div>
+              <div id="mp-lan-hint" class="mp-lan-hint">提示：一般直接用上方「创建远程房间」即可跨网秒连；同 Wi-Fi 想压低延迟再填此处。</div>
+            </div>
+            <div class="mp-p2p-box">
+              <div class="sub-head">手动 WebRTC 邀请码（离线备用）</div>
+              <div class="mp-p2p-btns">
+                <button id="btn-mp-p2p-offer" class="mini-toggle-btn" type="button">生成 P2P 码</button>
+                <button id="btn-mp-p2p-accept" class="mini-toggle-btn" type="button">接受邀请/应答码</button>
+              </div>
+              <textarea id="mp-p2p-code" class="mp-p2p-code" rows="2" placeholder="粘贴好友的 XLY-OFFER:... 或 XLY-ANSWER:..."></textarea>
+            </div>
+          </div>
+        </details>
         <div class="mp-actions">
           <button id="btn-mp-start-match" class="btn-primary" type="button">🚀 开始联机出发</button>
           <button id="btn-mp-start-bot" class="btn-mp" type="button">🤖 立即单人+AI搭档/对手开战</button>
@@ -1027,26 +1039,26 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102o"></script>
-  <script src="js/audio.js?v=20270102o"></script>
-  <script src="js/data-biomes.js?v=20270102o"></script>
-  <script src="js/data-items.js?v=20270102o"></script>
-  <script src="js/data-enemies.js?v=20270102o"></script>
-  <script src="js/data-progression.js?v=20270102o"></script>
-  <script src="js/city.js?v=20270102o"></script>
-  <script src="js/indie.js?v=20270102o"></script>
-  <script src="js/story-data.js?v=20270102o"></script>
-  <script src="js/dialogue.js?v=20270102o"></script>
-  <script src="js/dungeon.js?v=20270102o"></script>
-  <script src="js/hub.js?v=20270102o"></script>
-  <script src="js/sprites.js?v=20270102o"></script>
-  <script src="js/combat.js?v=20270102o"></script>
-  <script src="js/multiplayer.js?v=20270102o"></script>
-  <script src="js/renderer.js?v=20270102o"></script>
-  <script src="js/ui.js?v=20270102o"></script>
-  <script src="js/codex.js?v=20270102o"></script>
-  <script src="js/touch.js?v=20270102o"></script>
-  <script src="js/updater.js?v=20270102o"></script>
-  <script src="js/game.js?v=20270102o"></script>
+  <script src="js/constants.js?v=20270102p"></script>
+  <script src="js/audio.js?v=20270102p"></script>
+  <script src="js/data-biomes.js?v=20270102p"></script>
+  <script src="js/data-items.js?v=20270102p"></script>
+  <script src="js/data-enemies.js?v=20270102p"></script>
+  <script src="js/data-progression.js?v=20270102p"></script>
+  <script src="js/city.js?v=20270102p"></script>
+  <script src="js/indie.js?v=20270102p"></script>
+  <script src="js/story-data.js?v=20270102p"></script>
+  <script src="js/dialogue.js?v=20270102p"></script>
+  <script src="js/dungeon.js?v=20270102p"></script>
+  <script src="js/hub.js?v=20270102p"></script>
+  <script src="js/sprites.js?v=20270102p"></script>
+  <script src="js/combat.js?v=20270102p"></script>
+  <script src="js/multiplayer.js?v=20270102p"></script>
+  <script src="js/renderer.js?v=20270102p"></script>
+  <script src="js/ui.js?v=20270102p"></script>
+  <script src="js/codex.js?v=20270102p"></script>
+  <script src="js/touch.js?v=20270102p"></script>
+  <script src="js/updater.js?v=20270102p"></script>
+  <script src="js/game.js?v=20270102p"></script>
 </body>
 </html>
