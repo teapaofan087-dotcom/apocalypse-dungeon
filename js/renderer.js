@@ -460,6 +460,15 @@
             ctx.globalAlpha = (frac - 0.55) * 1.6;
             ctx.beginPath(); ctx.arc(0, 0, fx.r * 0.28 * frac, 0, Math.PI * 2); ctx.fill();
           }
+        } else if (fx.kind === 'interact_ring') {
+          const expand = 1.25 - frac * 0.9;
+          ctx.globalAlpha = frac * 0.9;
+          ctx.strokeStyle = fx.color || '#fde047';
+          ctx.lineWidth = 3 * frac + 1;
+          ctx.beginPath(); ctx.arc(0, 0, fx.r * expand, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.6 * frac;
+          ctx.beginPath(); ctx.arc(0, 0, fx.r * expand * 0.65, 0, Math.PI * 2); ctx.stroke();
         } else if (fx.kind === 'defeat_ground') {
           const expand = 1 - frac * 0.35;
           ctx.globalAlpha = Math.min(0.88, frac * 1.3);
@@ -496,6 +505,79 @@
         ctx.fillRect(-3.2, -1.3, 6.4, 2.6);
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
         ctx.fillRect(-2.5, -1.1, 2.5, 1);
+        ctx.restore();
+      }
+    }
+
+    // Subterranean Fishing Dock: live swimming fish silhouettes & expanding ripples
+    if (room.type === 'hub_fishing') {
+      // Abyss vortex rings
+      ctx.save();
+      ctx.translate(294, 540);
+      ctx.rotate(time * 1.8);
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.42)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath(); ctx.arc(0, 0, 48 + Math.sin(time * 3) * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.rotate(-time * 3.1);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.4)';
+      ctx.beginPath(); ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      for (const rp of (room.ripples || [])) {
+        const a = Math.max(0, rp.life / (rp.maxLife || 0.9));
+        ctx.save();
+        ctx.globalAlpha = a * 0.72;
+        ctx.strokeStyle = rp.color || '#67e8f9';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      for (const sf of (room.swimFish || [])) {
+        ctx.save();
+        ctx.translate(sf.x, sf.y);
+        ctx.rotate(sf.angle);
+        const wag = Math.sin(sf.phase) * 0.25;
+        ctx.fillStyle = sf.color;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath(); ctx.ellipse(0, 0, sf.size, sf.size * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+        // Animated tail fin
+        ctx.beginPath();
+        ctx.moveTo(-sf.size * 0.85, 0);
+        ctx.lineTo(-sf.size * 1.55, -sf.size * 0.45 + wag * 8);
+        ctx.lineTo(-sf.size * 1.55, sf.size * 0.45 + wag * 8);
+        ctx.closePath();
+        ctx.fill();
+        // Bioluminescent head glint
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(sf.size * 0.45, -sf.size * 0.12, Math.max(1.5, sf.size * 0.14), 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Living Kitchen Dining Cheerers seated around Banquet Table
+    if (room.type === 'hub_kitchen') {
+      const seats = [{ x: 806, y: 312 }, { x: 878, y: 312 }, { x: 842, y: 392 }];
+      const cheer = (room.diningCheers || 0) > 0;
+      const survs = (XLY.City && XLY.Save && XLY.Save.data) ? (XLY.City.ensureCity(XLY.Save.data).survivors || []) : [];
+      for (let i = 0; i < Math.min(seats.length, survs.length); i++) {
+        const s = survs[i];
+        const stPos = seats[i];
+        const hop = cheer ? Math.abs(Math.sin(time * 12 + i)) * 9 : Math.abs(Math.sin(time * 3 + i)) * 2;
+        ctx.save();
+        ctx.translate(stPos.x, stPos.y - hop);
+        ctx.fillStyle = s.color || '#fbbf24';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(8, 8); ctx.lineTo(-8, 8); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.arc(0, -10, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        if (cheer) {
+          ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText('❤', 0, -24);
+        }
         ctx.restore();
       }
     }
@@ -711,8 +793,48 @@
       }
     }
 
-    // Hub floating custom hero nameplate & NPC speech bubble
-    if (room.type === 'hub' && state.player) {
+    // Wandering interactive survivors inside the full Citadel Courtyard map
+    if (room.type === 'hub_citadel' && Array.isArray(room.citadelSurvivors)) {
+      for (let i = 0; i < room.citadelSurvivors.length; i++) {
+        const s = room.citadelSurvivors[i];
+        const isHl = nearest && nearest.kind === 'survivor' && nearest.obj.id === s.id;
+        const bob = (s.hopTimer > 0 ? Math.abs(Math.sin(s.hopTimer * 18)) * 12 : Math.abs(Math.sin(s.phase)) * 3);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.beginPath(); ctx.ellipse(0, 10, 10, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+        if (isHl) {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.ellipse(0, 8, 17 + Math.sin(time * 8) * 2, 8, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.fillStyle = s.color || '#fbbf24';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.moveTo(0, -10 - bob); ctx.lineTo(10, 8 - bob); ctx.lineTo(-10, 8 - bob); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath(); ctx.arc(0, -13 - bob, 6.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(-3, -14 - bob, 2, 2.2);
+        ctx.fillRect(1.5, -14 - bob, 2, 2.2);
+        const rIcon = s.role === 'pray' ? '🙏' : (s.role === 'scout' ? '🧭' : '🪵');
+        ctx.font = 'bold 10px "Microsoft YaHei", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = 'rgba(0,0,0,0.88)';
+        ctx.lineWidth = 2.6;
+        ctx.strokeText(`${rIcon}${s.name}`, 0, -25 - bob);
+        ctx.fillStyle = isHl ? '#fde047' : '#f8fafc';
+        ctx.fillText(`${rIcon}${s.name}`, 0, -25 - bob);
+        if (s.hopTimer > 0) {
+          ctx.font = '14px sans-serif';
+          ctx.fillText('❤', 14, -22 - bob);
+        }
+        ctx.restore();
+      }
+    }
+
+    // Hub floating custom hero nameplate & NPC speech bubble (all 4 Hub zones!)
+    if ((room.type === 'hub' || room.type === 'hub_fishing' || room.type === 'hub_kitchen' || room.type === 'hub_citadel') && state.player) {
       const heroName = (XLY.Save && XLY.Save.getHeroName) ? XLY.Save.getHeroName() : '末世行者';
       ctx.save();
       ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
@@ -724,6 +846,20 @@
       ctx.strokeText(heroName, state.player.x, state.player.y - 40);
       ctx.fillStyle = '#fde68a';
       ctx.fillText(heroName, state.player.x, state.player.y - 40);
+      // Hero carrying ingredient tray in Kitchen
+      if (room.type === 'hub_kitchen' && state.kitchenPrep && state.kitchenPrep.mealId && !state.cooking && XLY.Indie) {
+        const pm = XLY.Indie.MEALS.find((m) => m.id === state.kitchenPrep.mealId);
+        if (pm) {
+          const ty = state.player.y - 62 + Math.sin(time * 5) * 2.5;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.strokeStyle = state.kitchenPrep.spiced ? '#fb7185' : '#fde047';
+          ctx.lineWidth = 1.6;
+          ctx.fillRect(state.player.x - 18, ty - 12, 36, 22);
+          ctx.strokeRect(state.player.x - 18, ty - 12, 36, 22);
+          ctx.font = '14px sans-serif';
+          ctx.fillText(state.kitchenPrep.spiced ? `${pm.icon}🌶` : pm.icon, state.player.x, ty + 4);
+        }
+      }
       ctx.restore();
 
       if (XLY.Hub && XLY.Hub.getNearbySpeech) {
@@ -731,16 +867,19 @@
         if (speaker && speaker.speech) {
           ctx.save();
           ctx.font = 'bold 11.5px "Microsoft YaHei", sans-serif';
-          const tw = ctx.measureText(speaker.speech).width + 20;
+          const tw = (ctx.measureText ? ctx.measureText(speaker.speech).width : speaker.speech.length * 12) + 20;
           const bx = Math.max(tw / 2 + 12, Math.min(C.CANVAS_W - tw / 2 - 12, speaker.x));
           const by = Math.max(54, speaker.y - 68);
           ctx.fillStyle = 'rgba(10, 14, 24, 0.92)';
           ctx.strokeStyle = speaker.color || '#fbbf24';
           ctx.lineWidth = 1.8;
-          ctx.beginPath();
-          ctx.roundRect ? ctx.roundRect(bx - tw / 2, by - 14, tw, 28, 8) : ctx.rect(bx - tw / 2, by - 14, tw, 28);
-          ctx.fill();
-          ctx.stroke();
+          if (ctx.roundRect) {
+            ctx.beginPath(); ctx.roundRect(bx - tw / 2, by - 14, tw, 28, 8);
+            ctx.fill(); ctx.stroke();
+          } else {
+            ctx.fillRect(bx - tw / 2, by - 14, tw, 28);
+            ctx.strokeRect(bx - tw / 2, by - 14, tw, 28);
+          }
           ctx.fillStyle = '#fef3c7';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
@@ -1166,6 +1305,229 @@
     }
   }
 
+  function drawFishingOverlay(ctx, state, time) {
+    const f = state.fishing;
+    if (!f || !state.player) return;
+    const p = state.player;
+    const rodTipX = p.x + Math.cos(p.aimAngle) * 38;
+    const rodTipY = p.y - 24 + Math.sin(p.aimAngle) * 18 - (f.phase === 'reeling' ? 8 : 0);
+
+    ctx.save();
+    // Bending wooden/carbon fishing rod
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 6);
+    ctx.quadraticCurveTo(p.x + (rodTipX - p.x) * 0.5, rodTipY - 12, rodTipX, rodTipY);
+    ctx.stroke();
+
+    // Glowing fishing line to bobber
+    const tension = (f.phase === 'bite' || f.phase === 'reeling') ? 0 : 18;
+    ctx.strokeStyle = f.baitActive ? '#fde047' : '#e0f2fe';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(rodTipX, rodTipY);
+    ctx.quadraticCurveTo((rodTipX + f.bobX) * 0.5, (rodTipY + f.bobY) * 0.5 + tension, f.bobX, f.bobY);
+    ctx.stroke();
+
+    // Bobber with plunge on bite
+    const plunge = f.phase === 'bite' ? Math.sin(time * 28) * 5 + 5 : Math.sin(time * 5) * 2;
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(f.bobX, f.bobY + plunge, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(f.bobX, f.bobY + plunge + 2.5, 5, 0, Math.PI); ctx.fill();
+
+    // Urgent bite alert!
+    if (f.phase === 'bite') {
+      const s = 1 + Math.sin(time * 26) * 0.2;
+      ctx.save();
+      ctx.translate(f.bobX, f.bobY - 40);
+      ctx.scale(s, s);
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 4;
+      ctx.font = '900 32px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.strokeText('!', 0, 0);
+      ctx.fillText('!', 0, 0);
+      ctx.restore();
+      ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('咬钩啦！按 [E] / 空格 / 点击!', f.bobX, f.bobY - 62);
+    }
+
+    // Diegetic in-world reeling timing bar floating above the bobber
+    if (f.phase === 'reeling') {
+      const bw = 180;
+      const bh = 22;
+      const bx = Math.max(24, Math.min(C.CANVAS_W - bw - 24, f.bobX - bw / 2));
+      const by = Math.max(58, f.bobY - 56);
+      ctx.fillStyle = 'rgba(10, 14, 24, 0.94)';
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+      // Good zone
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.42)';
+      ctx.fillRect(bx + ((50 - f.goodHalf) / 100) * bw, by + 2, ((f.goodHalf * 2) / 100) * bw, bh - 4);
+      // Perfect gold zone
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.fillRect(bx + ((50 - f.goldHalf) / 100) * bw, by + 2, ((f.goldHalf * 2) / 100) * bw, bh - 4);
+      // Moving needle
+      const nx = bx + (f.cursor / 100) * bw;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(nx - 3, by - 4, 6, bh + 8);
+      ctx.font = 'bold 11.5px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('瞄准金区 · 按 [E] / 空格 / 点击 提竿!', bx + bw / 2, by - 10);
+    }
+
+    // Parabolic leaping caught fish reveal with golden sunbeams!
+    if (f.phase === 'catch_reveal' && f.catchResult && f.catchResult.ok && f.catchResult.fish) {
+      const lp = Math.max(0, Math.min(1, f.fishLeapProgress || 0));
+      const fx = f.bobX + (p.x - f.bobX) * lp;
+      const fy = f.bobY + (p.y - 42 - f.bobY) * lp - Math.sin(lp * Math.PI) * 90;
+      ctx.save();
+      ctx.translate(fx, fy);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.65)';
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 8; i++) {
+        const a = time * 4 + (Math.PI * 2 / 8) * i;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 14, Math.sin(a) * 14); ctx.lineTo(Math.cos(a) * 34, Math.sin(a) * 34); ctx.stroke();
+      }
+      ctx.font = '32px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(f.catchResult.fish.icon, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawCookingOverlay(ctx, state, time) {
+    const ck = state.cooking;
+    if (!ck) return;
+    ctx.save();
+    if (ck.phase === 'toss_in') {
+      const t = Math.max(0, Math.min(1, ck.timer / 0.62));
+      const icons = [ck.meal.icon, '🍖', ck.spiced ? '🌶' : '🧂', '✨'];
+      icons.forEach((ic, idx) => {
+        const p = Math.max(0, Math.min(1, t * 1.25 - idx * 0.12));
+        const x = ck.fromX + (ck.potX - ck.fromX) * p;
+        const y = ck.fromY + (ck.potY - ck.fromY) * p - Math.sin(p * Math.PI) * (72 + idx * 14);
+        ctx.font = '20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(ic, x, y);
+      });
+    } else if (ck.phase === 'simmer_flip') {
+      const bw = 196;
+      const bh = 22;
+      const bx = ck.potX - bw / 2;
+      const by = ck.potY - 76;
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.94)';
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.68)';
+      ctx.fillRect(bx + ((50 - ck.zoneHalf) / 100) * bw, by + 2, ((ck.zoneHalf * 2) / 100) * bw, bh - 4);
+      const nx = bx + (ck.cursor / 100) * bw;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(nx - 3, by - 4, 6, bh + 8);
+      ctx.font = 'bold 12px "Microsoft YaHei", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.fillText(`🔥 翻炒火候 ${ck.stage}/${ck.totalStages} · 按 [E] / 空格 / 点击!`, ck.potX, by - 10);
+    } else if (ck.phase === 'plate_reveal' && ck.meal) {
+      const dy = ck.potY - 56 - Math.sin(time * 8) * 5;
+      ctx.save();
+      ctx.translate(ck.potX, dy);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 10; i++) {
+        const a = time * 3.5 + (Math.PI * 2 / 10) * i;
+        ctx.beginPath(); ctx.moveTo(Math.cos(a) * 18, Math.sin(a) * 18); ctx.lineTo(Math.cos(a) * 44, Math.sin(a) * 44); ctx.stroke();
+      }
+      ctx.font = '34px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ck.meal.icon, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function drawWorldAnimsAndOrbs(ctx, state, time) {
+    // In-world scripted animations (hammer build, ritual celestial beam, scout sprint, campfire warmth)
+    for (const a of (state.worldAnims || [])) {
+      const frac = Math.max(0, Math.min(1, a.timer / (a.duration || 0.7)));
+      ctx.save();
+      if (a.kind === 'build_hammer') {
+        ctx.translate(a.x, a.y);
+        // Scaffold outline fading out as building pops in
+        ctx.globalAlpha = (1 - frac) * 0.85;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(-34, -26, 68, 48);
+        // Swinging hammer arc
+        const swing = Math.sin(a.timer * 15) * 0.9;
+        ctx.save();
+        ctx.translate(18, -18);
+        ctx.rotate(swing - 0.5);
+        ctx.font = '28px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🔨', 0, 0);
+        ctx.restore();
+      } else if (a.kind === 'ritual_channel') {
+        ctx.translate(a.x, a.y);
+        const rad = 28 + frac * 170;
+        ctx.globalAlpha = (1 - frac) * 0.85;
+        ctx.strokeStyle = a.color || '#c084fc';
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = a.color || '#fde047';
+        ctx.globalAlpha = (1 - frac) * 0.45;
+        ctx.fillRect(-34 * (1 - frac * 0.4), -320, 68 * (1 - frac * 0.4), 340);
+      } else if (a.kind === 'scout_sprint') {
+        const sx = a.x + (a.toX - a.x) * frac;
+        ctx.translate(sx, a.y);
+        ctx.globalAlpha = 1 - frac * 0.6;
+        ctx.font = '24px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏃', 0, -Math.abs(Math.sin(frac * 18)) * 8);
+      } else if (a.kind === 'campfire_warm') {
+        ctx.translate(a.x, a.y);
+        const rad = 20 + frac * 70;
+        ctx.globalAlpha = (1 - frac) * 0.72;
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Magnetized loot orbs flying into hero with soft glowing halos
+    for (const orb of (state.lootOrbs || [])) {
+      const oy = orb.y - (orb.z || 0);
+      ctx.save();
+      ctx.translate(orb.x, oy);
+      ctx.fillStyle = orb.color || '#fde047';
+      ctx.globalAlpha = 0.36;
+      ctx.beginPath(); ctx.arc(0, 0, 14 + Math.sin(time * 12) * 2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.font = '16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(orb.icon || '✦', 0, 0);
+      ctx.restore();
+    }
+  }
+
   function renderGame(ctx, state, time) {
     applyBackingTransform(ctx, C.CANVAS_W, C.CANVAS_H);
     const room = state.currentRoom;
@@ -1410,6 +1772,43 @@
       drawX(hm.x, hm.y, hm.crit ? 1.25 : 0.95);
       if (!state.isTouchMode && state.mouse) {
         drawX(state.mouse.x, state.mouse.y, hm.crit ? 1.15 : 0.9);
+      }
+    }
+
+    // In-World Activity Overlays: Fishing, Cooking, Hammer/Ritual Animations & Magnetized Loot Orbs
+    drawFishingOverlay(ctx, state, time);
+    drawCookingOverlay(ctx, state, time);
+    drawWorldAnimsAndOrbs(ctx, state, time);
+
+    // Zone Transition Smooth Iris/Wipe & Arrival Ribbon
+    if (state.zoneTransition) {
+      const zt = state.zoneTransition;
+      const frac = Math.max(0, Math.min(1, zt.timer / (zt.duration || 0.95)));
+      if (frac < 0.36) {
+        const a = (1 - frac / 0.36) * 0.72;
+        ctx.save();
+        ctx.fillStyle = `rgba(6, 9, 16, ${a})`;
+        ctx.fillRect(0, 0, C.CANVAS_W, C.CANVAS_H);
+        ctx.restore();
+      }
+      if (zt.title) {
+        const ribA = frac < 0.2 ? frac / 0.2 : (frac > 0.76 ? (1 - frac) / 0.24 : 1);
+        const ry = 104 - (1 - ribA) * 14;
+        ctx.save();
+        ctx.globalAlpha = ribA;
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
+        ctx.fillRect(C.CENTER_X - 180, ry - 26, 360, 52);
+        ctx.fillStyle = zt.color || '#fde047';
+        ctx.fillRect(C.CENTER_X - 180, ry - 26, 360, 2.5);
+        ctx.fillRect(C.CENTER_X - 180, ry + 24, 360, 2.5);
+        ctx.textAlign = 'center';
+        ctx.font = '900 18px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = zt.color || '#fde047';
+        ctx.fillText(zt.title, C.CENTER_X, ry - 2);
+        ctx.font = 'bold 11.5px "Microsoft YaHei", sans-serif';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText(zt.sub || '', C.CENTER_X, ry + 16);
+        ctx.restore();
       }
     }
 

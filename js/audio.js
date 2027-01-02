@@ -338,6 +338,55 @@
       tone(740, 987, 0.08, 'sine', 0.12);
       tone(987, 1480, 0.14, 'triangle', 0.12, 0.06);
     },
+    playFishingCast() {
+      if (!ensureContext()) return;
+      noise(0.14, 1900, 0.1, 'bandpass');
+      tone(320, 940, 0.13, 'triangle', 0.09);
+    },
+    playSplash() {
+      if (!ensureContext()) return;
+      noise(0.22, 680, 0.16, 'lowpass');
+      tone(420, 180, 0.14, 'sine', 0.14);
+      tone(620, 940, 0.12, 'sine', 0.09, 0.08);
+    },
+    playBiteAlert() {
+      if (!ensureContext()) return;
+      tone(880, 1320, 0.09, 'sine', 0.15);
+      tone(1175, 1760, 0.12, 'triangle', 0.16, 0.08);
+    },
+    playSizzle() {
+      if (!ensureContext()) return;
+      noise(0.24, 3400, 0.11, 'bandpass');
+      tone(120, 78, 0.2, 'sine', 0.06);
+    },
+    playWokToss() {
+      if (!ensureContext()) return;
+      tone(520, 840, 0.11, 'triangle', 0.13);
+      noise(0.16, 2200, 0.13, 'bandpass');
+      tone(280, 160, 0.08, 'square', 0.06, 0.04);
+    },
+    playHammer() {
+      if (!ensureContext()) return;
+      tone(260, 90, 0.09, 'square', 0.14);
+      tone(1240, 880, 0.11, 'triangle', 0.11, 0.01);
+      noise(0.06, 1500, 0.1, 'bandpass');
+    },
+    playInspire() {
+      if (!ensureContext()) return;
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => tone(n, n * 1.01, 0.22, 'sine', 0.12, i * 0.055));
+    },
+    playZoneWarp() {
+      if (!ensureContext()) return;
+      tone(240, 520, 0.24, 'sine', 0.12);
+      noise(0.22, 1200, 0.08, 'bandpass');
+    },
+    playOrbPop(idx) {
+      if (!ensureContext()) return;
+      const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5];
+      const f = scale[Math.abs(Math.floor(idx || 0)) % scale.length];
+      tone(f, f * 1.06, 0.08, 'sine', 0.085);
+    },
     startBgm(biomeId, mood) {
       if (!canUseAudio()) return;
       const targetBiome = biomeId || 'vault';

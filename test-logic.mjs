@@ -2344,4 +2344,134 @@ check('Backpack inventory modal renders materials, fish, gear, keys, and stash c
   XLY.Save.reset();
 });
 
+// 31. 4-Zone Connected Hub Maps (Fishing Pier, Kitchen, Citadel Plaza), Live In-World Minigames & Motion Design
+check('4-zone Hub maps, live fishing/cooking/citadel interactions, magnetized orbs & UI motion design', () => {
+  XLY.Save.reset();
+  const save = XLY.Save.data;
+
+  // 1) 4-room connected Hub Floor & door reciprocity
+  const hubFloor = XLY.Hub.createHubFloor(true);
+  assert.deepEqual(Object.keys(hubFloor.rooms).sort(), ['hub', 'hub_citadel', 'hub_fishing', 'hub_kitchen']);
+  assert.equal(hubFloor.rooms.hub.doors.W.target, 'hub_fishing');
+  assert.equal(hubFloor.rooms.hub_fishing.doors.E.target, 'hub');
+  assert.equal(hubFloor.rooms.hub.doors.E.target, 'hub_citadel');
+  assert.equal(hubFloor.rooms.hub_citadel.doors.W.target, 'hub');
+  assert.equal(hubFloor.rooms.hub.doors.S.target, 'hub_kitchen');
+  assert.equal(hubFloor.rooms.hub_kitchen.doors.N.target, 'hub');
+  assert.equal(hubFloor.rooms.hub_fishing.swimFish.length, 7);
+  assert.equal(hubFloor.rooms.hub_citadel.pedestals.filter((pd) => pd.npcType === 'citadel_plot').length, 18);
+
+  // Backward-compatible single room helper
+  const singleHub = XLY.Hub.createHubRoom(false);
+  assert.ok(singleHub.pedestals.some((pd) => pd.id === 'hub_city'));
+  assert.ok(singleHub.pedestals.some((pd) => pd.id === 'hub_leisure'));
+
+  // 2) Live On-Canvas Fishing state machine + spot weighting + loot orbs
+  const p = XLY.Combat.createPlayer(save, 'normal');
+  const st = {
+    mode: 'hub', hubZoneKey: 'hub_fishing', difficulty: 'normal', time: 1.0, shake: 0,
+    camKickX: 0, camKickY: 0, floor: hubFloor, currentRoom: hubFloor.rooms.hub_fishing,
+    player: p, fishing: null, cooking: null, kitchenPrep: { mealId: null, spiced: false },
+    fishingBaitLeft: 1, lootOrbs: [], worldAnims: [], zoneTransition: null,
+    floatingTexts: [], particles: [], rings: [], beams: [], slashes: [], shells: [],
+    fx: [], hazards: [], telegraphs: [], bombs: [], turrets: [], wells: [], input: {}
+  };
+  const spot = hubFloor.rooms.hub_fishing.pedestals.find((pd) => pd.spotType === 'abyss');
+  assert.ok(spot && XLY.Hub.startFishing(st, spot));
+  assert.equal(st.fishingBaitLeft, 0, 'Casting should consume 1 glowing bait');
+  assert.equal(st.fishing.phase, 'casting');
+  XLY.Hub.updateHubWorld(st, 0.05);
+  for (let i = 0; i < 12; i++) XLY.Hub.updateHubWorld(st, 0.05);
+  assert.equal(st.fishing.phase, 'waiting');
+  for (let i = 0; i < 60 && st.fishing.phase === 'waiting'; i++) XLY.Hub.updateHubWorld(st, 0.05);
+  assert.equal(st.fishing.phase, 'bite');
+  assert.equal(XLY.Hub.handleActivityAction(st), true);
+  assert.equal(st.fishing.phase, 'reeling');
+  assert.equal(st.fishing.earlyHookBonus, true);
+  st.fishing.cursor = 50; // Dead-center golden perfect catch
+  assert.equal(XLY.Hub.handleActivityAction(st), true);
+  assert.equal(st.fishing.phase, 'catch_reveal');
+  assert.equal(st.fishing.catchResult.ok, true);
+  assert.ok(st.lootOrbs.length >= 1, 'Catching fish should spawn magnetized loot orbs');
+
+  // 3) Live On-Canvas Cooking state machine (prep + spice + 2x perfect flip)
+  st.fishing = null;
+  st.hubZoneKey = 'hub_kitchen';
+  st.currentRoom = hubFloor.rooms.hub_kitchen;
+  XLY.Indie.ensureIndie(save).ingredients = 12;
+  const faithBeforeCook = XLY.City.ensureCity(save).resources.faith;
+  assert.equal(XLY.Hub.selectKitchenMeal(st, 'meal_crimson_pot').ok, true);
+  assert.equal(XLY.Hub.grabKitchenSpice(st), true);
+  assert.equal(XLY.Hub.startCooking(st).ok, true);
+  assert.equal(st.cooking.phase, 'toss_in');
+  for (let i = 0; i < 18 && st.cooking.phase === 'toss_in'; i++) XLY.Hub.updateHubWorld(st, 0.05);
+  assert.equal(st.cooking.phase, 'simmer_flip');
+  st.cooking.cursor = 50;
+  XLY.Hub.handleActivityAction(st);
+  assert.equal(st.cooking.stage, 2);
+  st.cooking.cursor = 50;
+  XLY.Hub.handleActivityAction(st);
+  assert.equal(st.cooking.phase, 'plate_reveal');
+  assert.equal(st.cooking.result.ok, true);
+  assert.equal(st.cooking.result.perfect, true);
+  assert.equal(XLY.Indie.ensureIndie(save).activeMeal.badge, '★特级');
+  assert.ok(XLY.City.ensureCity(save).resources.faith >= faithBeforeCook + 12, 'Spiced perfect meal must grant +12 faith bonus');
+
+  // 4) Live In-World Citadel Plaza actions (build, upgrade, harvest, inspire, ritual)
+  st.cooking = null;
+  st.hubZoneKey = 'hub_citadel';
+  st.currentRoom = hubFloor.rooms.hub_citadel;
+  XLY.City.addResources(save, { wood: 200, alloy: 200, crystal: 80, faith: 100 });
+  assert.equal(XLY.Hub.buildPlotInWorld(st, 0, 'war_armory').ok, true);
+  assert.equal(XLY.Hub.upgradePlotInWorld(st, 0).ok, true);
+  assert.ok(st.worldAnims.some((a) => a.kind === 'build_hammer'), 'Building/upgrading should spawn hammer animation');
+  const surv = st.currentRoom.citadelSurvivors[0];
+  assert.ok(surv && XLY.Hub.inspireSurvivorInWorld(st, surv));
+  assert.ok(surv.hopTimer > 0 && surv.speech.length > 0);
+  XLY.City.ensureCity(save).pendingCycles = 2;
+  assert.equal(XLY.Hub.harvestInWorld(st).ok, true);
+  assert.equal(XLY.Hub.channelRitualInWorld(st, 'blood_feast').ok, true);
+  assert.ok(st.worldAnims.some((a) => a.kind === 'ritual_channel'), 'Ritual should spawn celestial beam animation');
+
+  // 5) Headless Canvas 2D smoke test across ALL 4 Hub zones + active overlays & zone transition wipe
+  const noopGrad = () => ({ addColorStop() {} });
+  const mockCtx = {
+    canvas: { width: 1088, height: 704 },
+    save() {}, restore() {}, translate() {}, scale() {}, rotate() {}, setTransform() {},
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, quadraticCurveTo() {}, arc() {}, ellipse() {},
+    fill() {}, stroke() {}, fillRect() {}, strokeRect() {}, clearRect() {}, setLineDash() {},
+    fillText() {}, strokeText() {}, drawImage() {}, measureText: (t) => ({ width: String(t || '').length * 10 }),
+    createLinearGradient: noopGrad, createRadialGradient: noopGrad
+  };
+  for (const zk of ['hub', 'hub_fishing', 'hub_kitchen', 'hub_citadel']) {
+    st.hubZoneKey = zk;
+    st.currentRoom = hubFloor.rooms[zk];
+    st.zoneTransition = { timer: 0.25, duration: 1.0, title: zk, sub: '测试', color: '#fde047' };
+    if (zk === 'hub_fishing') {
+      st.fishing = { phase: 'reeling', bobX: 300, bobY: 350, cursor: 50, goldHalf: 8, goodHalf: 20, baitActive: true };
+      st.cooking = null;
+    } else if (zk === 'hub_kitchen') {
+      st.fishing = null;
+      st.kitchenPrep = { mealId: 'meal_crimson_pot', spiced: true };
+      st.cooking = { phase: 'simmer_flip', potX: 544, potY: 348, fromX: 460, fromY: 348, cursor: 50, zoneHalf: 18, stage: 1, totalStages: 2, meal: XLY.Indie.MEALS[0], timer: 0.3 };
+    } else {
+      st.fishing = null;
+      st.cooking = null;
+    }
+    XLY.Renderer.renderGame(mockCtx, st, 2.0);
+  }
+
+  // 6) Verify HTML & CSS markers for 4-zone Hub, World Action Dock & Motion Choreography
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  for (const m of ['id="world-action-dock"', 'id="btn-hub-plaza"', 'id="btn-hub-kitchen"', 'id="btn-city-goto-map"', 'id="btn-leisure-goto-fish"', 'id="btn-leisure-goto-cook"', '?v=20270102e"']) {
+    assert.ok(html.includes(m), `Missing HTML marker ${m}`);
+  }
+  const css = fs.readFileSync(path.join(ROOT, 'css/style.css'), 'utf8');
+  for (const m of ['modalSpringIn', 'dockSlideUp', 'hudPop', '.ui-ripple', '.world-action-dock', '.hub-zone-active', 'prefers-reduced-motion']) {
+    assert.ok(css.includes(m), `Missing CSS marker ${m}`);
+  }
+
+  XLY.Save.reset();
+});
+
 console.log(`\nALL ${passed} TEST SUITES PASSED!`);

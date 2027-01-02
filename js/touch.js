@@ -757,23 +757,40 @@
     }
 
     if (elBtnInteract) {
-      const nearest = XLY.Combat.findNearestInteractable(state);
-      if (nearest) {
+      const activityOn = Boolean(XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state));
+      if (activityOn) {
         elBtnInteract.classList.remove('hidden');
+        elBtnInteract.classList.add('ready');
         const lbl = elBtnInteract.querySelector('.tbtn-label');
         if (lbl) {
-          if (nearest.kind === 'portal') {
-            lbl.textContent = nearest.obj.isBossVictory ? '结算' : '传送';
-          } else if (nearest.kind === 'prop') {
-            lbl.textContent = nearest.obj.type === 'locked_chest'
-              ? '开锁'
-              : (nearest.obj.type === 'warp_beacon' ? '折跃' : '触发');
-          } else {
-            lbl.textContent = nearest.obj.price ? '购买' : '拾取';
+          if (state.fishing) {
+            lbl.textContent = state.fishing.phase === 'bite' ? '咬钩!' : (state.fishing.phase === 'reeling' ? '提竿!' : '收线');
+          } else if (state.cooking) {
+            lbl.textContent = state.cooking.phase === 'simmer_flip' ? '翻炒!' : '出锅';
           }
         }
       } else {
-        elBtnInteract.classList.add('hidden');
+        elBtnInteract.classList.remove('ready');
+        const nearest = XLY.Combat.findNearestInteractable(state);
+        if (nearest) {
+          elBtnInteract.classList.remove('hidden');
+          const lbl = elBtnInteract.querySelector('.tbtn-label');
+          if (lbl) {
+            if (nearest.kind === 'portal') {
+              lbl.textContent = nearest.obj.isBossVictory ? '结算' : '传送';
+            } else if (nearest.kind === 'survivor') {
+              lbl.textContent = '鼓舞';
+            } else if (nearest.kind === 'prop') {
+              lbl.textContent = nearest.obj.type === 'locked_chest'
+                ? '开锁'
+                : (nearest.obj.type === 'warp_beacon' ? '折跃' : '触发');
+            } else {
+              lbl.textContent = nearest.obj.price ? '购买' : (nearest.obj.npcType === 'fish_spot' ? '抛竿' : (nearest.obj.npcType === 'cauldron' ? '开火' : (nearest.obj.npcType === 'citadel_plot' ? '建造' : '拾取')));
+            }
+          }
+        } else {
+          elBtnInteract.classList.add('hidden');
+        }
       }
     }
   }

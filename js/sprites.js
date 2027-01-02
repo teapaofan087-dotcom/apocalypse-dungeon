@@ -232,9 +232,105 @@
       ctx.strokeStyle = '#fde68a';
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(0, 18, 98, 0, Math.PI * 2); ctx.stroke();
+      // Directional stone paths toward West (Fishing), East (Citadel), South (Kitchen)
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.22)';
+      ctx.fillRect(-480, -28, 355, 56);
+      ctx.fillRect(125, -28, 355, 56);
+      ctx.fillRect(-32, 138, 64, 155);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
       ctx.fillRect(-355, -26, 130, 260);
       ctx.fillRect(225, -110, 145, 290);
+    } else if (room.type === 'hub_fishing') {
+      // Warm wooden pier deck floor on the eastern half (cols 9..15)
+      ctx.restore();
+      ctx.save();
+      for (let r = C.MIN_ROW; r <= C.MAX_ROW; r++) {
+        for (let c = 9; c <= C.MAX_COL; c++) {
+          const x = c * ts;
+          const y = r * ts;
+          ctx.fillStyle = (r + c) % 2 === 0 ? '#3b2618' : '#322014';
+          ctx.fillRect(x, y, ts, ts);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(x, y + 15, ts, 2);
+          ctx.fillRect(x, y + 31, ts, 2);
+          ctx.fillRect(x, y + 47, ts, 2);
+          ctx.fillRect(x, y + 62, ts, 2);
+        }
+      }
+      // 3 wooden jetties jutting into the bioluminescent river
+      [2, 5, 8].forEach((pr) => {
+        for (let c = 6; c <= 8; c++) {
+          const x = c * ts;
+          const y = pr * ts;
+          ctx.fillStyle = '#4e331f';
+          ctx.fillRect(x, y + 6, ts, ts - 12);
+          ctx.strokeStyle = '#78350f';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 7, ts - 2, ts - 14);
+          ctx.fillStyle = 'rgba(0,0,0,0.28)';
+          for (let px = 12; px < ts; px += 14) {
+            ctx.fillRect(x + px, y + 7, 2, ts - 14);
+          }
+          // Pier posts at western tips
+          if (c === 6) {
+            ctx.fillStyle = '#291a10';
+            ctx.strokeStyle = '#d97706';
+            ctx.lineWidth = 1.6;
+            ctx.fillRect(x + 2, y + 2, 10, 12);
+            ctx.strokeRect(x + 2, y + 2, 10, 12);
+            ctx.fillRect(x + 2, y + ts - 14, 10, 12);
+            ctx.strokeRect(x + 2, y + ts - 14, 10, 12);
+            // Swaying warm pier lantern glow
+            const lg = ctx.createRadialGradient(x + 7, y + 8, 2, x + 7, y + 8, 34);
+            lg.addColorStop(0, pr === 8 ? 'rgba(192,132,252,0.55)' : 'rgba(253,224,71,0.5)');
+            lg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = lg;
+            ctx.beginPath(); ctx.arc(x + 7, y + 8, 34, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      });
+      // Deck edge railing glow along col 9
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.35)';
+      ctx.fillRect(9 * ts - 3, ts, 5, (C.MAX_ROW - C.MIN_ROW + 1) * ts);
+      ctx.save();
+    } else if (room.type === 'hub_kitchen') {
+      // Cozy tavern stone-and-timber kitchen floor with warm central hearth rug
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(120, 53, 15, 0.32)';
+      ctx.fillRect(-430, -240, 860, 480);
+      // Checkered prep mats on left & dining carpet on right
+      ctx.fillStyle = 'rgba(217, 119, 6, 0.16)';
+      ctx.fillRect(-385, -155, 175, 310);
+      ctx.fillStyle = 'rgba(185, 28, 28, 0.24)';
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.5)';
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(200, -145, 210, 290);
+      ctx.strokeRect(200, -145, 210, 290);
+      // Central stone hearth pad under giant cauldron
+      const hg = ctx.createRadialGradient(0, -4, 18, 0, -4, 180);
+      hg.addColorStop(0, 'rgba(251, 146, 60, 0.32)');
+      hg.addColorStop(0.55, 'rgba(234, 88, 12, 0.12)');
+      hg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = hg;
+      ctx.beginPath(); ctx.arc(0, -4, 180, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#292524';
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -4, 92, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else if (room.type === 'hub_citadel') {
+      // Cobblestone settlement plaza avenues linking all 18 plots + Altar + Gates
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.55)';
+      ctx.fillRect(-460, -252, 920, 504);
+      // Stone cross-roads
+      ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+      ctx.fillRect(-460, -76, 920, 44);
+      ctx.fillRect(-460, 92, 920, 44);
+      ctx.fillRect(-28, -252, 56, 504);
+      // Subtle crest medallion in plaza center
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.35)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(0, -54, 48, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
 
@@ -284,19 +380,44 @@
           ctx.lineWidth = 2;
           ctx.strokeRect(x + 2, y + 2, ts - 4, ts - 4);
         } else if (t === C.TILE.PIT) {
-          ctx.fillStyle = '#03020a';
-          ctx.fillRect(x, y, ts, ts);
-          ctx.strokeStyle = p.wallTrim;
-          ctx.globalAlpha = 0.38;
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x + 2, y + 2, ts - 4, ts - 4);
-          ctx.globalAlpha = 1;
-          // Star glint inside abyss
-          ctx.fillStyle = '#a5b4fc';
-          ctx.globalAlpha = 0.3 + 0.4 * Math.sin(time * 2 + c * 3 + r);
-          ctx.fillRect(x + 18, y + 24, 2, 2);
-          ctx.fillRect(x + 46, y + 40, 2, 2);
-          ctx.globalAlpha = 1;
+          if (room.type === 'hub_fishing') {
+            // Animated bioluminescent subterranean river water
+            const wave = Math.sin(time * 2.2 + c * 0.7 + r * 0.5);
+            const depthShade = c <= 3 ? '#072238' : (c <= 5 ? '#0a334e' : '#0f4463');
+            ctx.fillStyle = depthShade;
+            ctx.fillRect(x, y, ts, ts);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+            ctx.fillRect(x, y + 18 + wave * 6, ts, 5);
+            ctx.fillRect(x + 10, y + 42 - wave * 5, ts - 20, 3);
+            // Abyss vortex swirl near bottom-left fishing spot
+            if (r >= 7 && r <= 9 && c >= 3 && c <= 5) {
+              const cxW = 4.6 * ts;
+              const cyW = 8.4 * ts;
+              if (Math.hypot(x + 32 - cxW, y + 32 - cyW) < 95) {
+                ctx.fillStyle = 'rgba(168, 85, 247, 0.18)';
+                ctx.fillRect(x, y, ts, ts);
+              }
+            }
+            // Soft shoreline foam along eastern dry deck boundary
+            if (c === 8) {
+              ctx.fillStyle = 'rgba(186, 230, 253, 0.35)';
+              ctx.fillRect(x + ts - 4, y, 4, ts);
+            }
+          } else {
+            ctx.fillStyle = '#03020a';
+            ctx.fillRect(x, y, ts, ts);
+            ctx.strokeStyle = p.wallTrim;
+            ctx.globalAlpha = 0.38;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 2, y + 2, ts - 4, ts - 4);
+            ctx.globalAlpha = 1;
+            // Star glint inside abyss
+            ctx.fillStyle = '#a5b4fc';
+            ctx.globalAlpha = 0.3 + 0.4 * Math.sin(time * 2 + c * 3 + r);
+            ctx.fillRect(x + 18, y + 24, 2, 2);
+            ctx.fillRect(x + 46, y + 40, 2, 2);
+            ctx.globalAlpha = 1;
+          }
         } else if (t === C.TILE.SPIKE) {
           const active = Math.sin(time * 2.1) > 0.15;
           ctx.fillStyle = '#1f2937';
@@ -401,6 +522,10 @@
         : info.type === 'treasure' ? '#fbbf24'
         : info.type === 'shop' ? '#38bdf8'
         : info.type === 'altar' ? '#a855f7'
+        : info.type === 'hub_fishing' ? '#38bdf8'
+        : info.type === 'hub_kitchen' ? '#fb923c'
+        : info.type === 'hub_citadel' ? '#fde047'
+        : info.type === 'hub' ? '#f59e0b'
         : p.wallTrim;
 
       ctx.save();
@@ -431,17 +556,39 @@
         }
       }
 
-      // Boss skull icon / Treasure diamond badge
+      // Boss skull icon / Treasure diamond badge / Hub zone signposts
       ctx.globalAlpha = 1;
       ctx.fillStyle = frameColor;
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      if (info.type === 'boss') ctx.fillText('', x + 32, y + 32);
-      else if (info.type === 'treasure') ctx.fillText('', x + 32, y + 32);
+      if (info.type === 'boss') ctx.fillText('☠', x + 32, y + 32);
+      else if (info.type === 'treasure') ctx.fillText('◆', x + 32, y + 32);
       else if (info.type === 'shop') ctx.fillText('$', x + 32, y + 32);
-      else if (info.type === 'altar') ctx.fillText('', x + 32, y + 32);
+      else if (info.type === 'altar') ctx.fillText('✦', x + 32, y + 32);
+      else if (info.type === 'hub_fishing') ctx.fillText('🎣', x + 32, y + 32);
+      else if (info.type === 'hub_kitchen') ctx.fillText('🍲', x + 32, y + 32);
+      else if (info.type === 'hub_citadel') ctx.fillText('🏰', x + 32, y + 32);
+      else if (info.type === 'hub') ctx.fillText('🏕', x + 32, y + 32);
       else if (info.secret) ctx.fillText('?', x + 32, y + 32);
+
+      // Animated directional signpost ribbon for Hub zone doorways
+      if (info.label && (info.type === 'hub_fishing' || info.type === 'hub_kitchen' || info.type === 'hub_citadel' || info.type === 'hub')) {
+        const pulse = Math.sin(time * 4.5) * 3;
+        const sx = dir === 'W' ? x + 86 + pulse : (dir === 'E' ? x - 22 - pulse : x + 32);
+        const sy = dir === 'S' ? y - 16 - pulse * 0.5 : (dir === 'N' ? y + 80 + pulse * 0.5 : y + 32);
+        const arrow = dir === 'W' ? '← ' : (dir === 'E' ? ' →' : (dir === 'S' ? '↓ ' : '↑ '));
+        const txt = dir === 'E' ? `${info.label}${arrow}` : `${arrow}${info.label}`;
+        ctx.font = 'bold 11.5px "Microsoft YaHei", sans-serif';
+        const tw = Math.max(66, (ctx.measureText ? ctx.measureText(txt).width : txt.length * 12) + 16);
+        ctx.fillStyle = 'rgba(10, 14, 24, 0.88)';
+        ctx.strokeStyle = frameColor;
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(sx - tw / 2, sy - 11, tw, 22);
+        ctx.strokeRect(sx - tw / 2, sy - 11, tw, 22);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillText(txt, sx, sy);
+      }
       ctx.restore();
     });
   }
@@ -2351,7 +2498,7 @@
       ctx.save();
       ctx.globalAlpha = 1;
       ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
-      const tw = ctx.measureText(prop.label).width + 14;
+      const tw = (ctx.measureText ? ctx.measureText(prop.label).width : String(prop.label).length * 12) + 14;
       ctx.fillStyle = 'rgba(10, 14, 24, 0.9)';
       ctx.strokeStyle = prop.color || '#fbbf24';
       ctx.lineWidth = 1.5;
@@ -2370,15 +2517,24 @@
     ctx.save();
     ctx.translate(ped.x, ped.y);
 
+    // Elastic squash-and-stretch feedback on interaction
+    if (ped.bounceTimer && ped.bounceTimer > 0) {
+      const bt = ped.bounceTimer;
+      const sx = 1 + Math.sin(bt * 28) * Math.min(0.24, bt * 0.6);
+      const sy = 1 - Math.sin(bt * 28) * Math.min(0.2, bt * 0.5);
+      ctx.scale(sx, sy);
+    }
+
     if (ped.isHubStation) {
       const col = ped.color || '#fbbf24';
       const bob = Math.sin(time * 3.5 + ped.x * 0.05) * 2.5;
       ctx.fillStyle = 'rgba(0,0,0,0.45)';
       ctx.beginPath(); ctx.ellipse(0, 18, 28, 11, 0, 0, Math.PI * 2); ctx.fill();
       if (highlighted) {
+        const hr = 34 + Math.sin(time * 8) * 3;
         ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(0, 14, 34, 15, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, 14, hr, hr * 0.44, 0, 0, Math.PI * 2); ctx.stroke();
       }
       if (ped.npcType === 'gate' || ped.npcType === 'continue_gate') {
         const g = ctx.createRadialGradient(0, -6, 6, 0, -6, 46);
@@ -2404,6 +2560,172 @@
         ctx.fillStyle = '#a7f3d0';
         ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
         ctx.fillText('ID', 0, -6);
+      } else if (ped.npcType === 'fish_spot') {
+        // Pier fishing bollard + glowing animated water lure indicator
+        ctx.fillStyle = '#3b2618';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(-12, -16, 24, 28);
+        ctx.strokeRect(-12, -16, 24, 28);
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(0, -18 + bob * 0.6, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#e0f2fe';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(-44, 0, 14 + Math.sin(time * 4) * 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(ped.spotType === 'abyss' ? '🌀' : (ped.spotType === 'deep' ? '⚓' : '🎣'), 0, -2);
+      } else if (ped.npcType === 'bait_crate') {
+        ctx.fillStyle = '#451a03';
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-20, -14, 40, 28);
+        ctx.strokeRect(-20, -14, 40, 28);
+        ctx.font = '19px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('✨', 0, -4 + bob * 0.4);
+        // Floating golden fireflies
+        for (let k = 0; k < 3; k++) {
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(Math.sin(time * 4 + k * 2) * 18, -18 + Math.cos(time * 3 + k) * 6, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (ped.npcType === 'fish_bucket') {
+        ctx.fillStyle = '#1e3a5f';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(0, -2, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🪣', 0, -4);
+      } else if (ped.npcType === 'pantry') {
+        ctx.fillStyle = '#5c2d16';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(-26, -18, 52, 32);
+        ctx.strokeRect(-26, -18, 52, 32);
+        ctx.font = '18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🥩', -10, -4);
+        ctx.fillText('🐟', 11, -3);
+      } else if (ped.npcType === 'spice_rack') {
+        ctx.fillStyle = '#4c1d24';
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(-24, -18, 48, 32);
+        ctx.strokeRect(-24, -18, 48, 32);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(-16, -11, 8, 16);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(-4, -11, 8, 16);
+        ctx.fillStyle = '#34d399'; ctx.fillRect(8, -11, 8, 16);
+      } else if (ped.npcType === 'cauldron') {
+        // Giant iron cauldron over animated brick hearth fire
+        const flicker = 0.8 + 0.25 * Math.sin(time * 12);
+        const fg = ctx.createRadialGradient(0, 6, 4, 0, 6, 52 * flicker);
+        fg.addColorStop(0, 'rgba(253, 224, 71, 0.72)');
+        fg.addColorStop(0.5, 'rgba(234, 88, 12, 0.35)');
+        fg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.arc(0, 6, 52 * flicker, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#7c2d12';
+        ctx.fillRect(-28, 4, 56, 16);
+        ctx.fillStyle = '#18181b';
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, -4, 28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath(); ctx.ellipse(0, -10, 22, 10, 0, 0, Math.PI * 2); ctx.fill();
+        // Rising steam puffs
+        for (let k = 0; k < 3; k++) {
+          const st = (time * 0.9 + k * 0.33) % 1;
+          ctx.fillStyle = `rgba(255,255,255,${(1 - st) * 0.42})`;
+          ctx.beginPath(); ctx.arc(Math.sin(time * 3 + k) * 10, -18 - st * 30, 5 + st * 9, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🍲', 0, -6 + bob * 0.3);
+      } else if (ped.npcType === 'banquet_table') {
+        ctx.fillStyle = '#5c3317';
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(-34, -18, 68, 36);
+        ctx.strokeRect(-34, -18, 68, 36);
+        ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🍽', 0, -2);
+      } else if (ped.npcType === 'cookbook' || ped.npcType === 'blueprint_board') {
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(-20, -22, 40, 34);
+        ctx.strokeRect(-20, -22, 40, 34);
+        ctx.font = '20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(ped.npcType === 'cookbook' ? '📖' : '📋', 0, -5);
+      } else if (ped.npcType === 'citadel_plot') {
+        if (ped.built) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 3.5 + ped.plotIdx);
+          ctx.fillStyle = '#131826';
+          ctx.strokeStyle = ped.built.color || '#fde047';
+          ctx.lineWidth = 2.4 + ped.built.level * 0.6;
+          ctx.fillRect(-32, -22, 64, 42);
+          ctx.strokeRect(-32, -22, 64, 42);
+          ctx.fillStyle = ped.built.color || '#fde047';
+          ctx.globalAlpha = 0.2 + 0.16 * pulse;
+          ctx.beginPath(); ctx.arc(0, -4, 24 + ped.built.level * 4, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(ped.built.icon, 0, -4 + bob * 0.35);
+          ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
+          ctx.fillStyle = '#fde047';
+          ctx.fillText('★'.repeat(ped.built.level), 0, 26);
+        } else {
+          // Empty glowing dashed cyan blueprint hologram pad
+          ctx.save();
+          ctx.setLineDash([7, 5]);
+          ctx.strokeStyle = highlighted ? '#fde047' : 'rgba(56, 189, 248, 0.55)';
+          ctx.lineWidth = highlighted ? 2.6 : 1.8;
+          ctx.fillStyle = highlighted ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 23, 42, 0.42)';
+          ctx.fillRect(-30, -20, 60, 38);
+          ctx.strokeRect(-30, -20, 60, 38);
+          ctx.setLineDash([]);
+          ctx.font = 'bold 20px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = highlighted ? '#fde047' : 'rgba(125, 211, 252, 0.72)';
+          ctx.fillText('+', 0, -2);
+          ctx.restore();
+        }
+      } else if (ped.npcType === 'harvest_crate') {
+        const hasLoot = (ped.pendingCycles || 0) > 0;
+        if (hasLoot) {
+          const hg = ctx.createRadialGradient(0, -4, 6, 0, -4, 42);
+          hg.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
+          hg.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath(); ctx.arc(0, -4, 42, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#451a03';
+        ctx.strokeStyle = hasLoot ? '#fde047' : '#d97706';
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(-24, -18, 48, 34);
+        ctx.strokeRect(-24, -18, 48, 34);
+        ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('📦', 0, -2 + (hasLoot ? bob : 0));
+      } else if (ped.npcType === 'expedition_gate') {
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.fillRect(-22, -26, 44, 42);
+        ctx.strokeRect(-22, -26, 44, 42);
+        ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🧭', 0, -6 + bob * 0.4);
+      } else if (ped.npcType === 'ritual_altar') {
+        const ag = ctx.createRadialGradient(0, -4, 4, 0, -4, 52);
+        ag.addColorStop(0, 'rgba(192, 132, 252, 0.72)');
+        ag.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = ag;
+        ctx.beginPath(); ctx.arc(0, -4, 52, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.rotate(time * 1.4);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.arc(0, -4, 28, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+        ctx.font = '24px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🔥', 0, -5 + bob * 0.5);
       } else {
         ctx.fillStyle = ped.npcType === 'instructor' ? '#3b0f18' : (ped.npcType === 'quartermaster' ? '#064e3b' : '#1e293b');
         ctx.strokeStyle = col;
@@ -2422,17 +2744,35 @@
         ctx.fillStyle = col;
         ctx.fillRect(-5, -20 + bob, 3, 2.5);
         ctx.fillRect(2, -20 + bob, 3, 2.5);
-        const icon = ped.npcType === 'blacksmith' ? '' : (ped.npcType === 'armorer' ? '' : (ped.npcType === 'instructor' ? '' : (ped.npcType === 'quartermaster' ? '' : '')));
-        ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText(icon, 20, -12 + bob);
+        const iconMap = {
+          blacksmith: '⚒', armorer: '🔫', instructor: '⚔', quartermaster: '📦',
+          archivist: '📜', angler: '🎣', chef: '🍳', architect: '🏰'
+        };
+        const icon = iconMap[ped.npcType] || '';
+        if (icon) {
+          ctx.font = '14px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(icon, 20, -12 + bob);
+        }
       }
-      ctx.font = 'bold 11px sans-serif';
+      ctx.font = 'bold 11px "Microsoft YaHei", sans-serif';
       ctx.textAlign = 'center';
       ctx.strokeStyle = 'rgba(0,0,0,0.85)';
       ctx.lineWidth = 3;
       ctx.strokeText(ped.label, 0, -40 + bob * 0.4);
       ctx.fillStyle = highlighted ? '#fde047' : '#f8fafc';
       ctx.fillText(ped.label, 0, -40 + bob * 0.4);
+      // Floating pulsing [E] keycap indicator when highlighted
+      if (highlighted) {
+        const ey = -58 + Math.sin(time * 9) * 3;
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.fillRect(-11, ey - 9, 22, 18);
+        ctx.strokeRect(-11, ey - 9, 22, 18);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 11px sans-serif';
+        ctx.fillText('E', 0, ey + 1);
+      }
       ctx.restore();
       return;
     }
@@ -2468,9 +2808,9 @@
       icon = w.icon;
       title = w.name;
     } else if (ped.kind === 'camp_heal') {
-      icon = '';
+      icon = '🔥';
     } else if (ped.kind === 'camp_forge') {
-      icon = '';
+      icon = '⚒';
     } else if (ped.kind === 'heal_bundle') {
       icon = '✚';
     }
@@ -2527,12 +2867,12 @@
       ctx.fillStyle = '#ef4444';
       ctx.font = 'bold 18px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('', 0, 0);
+      ctx.fillText('❤', 0, 0);
     } else if (pk.kind === 'shield') {
       ctx.fillStyle = '#38bdf8';
       ctx.font = 'bold 18px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('', 0, 0);
+      ctx.fillText('🛡', 0, 0);
     } else if (pk.kind === 'bomb') {
       ctx.fillStyle = '#1e293b';
       ctx.strokeStyle = '#fb923c';
@@ -2542,7 +2882,7 @@
       ctx.fillStyle = '#fde047';
       ctx.font = 'bold 16px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('', 0, 0);
+      ctx.fillText('🔑', 0, 0);
     } else if (pk.kind === 'shard') {
       ctx.fillStyle = '#c084fc';
       ctx.beginPath();

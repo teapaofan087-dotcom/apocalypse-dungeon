@@ -512,17 +512,55 @@
   }
 
   // Quality: 'perfect' (center gold zone), 'good' (cyan zone), 'miss'
-  function resolveFishCatch(saveData, quality) {
+  // Optional opts: { spotType: 'shallows' | 'deep' | 'abyss', baitActive: boolean }
+  function resolveFishCatch(saveData, quality, opts) {
     const ind = ensureIndie(saveData);
     if (quality === 'miss') {
       return { ok: false, message: '脱钩啦！看准亮区再拉竿试试！' };
     }
-    const pool = FISH_CATALOG.filter((f) => {
+    const o = opts || {};
+    const spotType = o.spotType || null;
+    const baitActive = Boolean(o.baitActive);
+    let pool = FISH_CATALOG.filter((f) => {
       if (quality === 'perfect') return f.rarity === 'epic' || f.rarity === 'legendary' || f.rarity === 'rare';
       return f.rarity === 'common' || f.rarity === 'rare' || f.rarity === 'epic';
     });
+    if (spotType) {
+      const weights = pool.map((f) => {
+        let w = 1;
+        if (spotType === 'shallows') {
+          if (f.id === 'glow_sardine') w = 4.5;
+          else if (f.id === 'rust_eel') w = 3.5;
+          else if (f.id === 'crimson_lobster') w = 2.6;
+          else if (f.id === 'clockwork_koi') w = quality === 'perfect' ? 2.2 : 0.7;
+          else if (f.id === 'void_leviathan') w = baitActive ? 0.35 : 0.1;
+          else w = 0.8;
+        } else if (spotType === 'deep') {
+          if (f.id === 'crimson_lobster' || f.id === 'clockwork_koi') w = 3.6;
+          else if (f.id === 'sunken_chest' || f.id === 'crystal_angler') w = 3.0;
+          else if (f.id === 'void_leviathan') w = quality === 'perfect' ? 1.4 : 0.4;
+          else w = 1.1;
+        } else if (spotType === 'abyss') {
+          if (f.id === 'crystal_angler') w = 4.0;
+          else if (f.id === 'clockwork_koi') w = 3.2;
+          else if (f.id === 'void_leviathan') w = (quality === 'perfect' ? 3.8 : 1.5) * (baitActive ? 1.9 : 1);
+          else if (f.id === 'sunken_chest') w = 3.4 * (baitActive ? 1.7 : 1);
+          else w = 0.7;
+        }
+        if (baitActive && (f.rarity === 'epic' || f.rarity === 'legendary')) w *= 1.45;
+        return w;
+      });
+      const total = weights.reduce((a, b) => a + b, 0);
+      let r = Math.random() * total;
+      let picked = pool[0];
+      for (let i = 0; i < pool.length; i++) {
+        r -= weights[i];
+        if (r <= 0) { picked = pool[i]; break; }
+      }
+      pool = [picked];
+    }
     const fish = pool[Math.floor(Math.random() * pool.length)] || FISH_CATALOG[0];
-    const ingGain = fish.ingredients + (quality === 'perfect' ? 2 : 0);
+    const ingGain = fish.ingredients + (quality === 'perfect' ? 2 : 0) + ((baitActive && quality === 'perfect') ? 1 : 0);
     ind.ingredients += ingGain;
     ind.totalFish = (ind.totalFish || 0) + 1;
     ind.fishCaught[fish.id] = (ind.fishCaught[fish.id] || 0) + 1;
@@ -531,33 +569,50 @@
       if (XLY.City) XLY.City.addResources(saveData, fish.bonus);
     }
     if (XLY.Save && XLY.Save.persist && saveData === XLY.Save.data) XLY.Save.persist(saveData);
-    return { ok: true, fish, quality, ingredientsGain: ingGain, bonus: fish.bonus || {} };
+    return { ok: true, fish, quality, spotType, baitActive, ingredientsGain: ingGain, bonus: fish.bonus || {} };
   }
 
-  function cookMeal(saveData, mealId) {
+  function cookMeal(saveData, mealId, opts) {
     const ind = ensureIndie(saveData);
     const meal = MEALS.find((m) => m.id === mealId);
     if (!meal) return { ok: false, error: '未知料理' };
     if ((ind.ingredients || 0) < meal.costIngredients) {
       return { ok: false, error: `鲜鱼食材不足（需 🍖${meal.costIngredients}，先去钓几条鱼吧！）` };
     }
-    ind.ingredients -= meal.costIngredients;
+    const o = opts || {};
+    const isPerfect = Boolean(o.perfect);
+    const isSpiced = Boolean(o.spiced);
+    const refunded = (isPerfect && meal.costIngredients >= 2) ? 1 : 0;
+    const faithBonus = isPerfect ? (isSpiced ? 12 : 8) : 0;
+
+    ind.ingredients -= (meal.costIngredients - refunded);
     ind.mealsCooked = (ind.mealsCooked || 0) + 1;
+    if (faithBonus > 0 && XLY.City) {
+      XLY.City.addResources(saveData, { faith: faithBonus });
+    }
     if (meal.instant) {
       if (XLY.City) {
         const city = XLY.City.ensureCity(saveData);
         for (const s of city.survivors) {
           s.mood = 100;
-          s.loyalty = Math.min(100, (s.loyalty || 70) + 15);
+          s.loyalty = Math.min(100, (s.loyalty || 70) + (isPerfect ? 20 : 15));
         }
         XLY.City.addResources(saveData, { faith: 25 });
       }
       if (XLY.Save && XLY.Save.persist && saveData === XLY.Save.data) XLY.Save.persist(saveData);
-      return { ok: true, meal, instant: true };
+      return { ok: true, meal, instant: true, perfect: isPerfect, faithBonus, refunded };
     }
-    ind.activeMeal = { id: meal.id, name: meal.name, icon: meal.icon, color: meal.color, desc: meal.desc };
+    ind.activeMeal = {
+      id: meal.id,
+      name: meal.name,
+      icon: meal.icon,
+      color: meal.color,
+      desc: meal.desc,
+      quality: isPerfect ? 'perfect' : 'normal',
+      badge: isPerfect ? '★特级' : ''
+    };
     if (XLY.Save && XLY.Save.persist && saveData === XLY.Save.data) XLY.Save.persist(saveData);
-    return { ok: true, meal };
+    return { ok: true, meal, instant: false, perfect: isPerfect, faithBonus, refunded };
   }
 
   function pickRandomEvent(seenIds) {

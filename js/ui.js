@@ -10,6 +10,13 @@
   let lastHeartsKey = '';
   let lastRelicsKey = '';
   let lastSynKey = '';
+  let lastHudCoins = null;
+  let lastHudBombs = null;
+  let lastHudKeys = null;
+  let lastHudShards = null;
+  let lastHubShards = null;
+  let lastActiveWeaponIdx = null;
+  let lastSkillReady = {};
   let activeChapterAct = 1;
   let selectedChapterId = 'vault';
   let sanctuaryCat = 'all';
@@ -394,6 +401,86 @@
     bannerTimer = setTimeout(() => el.classList.add('hidden'), 2800);
   }
 
+  function triggerHudPop(el, cls) {
+    if (!el || !el.classList) return;
+    const className = cls || 'hud-pop';
+    el.classList.remove(className);
+    void el.offsetWidth;
+    el.classList.add(className);
+  }
+
+  function applyCardStagger(container) {
+    if (!container || !container.children) return;
+    const list = Array.from(container.children);
+    list.forEach((child, idx) => {
+      if (!child || !child.style) return;
+      child.style.setProperty('--stagger-delay', `${Math.min(220, idx * 18)}ms`);
+      child.classList.add('motion-stagger-in');
+    });
+  }
+
+  function syncHubZoneBar(zoneKey) {
+    const map = {
+      hub: 'btn-hub-plaza',
+      hub_fishing: 'btn-hub-leisure',
+      hub_kitchen: 'btn-hub-kitchen',
+      hub_citadel: 'btn-hub-city'
+    };
+    Object.keys(map).forEach((zk) => {
+      const btn = $(map[zk]);
+      if (btn) btn.classList.toggle('hub-zone-active', zk === zoneKey);
+    });
+  }
+
+  function openWorldActionDock(title, sub, renderBodyFn) {
+    const dock = $('world-action-dock');
+    const titleEl = $('wad-title');
+    const subEl = $('wad-sub');
+    const bodyEl = $('wad-body');
+    if (!dock || !bodyEl) return;
+    if (titleEl) titleEl.textContent = title || '交互操作';
+    if (subEl) subEl.textContent = sub || '';
+    bodyEl.innerHTML = '';
+    if (typeof renderBodyFn === 'function') renderBodyFn(bodyEl);
+    applyCardStagger(bodyEl);
+    dock.classList.remove('hidden');
+    triggerHudPop(dock, 'dock-pop-in');
+  }
+
+  function closeWorldActionDock() {
+    const dock = $('world-action-dock');
+    if (dock) dock.classList.add('hidden');
+  }
+
+  function isWorldActionDockOpen() {
+    const dock = $('world-action-dock');
+    return Boolean(dock && dock.classList && !dock.classList.contains('hidden'));
+  }
+
+  function initInteractionMotion() {
+    if (typeof document === 'undefined' || !document.addEventListener) return;
+    document.addEventListener('pointerdown', (e) => {
+      const target = e.target && e.target.closest
+        ? e.target.closest('.btn-primary, .btn-secondary, .btn-accent, .mini-toggle-btn, .city-tab-btn, .codex-tab, .city-plot, .city-bcard, .boon-card, .bag-item, .char-card, .wad-card, .weapon-slot, .skill-box, .interact-prompt, .modal-close-x')
+        : null;
+      if (!target || target.disabled) return;
+      const rect = target.getBoundingClientRect ? target.getBoundingClientRect() : null;
+      if (!rect || rect.width <= 0 || rect.height <= 0) return;
+      const ripple = document.createElement('span');
+      ripple.className = 'ui-ripple';
+      const size = Math.max(rect.width, rect.height) * 1.4;
+      ripple.style.width = `${size}px`;
+      ripple.style.height = `${size}px`;
+      ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+      ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+      if (getComputedStyle && getComputedStyle(target).position === 'static') {
+        target.style.position = 'relative';
+      }
+      target.appendChild(ripple);
+      setTimeout(() => { if (ripple.parentNode) ripple.parentNode.removeChild(ripple); }, 520);
+    }, { passive: true });
+  }
+
   function updateHud(state) {
     const p = state.player;
     const room = state.currentRoom;
@@ -428,13 +515,25 @@
       ? `超载 ${p.overdriveTimer.toFixed(1)}s`
       : (p.entropy >= 100 ? (state.isTouchMode ? '可超载' : `${fmtKey(kb.overdrive)} 就绪`) : `熵能 ${Math.floor(p.entropy)}/100`);
 
-    $('hud-coins').textContent = p.coins;
-    $('hud-bombs').textContent = p.bombs;
-    $('hud-keys').textContent = p.keys;
-    $('hud-shards').textContent = p.runShards;
+    const coinsEl = $('hud-coins');
+    const bombsEl = $('hud-bombs');
+    const keysEl = $('hud-keys');
+    const shardsEl = $('hud-shards');
+    coinsEl.textContent = p.coins;
+    bombsEl.textContent = p.bombs;
+    keysEl.textContent = p.keys;
+    shardsEl.textContent = p.runShards;
+    if (lastHudCoins !== null && lastHudCoins !== p.coins) triggerHudPop(coinsEl);
+    if (lastHudBombs !== null && lastHudBombs !== p.bombs) triggerHudPop(bombsEl);
+    if (lastHudKeys !== null && lastHudKeys !== p.keys) triggerHudPop(keysEl);
+    if (lastHudShards !== null && lastHudShards !== p.runShards) triggerHudPop(shardsEl);
+    lastHudCoins = p.coins;
+    lastHudBombs = p.bombs;
+    lastHudKeys = p.keys;
+    lastHudShards = p.runShards;
 
     const biome = floor.biomeId === 'hub' ? { chapterLabel: '营地', name: '末世避难所' } : (XLY.BIOMES[floor.biomeId] || XLY.BIOMES.vault);
-    const typeName = { hub: '互动空间', start: '起点', combat: '战斗区', elite: '精英区', gauntlet: '竞技试炼', horde: '狂潮血战', shop: '黑市商铺', altar: '血之祭坛', campfire: '营地篝火', treasure: '遗物宝库', mystery: '未知裂隙', secret: '隐藏密室', boss: '领主殿堂' }[room.type] || room.type;
+    const typeName = { hub: '主广场', hub_fishing: '暗河钓港', hub_kitchen: '末世灶坊', hub_citadel: '聚落广场', start: '起点', combat: '战斗区', elite: '精英区', gauntlet: '竞技试炼', horde: '狂潮血战', shop: '黑市商铺', altar: '血之祭坛', campfire: '营地篝火', treasure: '遗物宝库', mystery: '未知裂隙', secret: '隐藏密室', boss: '领主殿堂' }[room.type] || room.type;
     const tagLabel = { bounty: ' · 赏金', volatile: ' · 爆破', sanctified: ' · 圣光', swarm: ' · 虫潮' }[room.roomTag] || '';
     $('hud-stage-label').textContent = state.isEndless
       ? `♾ 无尽第 ${state.endlessFloor || 1} 层 · ${biome.name} · ${typeName}${tagLabel}`
@@ -444,8 +543,16 @@
     if (hubBar) {
       hubBar.classList.toggle('hidden', state.mode !== 'hub');
       const hubShards = $('hub-shards-val');
-      if (hubShards) hubShards.textContent = String(XLY.Save.data.shards || 0);
-      if (state.mode === 'hub') syncQuestBanner();
+      if (hubShards) {
+        const curSh = XLY.Save.data.shards || 0;
+        hubShards.textContent = String(curSh);
+        if (lastHubShards !== null && lastHubShards !== curSh) triggerHudPop(hubShards);
+        lastHubShards = curSh;
+      }
+      if (state.mode === 'hub') {
+        syncQuestBanner();
+        syncHubZoneBar(state.hubZoneKey || room.type || 'hub');
+      }
     }
 
     // Floor mutator badge
@@ -515,6 +622,8 @@
     }
 
     // Weapons
+    const swapped = lastActiveWeaponIdx !== null && lastActiveWeaponIdx !== p.activeWeaponIdx;
+    lastActiveWeaponIdx = p.activeWeaponIdx;
     [0, 1].forEach((idx) => {
       const slot = $(`slot-weapon-${idx}`);
       const w = p.weapons[idx];
@@ -529,6 +638,7 @@
         slot.querySelector('.slot-name').textContent = '空槽位';
         slot.querySelector('.slot-type').textContent = idx === 0 ? '主手' : '副手';
       }
+      if (swapped && p.activeWeaponIdx === idx) triggerHudPop(slot, 'slot-swap-flash');
     });
 
     // Relics strip
@@ -580,6 +690,8 @@
       if (!box) return;
       box.querySelector('.skill-cd-overlay').style.height = `${Math.round(Math.max(0, Math.min(1, ratio)) * 100)}%`;
       box.classList.toggle('ready', Boolean(ready));
+      if (ready && lastSkillReady[id] === false) triggerHudPop(box, 'skill-ready-pop');
+      lastSkillReady[id] = Boolean(ready);
     };
     const pSk = XLY.SKILLS && XLY.SKILLS[p.primarySkillId || 'dragon_slash'];
     const slashBox = $('skill-slash');
@@ -616,8 +728,7 @@
     setSkillCd('skill-overdrive', p.overdriveTimer > 0 ? 0 : 1 - p.entropy / 100, p.entropy >= 100);
     setSkillCd('skill-bomb', p.bombs > 0 ? 0 : 1, p.bombs > 0);
 
-    // Context interact prompt (structured two-line card)
-    const nearest = XLY.Combat.findNearestInteractable(state);
+    // Context interact prompt (structured two-line card + live fishing/cooking/survivor prompts)
     const prompt = $('interact-prompt');
     const actHint = state.isTouchMode ? '点击' : fmtKey(kb.interact);
     const renderPrompt = (keyText, titleText, badgeText, descText) => {
@@ -625,43 +736,68 @@
       const desc = descText ? `<div class="ip-desc">${descText}</div>` : '';
       prompt.innerHTML = `<div class="ip-head"><span class="ip-key">${keyText}</span><span>${titleText}</span>${badge}</div>${desc}`;
     };
-    if (nearest) {
-      if (nearest.kind === 'portal') {
-        renderPrompt(
-          actHint,
-          nearest.obj.isBossVictory ? '开启章节结算 / 前往下一章' : '进入传送门',
-          nearest.obj.isBossVictory ? '通关' : '下一节点',
-          nearest.obj.isBossVictory ? '领主已被击溃，结算本局碎片并推进主线剧情。' : '展开远征路线图，挑选下一处要探索的地牢节点。'
-        );
-      } else if (nearest.kind === 'prop') {
-        const pr = nearest.obj;
-        if (pr.type === 'locked_chest') {
-          renderPrompt(actHint, '开启「上锁补给箱」', `钥匙 ${p.keys}/1`, '消耗 1 把钥匙开箱，掉落金币、补给并高概率开出遗物或武器。');
-        } else {
-          renderPrompt(actHint, `触发「${pr.label}」`, pr.shootable ? '可射击引爆' : '近距交互', pr.desc);
-        }
-      } else {
-        const ped = nearest.obj;
-        if (ped.isHubStation) {
-          renderPrompt(actHint, ped.label, '营地 NPC', ped.desc);
-        } else if (ped.blind) {
-          renderPrompt(actHint, '开启未知盲盒遗物', '???', '拾取前效果隐藏，高稀有遗物概率大幅提升。');
-        } else if (ped.kind === 'relic') {
-          const r = XLY.RELICS[ped.itemId];
-          const priceStr = ped.price ? (ped.currency === 'maxhp' ? `-${ped.price / 2} 心上限` : `$${ped.price}`) : '免费';
-          renderPrompt(actHint, `遗物「${r.name}」`, priceStr, r.tagline);
-        } else if (ped.kind === 'weapon') {
-          const w = XLY.WEAPONS[ped.itemId];
-          const priceStr = ped.price ? `$${ped.price}` : '免费';
-          renderPrompt(actHint, `武器「${w.name}」`, priceStr, w.typeLabel);
-        } else {
-          const priceStr = ped.price ? `$${ped.price}` : '';
-          renderPrompt(actHint, ped.label, priceStr, ped.desc);
-        }
+    const activityActive = Boolean(XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state));
+    if (activityActive) {
+      if (state.fishing) {
+        const f = state.fishing;
+        const msg = f.phase === 'bite' ? '咬钩啦！快拉竿！' : (f.phase === 'reeling' ? '瞄准金色完美区提竿！' : (f.phase === 'catch_reveal' ? '收竿查看渔获' : '等待鱼群咬钩…'));
+        renderPrompt(state.isTouchMode ? '点击' : 'E / 空格', msg, f.baitActive ? '✨ 诱饵加成' : f.spotLabel, '按 Esc 取消垂钓');
+      } else if (state.cooking) {
+        const ck = state.cooking;
+        const msg = ck.phase === 'simmer_flip' ? `翻炒火候 ${ck.stage}/${ck.totalStages}` : (ck.phase === 'plate_reveal' ? '盛盘出锅！' : '食材下锅爆香中…');
+        renderPrompt(state.isTouchMode ? '点击' : 'E / 空格', msg, ck.spiced ? '🌶 秘制香料' : ck.meal.name, '按 Esc 离开灶台');
       }
       prompt.classList.remove('hidden');
     } else {
-      prompt.classList.add('hidden');
+      const nearest = XLY.Combat.findNearestInteractable(state);
+      if (nearest) {
+        if (nearest.kind === 'portal') {
+          renderPrompt(
+            actHint,
+            nearest.obj.isBossVictory ? '开启章节结算 / 前往下一章' : '进入传送门',
+            nearest.obj.isBossVictory ? '通关' : '下一节点',
+            nearest.obj.isBossVictory ? '领主已被击溃，结算本局碎片并推进主线剧情。' : '展开远征路线图，挑选下一处要探索的地牢节点。'
+          );
+        } else if (nearest.kind === 'survivor') {
+          renderPrompt(
+            actHint,
+            `鼓舞「${nearest.obj.name}」`,
+            `士气 ${nearest.obj.mood}%`,
+            '摸头鼓舞提升士气与忠诚度，并收获 🙏 信念！'
+          );
+        } else if (nearest.kind === 'prop') {
+          const pr = nearest.obj;
+          if (pr.type === 'locked_chest') {
+            renderPrompt(actHint, '开启「上锁补给箱」', `钥匙 ${p.keys}/1`, '消耗 1 把钥匙开箱，掉落金币、补给并高概率开出遗物或武器。');
+          } else {
+            renderPrompt(actHint, `触发「${pr.label}」`, pr.shootable ? '可射击引爆' : '近距交互', pr.desc);
+          }
+        } else {
+          const ped = nearest.obj;
+          if (ped.isHubStation) {
+            const tag = ped.npcType === 'fish_spot' ? '暗河钓位'
+              : (ped.npcType === 'citadel_plot' ? (ped.built ? '已建地块' : '可建空地')
+              : (ped.npcType === 'cauldron' ? '灶台交互' : '营地设施'));
+            renderPrompt(actHint, ped.label, tag, ped.desc);
+          } else if (ped.blind) {
+            renderPrompt(actHint, '开启未知盲盒遗物', '???', '拾取前效果隐藏，高稀有遗物概率大幅提升。');
+          } else if (ped.kind === 'relic') {
+            const r = XLY.RELICS[ped.itemId];
+            const priceStr = ped.price ? (ped.currency === 'maxhp' ? `-${ped.price / 2} 心上限` : `$${ped.price}`) : '免费';
+            renderPrompt(actHint, `遗物「${r.name}」`, priceStr, r.tagline);
+          } else if (ped.kind === 'weapon') {
+            const w = XLY.WEAPONS[ped.itemId];
+            const priceStr = ped.price ? `$${ped.price}` : '免费';
+            renderPrompt(actHint, `武器「${w.name}」`, priceStr, w.typeLabel);
+          } else {
+            const priceStr = ped.price ? `$${ped.price}` : '';
+            renderPrompt(actHint, ped.label, priceStr, ped.desc);
+          }
+        }
+        prompt.classList.remove('hidden');
+      } else {
+        prompt.classList.add('hidden');
+      }
     }
 
     // Mute button icon & virtual touch button states
@@ -1527,6 +1663,7 @@
         grid.appendChild(cell);
       }
       gridWrap.appendChild(grid);
+      applyCardStagger(grid);
       body.appendChild(gridWrap);
 
       // 2) Inspector / Build Catalog for selected plot
@@ -1616,6 +1753,7 @@
           catalog.appendChild(card);
         }
         inspector.appendChild(catalog);
+        applyCardStagger(catalog);
       }
       body.appendChild(inspector);
     } else if (activeCityTab === 'folk') {
@@ -1788,6 +1926,7 @@
       });
       wrap.appendChild(card);
     }
+    applyCardStagger(wrap);
   }
 
   let activeLeisureTab = 'fish';
@@ -1859,6 +1998,7 @@
         fGrid.appendChild(card);
       }
       body.appendChild(fGrid);
+      applyCardStagger(fGrid);
     } else if (activeLeisureTab === 'cook') {
       if (ind.activeMeal) {
         const act = document.createElement('div');
@@ -1891,6 +2031,7 @@
         mGrid.appendChild(card);
       }
       body.appendChild(mGrid);
+      applyCardStagger(mGrid);
     } else {
       // Mythic Evolution Recipes + Indie Career Summary
       const cSum = XLY.City ? XLY.City.getCitadelSummary(save) : { level: 1, title: '荒原营地', builtCount: 0, survivorCount: 0 };
@@ -2229,6 +2370,12 @@
     renderEventModal,
     renderBagModal,
     setBagTab,
+    openWorldActionDock,
+    closeWorldActionDock,
+    isWorldActionDockOpen,
+    syncHubZoneBar,
+    applyCardStagger,
+    initInteractionMotion,
     syncQuestBanner,
     syncKeybindLabels,
     renderControlsModal,

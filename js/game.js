@@ -81,7 +81,16 @@
     bossKillCam: null,
     fishCursorPos: 50,
     fishCursorDir: 1,
-    seenRunEvents: []
+    seenRunEvents: [],
+    hubZoneKey: 'hub',
+    fishing: null,
+    cooking: null,
+    kitchenPrep: { mealId: null, spiced: false },
+    fishingBaitLeft: 0,
+    lootOrbs: [],
+    worldAnims: [],
+    zoneTransition: null,
+    wadAnchor: null
   };
 
   const RANDOM_NAMES = ['星火', '夜枭', '赤鸦', '霜刃', '灰狼', '铁心', '零号', '逆光', '烬影', '孤辰'];
@@ -94,7 +103,10 @@
   let profileReturnTarget = 'hub';
   let cityReturnTarget = 'hub';
 
-  function openLeisureModal() {
+  function openLeisureModal(tab) {
+    if (tab && XLY.UI.setLeisureTab) XLY.UI.setLeisureTab(tab);
+    if (XLY.Hub) XLY.Hub.cancelActiveActivity(state);
+    if (XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
     state.mode = 'leisure';
     state.fishCursorPos = 20;
     state.fishCursorDir = 1;
@@ -525,13 +537,26 @@
     state.biomeId = 'hub';
     clearInputs();
     if (XLY.Touch) XLY.Touch.resetInputs(state);
-    state.player = XLY.Combat.createPlayer(XLY.Save.data, XLY.Save.data.settings.difficulty || 'normal');
-    state.player.x = C.CENTER_X;
-    state.player.y = C.CENTER_Y + 96;
-    state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
-    const hubRoom = XLY.Hub.createHubRoom(Boolean(XLY.Save.loadActiveRun()));
-    state.floor = { biomeId: 'hub', nodeType: 'hub', depth: 0, mutator: null, rooms: { hub: hubRoom }, currentKey: 'hub', exitRoomKey: 'hub' };
-    state.currentRoom = hubRoom;
+    if (XLY.Hub && XLY.Hub.cancelActiveActivity) XLY.Hub.cancelActiveActivity(state);
+    if (XLY.UI && XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
+    state.wadAnchor = null;
+    if (!o.preservePos || !state.player) {
+      state.player = XLY.Combat.createPlayer(XLY.Save.data, XLY.Save.data.settings.difficulty || 'normal');
+      state.player.x = C.CENTER_X;
+      state.player.y = C.CENTER_Y + 96;
+      state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
+    }
+    const hubFloor = XLY.Hub.createHubFloor
+      ? XLY.Hub.createHubFloor(Boolean(XLY.Save.loadActiveRun()))
+      : { biomeId: 'hub', nodeType: 'hub', depth: 0, mutator: null, rooms: { hub: XLY.Hub.createHubRoom(Boolean(XLY.Save.loadActiveRun())) }, currentKey: 'hub', exitRoomKey: 'hub' };
+    const targetZone = (o.zone && hubFloor.rooms[o.zone]) ? o.zone : (o.preservePos && hubFloor.rooms[state.hubZoneKey] ? state.hubZoneKey : 'hub');
+    hubFloor.currentKey = targetZone;
+    state.hubZoneKey = targetZone;
+    state.floor = hubFloor;
+    state.currentRoom = hubFloor.rooms[targetZone];
+    if (targetZone === 'hub_citadel' && XLY.Hub.syncCitadelRoom) {
+      XLY.Hub.syncCitadelRoom(state.currentRoom, XLY.Save.data);
+    }
     if (XLY.City) {
       XLY.City.tickProduction(XLY.Save.data, 0);
       state.weather = XLY.City.pickWeatherForBiome('hub');
@@ -539,18 +564,190 @@
     XLY.Audio.startBgm('hub', 'hub');
     XLY.UI.syncHeroName();
     XLY.UI.syncQuestBanner();
+    if (XLY.UI.syncHubZoneBar) XLY.UI.syncHubZoneBar(targetZone);
     XLY.UI.showScreen(null);
     XLY.UI.updateHud(state);
-    if (o.startTutorial || !XLY.Save.data.tutorialDone) {
+    if (targetZone !== 'hub') {
+      const zMeta = XLY.Hub.HUB_ZONES && XLY.Hub.HUB_ZONES[targetZone];
+      if (zMeta) state.zoneTransition = { timer: 0, duration: 1.05, title: zMeta.title, sub: zMeta.sub, color: zMeta.color };
+      if (!o.preservePos) {
+        if (targetZone === 'hub_fishing') { state.player.x = 700; state.player.y = 352; }
+        else if (targetZone === 'hub_kitchen') { state.player.x = 544; state.player.y = 148; }
+        else if (targetZone === 'hub_citadel') { state.player.x = 128; state.player.y = 352; }
+        state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
+      }
+      hideTutorialBox();
+    } else if (o.startTutorial || !XLY.Save.data.tutorialDone) {
       startTutorial();
     } else {
       hideTutorialBox();
-      XLY.UI.showPickupBanner('SANCTUARY HUB', `末世避难所 · ${XLY.Save.getHeroName()}`, '走近 NPC 按 [E] 对话互动，也可随时对着右侧木桩试枪', 'rare');
+      if (!o.silent) {
+        XLY.UI.showPickupBanner('SANCTUARY HUB', `末世避难所 · ${XLY.Save.getHeroName()}`, '走西门钓鱼 · 走南门做菜 · 走东门建城，按 [E] 实时交互', 'rare');
+      }
       if (XLY.Dialogue && !XLY.Save.hasSeenStory('prologue')) {
         clearInputs();
         XLY.Dialogue.startOnce('prologue');
       }
     }
+  }
+
+  function switchHubZone(zoneKey, fromDir) {
+    if (!state.floor || !state.floor.rooms || !state.floor.rooms[zoneKey]) {
+      enterHub({ zone: zoneKey, silent: true });
+      return;
+    }
+    if (XLY.Hub && XLY.Hub.cancelActiveActivity) XLY.Hub.cancelActiveActivity(state);
+    if (XLY.UI && XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
+    state.wadAnchor = null;
+    clearInputs();
+    if (XLY.Touch) XLY.Touch.resetInputs(state);
+    clearTempEffects();
+
+    state.hubZoneKey = zoneKey;
+    state.floor.currentKey = zoneKey;
+    state.currentRoom = state.floor.rooms[zoneKey];
+    if (zoneKey === 'hub_citadel' && XLY.Hub.syncCitadelRoom) {
+      XLY.Hub.syncCitadelRoom(state.currentRoom, XLY.Save.data);
+    }
+
+    if (fromDir && C.DOORS[fromDir]) {
+      state.player.x = C.DOORS[fromDir].spawnX;
+      state.player.y = C.DOORS[fromDir].spawnY;
+    } else if (zoneKey === 'hub_fishing') {
+      state.player.x = 696; state.player.y = 352;
+    } else if (zoneKey === 'hub_kitchen') {
+      state.player.x = 544; state.player.y = 148;
+    } else if (zoneKey === 'hub_citadel') {
+      state.player.x = 128; state.player.y = 352;
+    } else {
+      state.player.x = C.CENTER_X; state.player.y = C.CENTER_Y + 96;
+    }
+    state.player.vx = 0;
+    state.player.vy = 0;
+    state.player.scarf.forEach((pt) => { pt.x = state.player.x; pt.y = state.player.y; });
+    state.transitionCooldown = 0.55;
+
+    const zMeta = (XLY.Hub && XLY.Hub.HUB_ZONES && XLY.Hub.HUB_ZONES[zoneKey]) || { title: '避难所', sub: '', color: '#fde047' };
+    state.zoneTransition = { timer: 0, duration: 1.05, title: zMeta.title, sub: zMeta.sub, color: zMeta.color };
+    if (XLY.Audio && XLY.Audio.playZoneWarp) XLY.Audio.playZoneWarp();
+    if (XLY.UI && XLY.UI.syncHubZoneBar) XLY.UI.syncHubZoneBar(zoneKey);
+    if (XLY.UI && XLY.UI.updateHud) XLY.UI.updateHud(state);
+  }
+
+  function openPlotDock(ped) {
+    if (!XLY.City || !XLY.UI.openWorldActionDock) return;
+    const plotIdx = ped.plotIdx;
+    const save = XLY.Save.data;
+    const city = XLY.City.ensureCity(save);
+    const cur = city.plots[plotIdx];
+    state.wadAnchor = { x: ped.x, y: ped.y };
+
+    if (cur && XLY.City.BUILDINGS[cur.id]) {
+      const def = XLY.City.BUILDINGS[cur.id];
+      const isMax = cur.level >= def.maxLevel;
+      const nextCost = isMax ? null : XLY.City.getBuildCost(cur.id, cur.level + 1);
+      const canUp = nextCost ? XLY.City.canAfford(city, nextCost) : false;
+      XLY.UI.openWorldActionDock(`${def.icon} ${def.name} Lv.${cur.level}`, def.combatDesc, (body) => {
+        const upBtn = document.createElement('button');
+        upBtn.type = 'button';
+        upBtn.className = 'wad-card wad-primary';
+        upBtn.disabled = isMax || !canUp;
+        upBtn.innerHTML = isMax
+          ? '<b>★ 已达最高等级</b><span>当前设施发挥全部战力</span>'
+          : `<b>⬆ 升级至 Lv.${cur.level + 1}</b><span>🪵${nextCost.wood} 🔩${nextCost.alloy}${nextCost.crystal ? ` ⚡${nextCost.crystal}` : ''}</span>`;
+        upBtn.addEventListener('click', () => {
+          const r = XLY.Hub.upgradePlotInWorld(state, plotIdx);
+          if (r.ok) { XLY.UI.closeWorldActionDock(); state.wadAnchor = null; }
+        });
+        body.appendChild(upBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'wad-card wad-danger';
+        delBtn.innerHTML = '<b>🔨 拆除地块</b><span>返还 60% 建造材料</span>';
+        delBtn.addEventListener('click', () => {
+          XLY.Hub.demolishPlotInWorld(state, plotIdx);
+          XLY.UI.closeWorldActionDock();
+          state.wadAnchor = null;
+        });
+        body.appendChild(delBtn);
+      });
+    } else {
+      XLY.UI.openWorldActionDock(`🏗 空地 #${plotIdx + 1} · 现场建造`, `🪵${city.resources.wood} 🔩${city.resources.alloy} ⚡${city.resources.crystal}`, (body) => {
+        for (const bid of XLY.City.BUILDING_ORDER) {
+          const def = XLY.City.BUILDINGS[bid];
+          const cost = XLY.City.getBuildCost(bid, 1);
+          const ok = XLY.City.canAfford(city, cost);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `wad-card${ok ? '' : ' locked'}`;
+          btn.disabled = !ok;
+          btn.style.borderColor = ok ? `${def.color}99` : 'rgba(148,163,184,0.22)';
+          btn.innerHTML = `<b>${def.icon} ${def.name}</b><span>${def.combatDesc}</span><small>🪵${cost.wood} 🔩${cost.alloy}${cost.crystal ? ` ⚡${cost.crystal}` : ''}</small>`;
+          btn.addEventListener('click', () => {
+            const r = XLY.Hub.buildPlotInWorld(state, plotIdx, bid);
+            if (r.ok) { XLY.UI.closeWorldActionDock(); state.wadAnchor = null; }
+          });
+          body.appendChild(btn);
+        }
+      });
+    }
+  }
+
+  function openKitchenMealDock(startNow, anchorPed) {
+    if (!XLY.Indie || !XLY.UI.openWorldActionDock) return;
+    const ind = XLY.Indie.ensureIndie(XLY.Save.data);
+    if (anchorPed) state.wadAnchor = { x: anchorPed.x, y: anchorPed.y };
+    XLY.UI.openWorldActionDock(
+      startNow ? '🍲 选择下锅料理' : '🥩 备菜食材架',
+      `当前食材 🍖${ind.ingredients}${state.kitchenPrep && state.kitchenPrep.spiced ? ' · 🌶已备香料' : ''}`,
+      (body) => {
+        for (const m of XLY.Indie.MEALS) {
+          const can = ind.ingredients >= m.costIngredients;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `wad-card${can ? '' : ' locked'}`;
+          btn.style.borderColor = can ? `${m.color}99` : 'rgba(148,163,184,0.22)';
+          btn.disabled = startNow && !can;
+          btn.innerHTML = `<b>${m.icon} ${m.name}</b><span>${m.desc}</span><small>🍖 ${m.costIngredients}</small>`;
+          btn.addEventListener('click', () => {
+            XLY.UI.closeWorldActionDock();
+            state.wadAnchor = null;
+            if (startNow) XLY.Hub.startCooking(state, m.id);
+            else XLY.Hub.selectKitchenMeal(state, m.id);
+          });
+          body.appendChild(btn);
+        }
+      }
+    );
+  }
+
+  function openRitualDock(anchorPed) {
+    if (!XLY.City || !XLY.UI.openWorldActionDock) return;
+    const save = XLY.Save.data;
+    const city = XLY.City.ensureCity(save);
+    const sum = XLY.City.getCitadelSummary(save);
+    if (anchorPed) state.wadAnchor = { x: anchorPed.x, y: anchorPed.y };
+    XLY.UI.openWorldActionDock(
+      '🔥 聚落仪式圣坛',
+      sum.hasAltar ? `当前信念 🙏${city.resources.faith}` : '需先建造「聚落圣坛」才能举行仪式',
+      (body) => {
+        for (const rit of XLY.City.RITUALS) {
+          const can = sum.hasAltar && (city.resources.faith || 0) >= rit.faithCost;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `wad-card${can ? '' : ' locked'}`;
+          btn.disabled = !can;
+          btn.style.borderColor = can ? `${rit.color}99` : 'rgba(148,163,184,0.22)';
+          btn.innerHTML = `<b>${rit.icon} ${rit.name}</b><span>${rit.desc}</span><small>🙏 ${rit.faithCost}</small>`;
+          btn.addEventListener('click', () => {
+            const r = XLY.Hub.channelRitualInWorld(state, rit.id);
+            if (r.ok) { XLY.UI.closeWorldActionDock(); state.wadAnchor = null; }
+          });
+          body.appendChild(btn);
+        }
+      }
+    );
   }
 
   function hideTutorialBox() {
@@ -858,9 +1055,50 @@
       XLY.UI.renderChapters((id) => startChapter(id));
       XLY.UI.showScreen('screen-chapters');
     } else if (ped.id === 'hub_city') {
-      openCityModal('hub');
+      switchHubZone('hub_citadel');
     } else if (ped.id === 'hub_leisure') {
-      openLeisureModal();
+      switchHubZone('hub_fishing');
+    } else if (ped.npcType === 'fish_spot') {
+      XLY.Hub.startFishing(state, ped);
+    } else if (ped.npcType === 'bait_crate') {
+      state.fishingBaitLeft = 3;
+      XLY.Hub.spawnLootOrbs(state, ped.x, ped.y, [{ icon: '✨', color: '#fde047', count: 3 }]);
+      if (XLY.Audio && XLY.Audio.playOrbPop) XLY.Audio.playOrbPop(4);
+      XLY.Combat.addFloat(state, ped.x, ped.y - 38, '✨ 补充 3 次发光诱饵！', '#fde047', 15);
+    } else if (ped.npcType === 'fish_bucket') {
+      openLeisureModal('fish');
+    } else if (ped.npcType === 'angler' || ped.npcType === 'chef') {
+      XLY.Combat.addFloat(state, ped.x, ped.y - 44, ped.speech, ped.color || '#fde68a', 14);
+    } else if (ped.npcType === 'pantry') {
+      openKitchenMealDock(false, ped);
+    } else if (ped.npcType === 'spice_rack') {
+      XLY.Hub.grabKitchenSpice(state);
+    } else if (ped.npcType === 'cauldron') {
+      if (state.kitchenPrep && state.kitchenPrep.mealId) {
+        const res = XLY.Hub.startCooking(state, state.kitchenPrep.mealId);
+        if (!res.ok) openKitchenMealDock(true, ped);
+      } else {
+        openKitchenMealDock(true, ped);
+      }
+    } else if (ped.npcType === 'banquet_table') {
+      const ind = XLY.Indie ? XLY.Indie.ensureIndie(XLY.Save.data) : null;
+      if (ind && ind.activeMeal) {
+        XLY.Combat.addFloat(state, ped.x, ped.y - 44, `已备好：${ind.activeMeal.icon} ${ind.activeMeal.name}`, '#fde047', 15);
+      } else {
+        openLeisureModal('cook');
+      }
+    } else if (ped.npcType === 'cookbook') {
+      openLeisureModal('cook');
+    } else if (ped.npcType === 'citadel_plot') {
+      openPlotDock(ped);
+    } else if (ped.npcType === 'harvest_crate') {
+      XLY.Hub.harvestInWorld(state);
+    } else if (ped.npcType === 'expedition_gate') {
+      XLY.Hub.expeditionInteractInWorld(state);
+    } else if (ped.npcType === 'ritual_altar') {
+      openRitualDock(ped);
+    } else if (ped.npcType === 'blueprint_board') {
+      openCityModal('hub');
     } else if (ped.id === 'hub_continue') {
       resumeSavedRun();
     } else if (ped.id === 'hub_armory') {
@@ -871,6 +1109,7 @@
       const wid = unlocked[hubArmoryCursor];
       const wep = XLY.WEAPONS[wid];
       state.player.weapons[state.player.activeWeaponIdx] = wep;
+      if (XLY.Hub && XLY.Hub.spawnInteractFx) XLY.Hub.spawnInteractFx(state, state.player.x, state.player.y, wep.color || '#38bdf8');
       XLY.Audio.playRelic();
       XLY.Combat.addFloat(state, state.player.x, state.player.y - 36, `试装：${wep.name}`, wep.color || '#38bdf8', 15);
       XLY.UI.updateHud(state);
@@ -1226,13 +1465,17 @@
     } else if (state.mode !== 'hub' && state.biomeId !== 'hub') {
       XLY.Audio.startBgm(state.biomeId, 'explore');
     }
-    if (!skipAutoSave) XLY.Save.saveActiveRun(state);
+    if (!skipAutoSave && state.mode === 'playing') XLY.Save.saveActiveRun(state);
+    if (state.mode === 'playing') {
+      state.zoneTransition = { timer: 0, duration: 0.42, title: '', sub: '', color: '#38bdf8' };
+    }
     XLY.UI.updateHud(state);
     if (miniCtx) XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
   }
 
   function checkDoorTransitions() {
-    if (state.transitionCooldown > 0 || !state.currentRoom.cleared) return;
+    if (state.transitionCooldown > 0 || !state.currentRoom || !state.currentRoom.cleared) return;
+    if (XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state)) return;
     const p = state.player;
     const room = state.currentRoom;
     Object.keys(room.doors).forEach((dir) => {
@@ -1242,8 +1485,12 @@
       const dx = d.col * C.TILE_SIZE + 32;
       const dy = d.row * C.TILE_SIZE + 32;
       if (Math.hypot(p.x - dx, p.y - dy) < 44) {
-        XLY.Audio.playDoorOpen();
-        enterRoom(info.target, dir);
+        if (state.mode === 'hub') {
+          switchHubZone(info.target, dir);
+        } else {
+          XLY.Audio.playDoorOpen();
+          enterRoom(info.target, dir);
+        }
       }
     });
   }
@@ -1499,17 +1746,42 @@
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
       openCityModal('title');
     });
+    $('btn-hub-plaza').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      switchHubZone('hub');
+    });
     $('btn-hub-city').addEventListener('click', () => {
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
-      openCityModal('hub');
+      switchHubZone('hub_citadel');
+    });
+    $('btn-hub-kitchen').addEventListener('click', () => {
+      XLY.Audio.unlock(); XLY.Audio.playUiClick();
+      switchHubZone('hub_kitchen');
     });
     $('btn-hub-leisure').addEventListener('click', () => {
       XLY.Audio.unlock(); XLY.Audio.playUiClick();
-      openLeisureModal();
+      switchHubZone('hub_fishing');
+    });
+    $('wad-close').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      if (XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
+      state.wadAnchor = null;
+    });
+    $('btn-city-goto-map').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      enterHub({ zone: 'hub_citadel', silent: true });
+    });
+    $('btn-leisure-goto-fish').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      enterHub({ zone: 'hub_fishing', silent: true });
+    });
+    $('btn-leisure-goto-cook').addEventListener('click', () => {
+      XLY.Audio.playUiClick();
+      enterHub({ zone: 'hub_kitchen', silent: true });
     });
     $('btn-leisure-close').addEventListener('click', () => {
       XLY.Audio.playUiClick();
-      enterHub();
+      enterHub({ preservePos: true, silent: true });
     });
     ['fish', 'cook', 'evo'].forEach((tab) => {
       $(`leisure-tab-${tab}`).addEventListener('click', () => {
@@ -2209,6 +2481,19 @@
         return;
       }
       if (k === 'escape' || k === 'tab') {
+        if (k === 'escape' && state.mode === 'hub') {
+          if (XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state)) {
+            e.preventDefault();
+            XLY.Hub.cancelActiveActivity(state);
+            return;
+          }
+          if (XLY.UI.isWorldActionDockOpen && XLY.UI.isWorldActionDockOpen()) {
+            e.preventDefault();
+            XLY.UI.closeWorldActionDock();
+            state.wadAnchor = null;
+            return;
+          }
+        }
         if (state.mode === 'playing' || state.mode === 'pause') {
           e.preventDefault();
           togglePause();
@@ -2222,6 +2507,14 @@
           }
         }
         return;
+      }
+      if (state.mode === 'hub' && XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state)) {
+        const kbAct = XLY.Save.getKeybinds();
+        if (k === ' ' || k === kbAct.interact || k === 'enter') {
+          e.preventDefault();
+          XLY.Hub.handleActivityAction(state);
+          return;
+        }
       }
       if (k === 'b') {
         if (state.mode === 'bag') {
@@ -2296,6 +2589,10 @@
       XLY.Audio.unlock();
       updateMousePos(e);
       if (state.mode !== 'playing' && state.mode !== 'hub') return;
+      if (state.mode === 'hub' && e.button === 0 && XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state)) {
+        XLY.Hub.handleActivityAction(state);
+        return;
+      }
       if (e.button === 0) state.input.firing = true;
       else if (e.button === 2) XLY.Combat.triggerSlash(state);
     });
@@ -2401,8 +2698,18 @@
           }
         }
         XLY.Combat.updateCombat(state, rawDt);
-        if (state.mode === 'hub' && state.tutorial.active) updateTutorial(rawDt);
-        if (state.mode === 'playing') checkDoorTransitions();
+        if (state.mode === 'hub') {
+          if (XLY.Hub && XLY.Hub.updateHubWorld) XLY.Hub.updateHubWorld(state, rawDt);
+          if (state.tutorial.active) updateTutorial(rawDt);
+          if (state.wadAnchor && state.player && Math.hypot(state.player.x - state.wadAnchor.x, state.player.y - state.wadAnchor.y) > 125) {
+            if (XLY.UI.closeWorldActionDock) XLY.UI.closeWorldActionDock();
+            state.wadAnchor = null;
+          }
+          checkDoorTransitions();
+        } else if (state.mode === 'playing') {
+          if (XLY.Hub && XLY.Hub.updateAmbientEffects) XLY.Hub.updateAmbientEffects(state, rawDt);
+          checkDoorTransitions();
+        }
       }
       XLY.Renderer.renderGame(gameCtx, state, state.time);
       if (state.mode === 'playing') XLY.Renderer.renderMinimap(miniCtx, state.floor, state.floor.currentKey, state.floor.mutator);
@@ -2482,6 +2789,7 @@
     XLY.UI.renderTitleResume();
     if (XLY.Dialogue) XLY.Dialogue.init();
     if (XLY.Touch) XLY.Touch.init(state);
+    if (XLY.UI && XLY.UI.initInteractionMotion) XLY.UI.initInteractionMotion();
     bindEvents();
     global.addEventListener('beforeunload', () => {
       if (state.mode === 'playing' || state.mode === 'route' || state.mode === 'pause') {

@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#08090e" />
   <title>末世地牢 — Apocalypse Roguelike</title>
-  <link rel="stylesheet" href="css/style.css?v=20270102d" />
+  <link rel="stylesheet" href="css/style.css?v=20270102e" />
 </head>
 <body>
   <div id="game-shell">
@@ -80,8 +80,10 @@
           <span class="hub-bar-title">✦ <b id="hub-shards-val">0</b></span>
           <span id="hub-quest-pill" class="hub-quest-pill">主线 0/16</span>
           <button id="btn-hub-bag" class="mini-toggle-btn" type="button">🎒 背包</button>
-          <button id="btn-hub-city" class="mini-toggle-btn hub-city-btn" type="button">🏰 建城</button>
-          <button id="btn-hub-leisure" class="mini-toggle-btn hub-leisure-btn" type="button">🎣 钓鱼/烹饪</button>
+          <button id="btn-hub-plaza" class="mini-toggle-btn hub-zone-btn" type="button">🏕 广场</button>
+          <button id="btn-hub-leisure" class="mini-toggle-btn hub-leisure-btn hub-zone-btn" type="button">🎣 钓港</button>
+          <button id="btn-hub-kitchen" class="mini-toggle-btn hub-kitchen-btn hub-zone-btn" type="button">🍲 灶坊</button>
+          <button id="btn-hub-city" class="mini-toggle-btn hub-city-btn hub-zone-btn" type="button">🏰 聚落</button>
           <button id="btn-hub-chapters" class="mini-toggle-btn hub-go" type="button">世界地图</button>
           <button id="btn-hub-menu-toggle" class="mini-toggle-btn" type="button">快捷 ▾</button>
           <button id="btn-hub-title" class="mini-toggle-btn" type="button">标题</button>
@@ -121,6 +123,18 @@
         <div id="pickup-rarity" class="pickup-rarity">RARE</div>
         <div id="pickup-title" class="pickup-title">遗物名称</div>
         <div id="pickup-sub" class="pickup-sub">效果说明</div>
+      </div>
+
+      <!-- Compact Floating In-World Action Dock (Citadel Plots, Kitchen Pantry/Cauldron, Ritual Altar) -->
+      <div id="world-action-dock" class="world-action-dock hidden">
+        <div id="wad-header" class="wad-header">
+          <div>
+            <div id="wad-title" class="wad-title">交互操作</div>
+            <div id="wad-sub" class="wad-sub">选择操作</div>
+          </div>
+          <button id="wad-close" class="wad-close-btn" type="button" aria-label="关闭">×</button>
+        </div>
+        <div id="wad-body" class="wad-body"></div>
       </div>
 
       <!-- Floating Context Prompt -->
@@ -723,6 +737,7 @@
           </div>
           <div class="city-head-right">
             <div id="city-level-badge" class="rank-badge">Lv.1 · 荒原营地</div>
+            <button id="btn-city-goto-map" class="mini-toggle-btn hub-go" type="button">🚶 前往聚落地图</button>
             <button id="btn-city-harvest" class="btn-accent city-harvest-btn" type="button">📦 收取产出</button>
           </div>
         </div>
@@ -768,7 +783,11 @@
             <h2>🎣 暗河钓台 · 末世灶台与兵装进化</h2>
             <p class="panel-desc">暗河垂钓收集稀有渔获与建材宝箱，烹饪强力出征料理，查阅武器神话进化配方与旅者生涯！</p>
           </div>
-          <div id="leisure-ing-badge" class="rank-badge">🍖 鲜鱼食材：8</div>
+          <div class="city-head-right">
+            <div id="leisure-ing-badge" class="rank-badge">🍖 鲜鱼食材：8</div>
+            <button id="btn-leisure-goto-fish" class="mini-toggle-btn" type="button">🌊 前往钓港</button>
+            <button id="btn-leisure-goto-cook" class="mini-toggle-btn" type="button">🍲 前往灶坊</button>
+          </div>
         </div>
         <div class="city-tabs">
           <button id="leisure-tab-fish" class="city-tab-btn active" type="button">🎣 暗河垂钓</button>
@@ -870,24 +889,24 @@
   </div>
 
   <!-- Scripts in strict dependency order -->
-  <script src="js/constants.js?v=20270102d"></script>
-  <script src="js/audio.js?v=20270102d"></script>
-  <script src="js/data-biomes.js?v=20270102d"></script>
-  <script src="js/data-items.js?v=20270102d"></script>
-  <script src="js/data-enemies.js?v=20270102d"></script>
-  <script src="js/data-progression.js?v=20270102d"></script>
-  <script src="js/city.js?v=20270102d"></script>
-  <script src="js/indie.js?v=20270102d"></script>
-  <script src="js/story-data.js?v=20270102d"></script>
-  <script src="js/dialogue.js?v=20270102d"></script>
-  <script src="js/dungeon.js?v=20270102d"></script>
-  <script src="js/hub.js?v=20270102d"></script>
-  <script src="js/sprites.js?v=20270102d"></script>
-  <script src="js/combat.js?v=20270102d"></script>
-  <script src="js/renderer.js?v=20270102d"></script>
-  <script src="js/ui.js?v=20270102d"></script>
-  <script src="js/codex.js?v=20270102d"></script>
-  <script src="js/touch.js?v=20270102d"></script>
-  <script src="js/game.js?v=20270102d"></script>
+  <script src="js/constants.js?v=20270102e"></script>
+  <script src="js/audio.js?v=20270102e"></script>
+  <script src="js/data-biomes.js?v=20270102e"></script>
+  <script src="js/data-items.js?v=20270102e"></script>
+  <script src="js/data-enemies.js?v=20270102e"></script>
+  <script src="js/data-progression.js?v=20270102e"></script>
+  <script src="js/city.js?v=20270102e"></script>
+  <script src="js/indie.js?v=20270102e"></script>
+  <script src="js/story-data.js?v=20270102e"></script>
+  <script src="js/dialogue.js?v=20270102e"></script>
+  <script src="js/dungeon.js?v=20270102e"></script>
+  <script src="js/hub.js?v=20270102e"></script>
+  <script src="js/sprites.js?v=20270102e"></script>
+  <script src="js/combat.js?v=20270102e"></script>
+  <script src="js/renderer.js?v=20270102e"></script>
+  <script src="js/ui.js?v=20270102e"></script>
+  <script src="js/codex.js?v=20270102e"></script>
+  <script src="js/touch.js?v=20270102e"></script>
+  <script src="js/game.js?v=20270102e"></script>
 </body>
 </html>

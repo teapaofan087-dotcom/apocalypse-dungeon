@@ -6765,3 +6765,287 @@ body.layout-editing .layout-selected {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==================== 4-Zone Hub Navigation, Floating World Action Dock & Motion Choreography ==================== */
+@keyframes backdropFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalSpringIn {
+  0% { opacity: 0; transform: translateY(18px) scale(0.95); }
+  65% { opacity: 1; transform: translateY(-3px) scale(1.012); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes cardRiseIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes dockSlideUp {
+  0% { opacity: 0; transform: translate(-50%, 24px) scale(0.95); }
+  70% { opacity: 1; transform: translate(-50%, -3px) scale(1.015); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes promptPopIn {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.93); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes hudPop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.32); filter: brightness(1.4); }
+  100% { transform: scale(1); }
+}
+
+@keyframes slotSweep {
+  0% { transform: scale(1); box-shadow: 0 0 0 rgba(253, 224, 71, 0); }
+  35% { transform: translateY(-4px) scale(1.06); box-shadow: 0 0 22px rgba(253, 224, 71, 0.72); }
+  100% { transform: scale(1); }
+}
+
+@keyframes skillReadyFlare {
+  0% { transform: scale(1); box-shadow: 0 0 0 rgba(56, 189, 248, 0); }
+  45% { transform: scale(1.16); box-shadow: 0 0 24px rgba(253, 224, 71, 0.85); }
+  100% { transform: scale(1); }
+}
+
+@keyframes uiRippleAnim {
+  0% { transform: scale(0); opacity: 0.55; }
+  100% { transform: scale(1); opacity: 0; }
+}
+
+.screen.active {
+  animation: backdropFadeIn 0.2s ease-out both;
+}
+
+.screen.active .panel-shell {
+  animation: modalSpringIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.interact-prompt:not(.hidden) {
+  animation: promptPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.motion-stagger-in {
+  animation: cardRiseIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms) both;
+}
+
+.hud-pop {
+  display: inline-block;
+  animation: hudPop 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.slot-swap-flash {
+  animation: slotSweep 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skill-ready-pop {
+  animation: skillReadyFlare 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ui-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.45), rgba(56, 189, 248, 0.25) 60%, rgba(255, 255, 255, 0) 75%);
+  pointer-events: none;
+  z-index: 9;
+  animation: uiRippleAnim 0.48s ease-out forwards;
+}
+
+/* Tactile press & hover lift on interactive buttons and cards */
+.btn-primary,
+.btn-secondary,
+.btn-accent,
+.mini-toggle-btn,
+.city-tab-btn,
+.codex-tab,
+.city-plot,
+.city-bcard,
+.boon-card,
+.bag-item,
+.char-card,
+.event-choice-btn,
+.wad-card {
+  overflow: hidden;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease, border-color 0.16s ease, filter 0.16s ease;
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-accent:active:not(:disabled),
+.mini-toggle-btn:active:not(:disabled),
+.city-tab-btn:active:not(:disabled),
+.city-plot:active:not(:disabled),
+.city-bcard:active:not(:disabled),
+.boon-card:active:not(:disabled),
+.bag-item:active:not(:disabled),
+.wad-card:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.modal-close-x:hover {
+  transform: rotate(90deg) scale(1.08);
+}
+
+.hub-zone-btn.hub-zone-active {
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.34), rgba(56, 189, 248, 0.28));
+  border-color: #fde047;
+  color: #fef08a;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.45);
+  transform: translateY(-1px);
+}
+
+/* Floating World Action Dock */
+.world-action-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translateX(-50%);
+  width: min(640px, calc(100vw - 24px));
+  max-height: min(46vh, 330px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(14, 19, 32, 0.94), rgba(9, 12, 22, 0.96));
+  border: 1.5px solid rgba(251, 191, 36, 0.58);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(251, 191, 36, 0.16);
+  backdrop-filter: blur(10px);
+  z-index: 48;
+  pointer-events: auto;
+}
+
+.world-action-dock.dock-pop-in {
+  animation: dockSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.world-action-dock.hidden {
+  display: none !important;
+}
+
+.wad-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wad-title {
+  font-size: 14px;
+  font-weight: 900;
+  color: #fde68a;
+}
+
+.wad-sub {
+  font-size: 11.5px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.wad-close-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.wad-close-btn:hover {
+  background: #e11d48;
+  border-color: #fb7185;
+  transform: rotate(90deg);
+}
+
+.wad-body {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.wad-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(148, 163, 184, 0.32);
+  background: linear-gradient(155deg, rgba(24, 32, 54, 0.92), rgba(11, 16, 28, 0.96));
+  color: #f8fafc;
+  text-align: left;
+  cursor: pointer;
+}
+
+.wad-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #fde047;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42), 0 0 12px rgba(253, 224, 71, 0.24);
+}
+
+.wad-card b {
+  font-size: 12.5px;
+  color: #fff;
+}
+
+.wad-card span {
+  font-size: 10.5px;
+  color: #cbd5e1;
+  line-height: 1.3;
+}
+
+.wad-card small {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fde047;
+}
+
+.wad-card.locked,
+.wad-card:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.wad-card.wad-primary {
+  border-color: rgba(52, 211, 153, 0.72);
+  background: linear-gradient(155deg, rgba(6, 78, 59, 0.72), rgba(11, 16, 28, 0.96));
+}
+
+.wad-card.wad-danger {
+  border-color: rgba(251, 113, 133, 0.6);
+  background: linear-gradient(155deg, rgba(76, 17, 36, 0.7), rgba(11, 16, 28, 0.96));
+}
+
+@media (max-width: 720px) {
+  .world-action-dock {
+    bottom: 112px;
+    max-height: 44dvh;
+  }
+  .wad-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen.active,
+  .screen.active .panel-shell,
+  .motion-stagger-in,
+  .interact-prompt:not(.hidden),
+  .world-action-dock.dock-pop-in,
+  .hud-pop,
+  .slot-swap-flash,
+  .skill-ready-pop,
+  .ui-ripple {
+    animation: none !important;
+  }
+}

@@ -2313,6 +2313,12 @@
       const d = dist(p.x, p.y, room.portal.x, room.portal.y);
       if (d < 78 && d < bestD + 16) { best = { kind: 'portal', obj: room.portal }; }
     }
+    if (room.type === 'hub_citadel' && Array.isArray(room.citadelSurvivors)) {
+      for (const s of room.citadelSurvivors) {
+        const d = dist(p.x, p.y, s.x, s.y);
+        if (d < 68 && d < bestD) { bestD = d; best = { kind: 'survivor', obj: s }; }
+      }
+    }
     return best;
   }
 
@@ -2803,17 +2809,41 @@
   }
 
   function interactNearest(state) {
+    if (XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state)) {
+      return XLY.Hub.handleActivityAction(state);
+    }
     const target = findNearestInteractable(state);
     if (!target) return false;
     const p = state.player;
+    if (target.kind === 'survivor') {
+      if (XLY.Hub && XLY.Hub.inspireSurvivorInWorld) {
+        return XLY.Hub.inspireSurvivorInWorld(state, target.obj);
+      }
+      return false;
+    }
     if (target.kind === 'portal') {
+      if (XLY.Hub && XLY.Hub.spawnInteractFx) XLY.Hub.spawnInteractFx(state, target.obj.x, target.obj.y, '#38bdf8');
       if (state.onEnterPortal) state.onEnterPortal(target.obj);
       return true;
     }
     if (target.kind === 'prop') {
+      if (target.obj.type === 'campfire' && state.mode === 'hub') {
+        target.obj.bounceTimer = 0.4;
+        if (XLY.Hub && XLY.Hub.pushWorldAnim) {
+          XLY.Hub.pushWorldAnim(state, { kind: 'campfire_warm', x: target.obj.x, y: target.obj.y, duration: 0.72, color: '#fb923c' });
+          XLY.Hub.spawnInteractFx(state, target.obj.x, target.obj.y, '#fb923c');
+        }
+        p.hp = p.maxHp;
+        if (XLY.Audio && XLY.Audio.playHeal) XLY.Audio.playHeal();
+        addFloat(state, target.obj.x, target.obj.y - 40, '🔥 烤火暖身，精力满满！', '#fde68a', 15);
+        return true;
+      }
+      if (XLY.Hub && XLY.Hub.spawnInteractFx) XLY.Hub.spawnInteractFx(state, target.obj.x, target.obj.y, '#fde047');
       return activateProp(state, target.obj);
     }
     const ped = target.obj;
+    ped.bounceTimer = 0.35;
+    if (XLY.Hub && XLY.Hub.spawnInteractFx) XLY.Hub.spawnInteractFx(state, ped.x, ped.y, ped.color || '#fde047');
     if (ped.isHubStation) {
       if (state.onHubInteract) state.onHubInteract(ped);
       return true;
@@ -3461,14 +3491,17 @@
     }
 
     // Movement (combine keyboard booleans + analog virtual joystick)
+    const activityLocked = Boolean(XLY.Hub && XLY.Hub.isActivityActive && XLY.Hub.isActivityActive(state));
     const input = state.input || {};
     let mx = 0; let my = 0;
-    if (input.left) mx -= 1;
-    if (input.right) mx += 1;
-    if (input.up) my -= 1;
-    if (input.down) my += 1;
-    mx += Number(input.moveX) || 0;
-    my += Number(input.moveY) || 0;
+    if (!activityLocked) {
+      if (input.left) mx -= 1;
+      if (input.right) mx += 1;
+      if (input.up) my -= 1;
+      if (input.down) my += 1;
+      mx += Number(input.moveX) || 0;
+      my += Number(input.moveY) || 0;
+    }
     const mLen = Math.hypot(mx, my);
     if (mLen > 1) { mx /= mLen; my /= mLen; }
 
@@ -3518,7 +3551,7 @@
     }
 
     // Firing with responsive input buffer
-    const wantsFire = Boolean(input.firing || input.touchFiring || arrowFiring);
+    const wantsFire = !activityLocked && Boolean(input.firing || input.touchFiring || arrowFiring);
     if (wantsFire) p.fireBuffer = 0.085;
     else p.fireBuffer = Math.max(0, (p.fireBuffer || 0) - rawDt);
     if (p.fireBuffer > 0 && p.fireCd <= 0) {
